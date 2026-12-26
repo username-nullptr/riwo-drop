@@ -1,0 +1,267 @@
+#include "nearbycatalog.h"
+#include <QCoreApplication>
+#include <QJsonDocument>
+#include <QNetworkReply>
+#include <QRegularExpression>
+#include <QSet>
+#include <algorithm>
+#include <optional>
+#include <utility>
+#ifdef Q_OS_WIN
+#include <ws2tcpip.h>
+#include <iphlpapi.h>
+#endif
+
+namespace drop {
+namespace {
+#ifdef Q_OS_WIN
+void CALLBACK addressChanged(void* context, PMIB_UNICASTIPADDRESS_ROW, MIB_NOTIFICATION_TYPE)
+{
+    auto timer = static_cast<QTimer*>(context);
+    QMetaObject::invokeMethod(timer,[timer] { timer->start(); },Qt::QueuedConnection);
+}
+#endif
+
+constexpr int manifestLimit = 512*1024;
+
+// An invalid response must never be treated as an authoritative empty list.
+std::optional<QList<Remote>> parseManifest(const QByteArray& data, const nearby::Device& device)
+{
+    const auto root = QJsonDocument::fromJson(data).object();
+    const auto host = root["host"].toString();
+    if (!root["files"].isArray()) return std::nullopt;
+    const auto files = root["files"].toArray();
+    static const QRegularExpression hostPattern(R"(\A[a-zA-Z0-9_-]{24,32}\z)");
+    static const QRegularExpression idPattern(R"(\A[a-zA-Z0-9_-]{24}\z)");
+    static const QRegularExpression digestPattern(R"(\A[0-9a-f]{64}\z)");
+    if (!hostPattern.match(host).hasMatch() || files.size()>256) return std::nullopt;
+    QSet<QString> ids;
+    QList<Remote> result;
+    const auto ip = device.ip.toString();
+    for (const auto& value : files) {
+        const auto row = value.toObject();
+        Item file{row["id"].toString(),safeName(row["name"].toString()),
+                  row["sha256"].toString().toLower(),row["size"].toInteger(-1)};
+        if (!idPattern.match(file.id).hasMatch() || ids.contains(file.id) ||
+            !digestPattern.match(file.sha).hasMatch() || file.bytes<0 || file.bytes>(1LL<<53) ||
+            row["name"].toString().isEmpty()) return std::nullopt;
+        const auto excerpt = row["note"].toString().toUtf8();
+        file.textFile = row["textFile"].toBool(hasTextSuffix(file.name));
+        file.imageFile = row["imageFile"].toBool(hasImageSuffix(file.name));
+        if (!file.textFile && !file.imageFile && excerpt.isEmpty())
+            file.videoType = row["videoType"].toString(videoTypeForName(file.name));
+        if (excerpt.size()<=file.bytes && excerpt.size()<=noteLimit)
+            file.note = noteExcerpt(excerpt);
+        ids.insert(file.id);
+        const auto web = row["web"].toString();
+        file.source = web.isEmpty() ? (device.name.isEmpty() ? ip : device.name+" · "+ip) :
+            QCoreApplication::translate("Relay","网页分享")+" · "+safeName(web.left(64))+" @ "+ip;
+        result.append({file,device.endpoint(),host,device.fingerprint});
+    }
+    return result;
+}
+} // namespace
+
+NearbyCatalog::NearbyCatalog(nearby::Config config) : config(std::move(config))
+{
+    configureProxy(manager,{});
+    connect(&refresh,&QTimer::timeout,this,&NearbyCatalog::scan);
+#ifdef Q_OS_WIN
+    // Coalesce address changes during DHCP. The regular scan remains a fallback.
+    interfaceChange.setSingleShot(true);
+    interfaceChange.setInterval(180);
+    connect(&interfaceChange,&QTimer::timeout,this,&NearbyCatalog::scan);
+    NotifyUnicastIpAddressChange(AF_INET,addressChanged,&interfaceChange,FALSE,&notification);
+#endif
+}
+
+NearbyCatalog::~NearbyCatalog()
+{
+#ifdef Q_OS_WIN
+    if (notification) CancelMibChangeNotify2(notification);
+#endif
+}
+
+void NearbyCatalog::setNetwork(const NetworkOptions& options)
+{
+    configureProxy(manager,options);
+    for (const auto& endpoint : peers.keys()) invalidate(endpoint);
+}
+
+void NearbyCatalog::start(const QString& hostId)
+{
+    localHost = hostId;
+    refresh.start(config.discoveryIntervalMs);
+    scan();
+}
+
+void NearbyCatalog::advertise(const State& state)
+{
+    if (localId!=state.discoveryId) {
+        responders.clear();
+        revision = 1;
+        localId = state.discoveryId;
+    }
+    if (!state.running()) return;
+    // Keep the other networks' UDP sockets open, including queued discovery queries.
+    std::erase_if(responders,[&](const auto& ad) {
+        const auto endpoint = state.lan.constFind(ad.network.address.ip().toString());
+        return !interfaces.contains(ad.network) || endpoint==state.lan.cend() || *endpoint!=ad.endpoint;
+    });
+    for (const auto& net : std::as_const(interfaces)) {
+        const auto endpoint = state.lan.constFind(net.address.ip().toString());
+        if (endpoint==state.lan.cend() || std::ranges::any_of(responders,[&](const auto& ad) {
+            return ad.network==net;
+        })) continue;
+        auto responder = std::make_unique<nearby::Responder>();
+        if (responder->start(net,endpoint->port,localId,config.udpPort,endpoint->fingerprint,revision))
+            responders.push_back({net,*endpoint,std::move(responder)});
+    }
+}
+
+void NearbyCatalog::manifestChanged()
+{
+    ++revision;
+    for (auto& ad : responders) ad.responder->manifestChanged();
+}
+
+void NearbyCatalog::remember(const nearby::Device& device)
+{
+    if (device.id==localId) return;
+    for (const auto& net : interfaces)
+        if (device.ip==net.address.ip()) return;
+    const auto base = device.endpoint();
+    if (auto it=peers.find(base); it!=peers.end()) {
+        it->age.restart();
+        // Broadcast and multicast can deliver the same reply, or an older one.
+        if (device.revision<=it->device.revision) return;
+        it->device.revision = device.revision;
+    } else {
+        if (peers.size()>=64) return;
+        // Renewing a link can reuse the same listener and stable file IDs.
+        // Recheck the old URL so it cannot mask the new one until peer expiry.
+        for (auto old=peers.cbegin(); old!=peers.cend(); ++old) {
+            if (old->device.ip==device.ip && old->device.port==device.port &&
+                (!old->files.isEmpty() || old->pending))
+                invalidate(old.key());
+        }
+        auto& peer = peers[base];
+        peer.device = device;
+        peer.age.start();
+    }
+    invalidate(base);
+}
+
+void NearbyCatalog::refreshInterfaces()
+{
+    auto current = config.interfaces();
+    for (auto& net : current)
+        if (net.id.isEmpty()) net.id = net.address.ip().toString();
+    const bool changed = interfaces!=current;
+    if (changed) interfaces = std::move(current);
+    // Discover peers on every connected network, regardless of our publishing address.
+    // Retry transient socket failures even if the interface list has not changed.
+    if (changed || !finder || finder->channelCount()!=interfaces.size()) {
+        finder = std::make_unique<nearby::Search>(interfaces,[this](const auto& device) {
+            remember(device);
+        },config.udpPort);
+    }
+    Q_EMIT interfacesChecked(changed);
+}
+
+void NearbyCatalog::scan()
+{
+    refreshInterfaces();
+    bool changed = false;
+    for (auto it=peers.begin(); it!=peers.end();) {
+        const bool reachable = std::ranges::any_of(interfaces,[&](const auto& net) {
+            return it->device.ip.isInSubnet(net.address.ip(),net.address.prefixLength());
+        });
+        if (!reachable || it->age.elapsed()>=config.peerTimeoutMs) {
+            if (it->pending) {
+                disconnect(it->pending,nullptr,this,nullptr);
+                it->pending->abort();
+                it->pending->deleteLater();
+            }
+            it = peers.erase(it);
+            changed = true;
+            continue;
+        }
+        // A live UDP responder alone cannot keep an unreachable HTTP catalog forever.
+        if (it->failingSince.isValid() && it->failingSince.elapsed()>=config.peerTimeoutMs &&
+            !it->files.isEmpty()) {
+            it->files.clear();
+            changed = true;
+        }
+        if (!it->pending && (!it->device.revision || it->failingSince.isValid() ||
+            !it->lastSuccess.isValid() || it->lastSuccess.elapsed()>=config.recheckIntervalMs))
+            invalidate(it.key());
+        ++it;
+    }
+    if (changed) rebuild(CatalogChange::Offline);
+    finder->query();
+}
+
+void NearbyCatalog::invalidate(const QUrl& base)
+{
+    auto it = peers.find(base);
+    if (it==peers.end()) return;
+    if (it->pending) {
+        it->refreshAgain = true;
+        return;
+    }
+    QNetworkRequest request(QUrl(base.toString()+"/files"));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
+    request.setTransferTimeout(4000);
+    auto reply = it->pending = manager.get(request);
+    verifyPeer(reply,it->device.fingerprint);
+    reply->setReadBufferSize(manifestLimit+1);
+    connect(reply,&QNetworkReply::readyRead,this,[reply] {
+        if (reply->bytesAvailable()>manifestLimit) reply->abort();
+    });
+    connect(reply,&QNetworkReply::finished,this,[this,reply,base] {
+        reply->deleteLater();
+        auto it = peers.find(base);
+        if (it==peers.end() || it->pending!=reply) return;
+        it->pending = nullptr;
+        // A newer hint arrived in flight. Never apply a superseded withdrawal.
+        if (std::exchange(it->refreshAgain,false)) {
+            invalidate(base);
+            return;
+        }
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        std::optional<QList<Remote>> files;
+        if (status==404 || status==410) {
+            files.emplace();
+        } else if (status==200 && reply->error()==QNetworkReply::NoError &&
+                   reply->bytesAvailable()<=manifestLimit) {
+            files = parseManifest(reply->readAll(),it->device);
+        }
+        if (!files) {
+            if (!it->failingSince.isValid()) it->failingSince.start();
+            return;
+        }
+        it->lastSuccess.start();
+        it->failingSince.invalidate();
+        if (it->files==*files) return;
+        it->files = std::move(*files);
+        rebuild(CatalogChange::Manifest);
+    });
+}
+
+void NearbyCatalog::rebuild(CatalogChange change)
+{
+    QSet<QString> keys;
+    QList<Remote> list;
+    for (const auto& peer : std::as_const(peers)) {
+        for (const auto& remote : peer.files) {
+            if (remote.host==localHost || keys.contains(remote.key())) continue;
+            keys.insert(remote.key());
+            list.append(remote);
+        }
+    }
+    if (combined==list) return;
+    combined = std::move(list);
+    Q_EMIT filesChanged(change);
+}
+} // namespace drop

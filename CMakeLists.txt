@@ -1,0 +1,159 @@
+cmake_minimum_required(VERSION 3.23)
+project(RiwoDrop VERSION 1.0 LANGUAGES CXX)
+
+find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 Network WebSockets Widgets LinguistTools Multimedia)
+set(RIWO_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../riwo" CACHE PATH "Riwo source checkout")
+option(RIWODROP_USE_INSTALLED "Use an installed Riwo package" OFF)
+if(RIWODROP_USE_INSTALLED)
+    find_package(Riwo CONFIG REQUIRED COMPONENTS websocket system crypto)
+    get_target_property(riwo_type Riwo::core TYPE)
+    if(NOT riwo_type STREQUAL "SHARED_LIBRARY")
+        message(FATAL_ERROR "RiwoDrop requires a shared Riwo installation (RIWO_BUILD_STATIC=OFF).")
+    endif()
+else()
+    set(BUILD_TESTING OFF CACHE BOOL "Riwo tests")
+    set(RIWO_BUILD_STATIC OFF CACHE BOOL "Build static Riwo libraries" FORCE)
+    set(RIWO_OPENSSL_SUPPORT ON CACHE BOOL "TLS for Riwo Drop" FORCE)
+    set(RIWO_HTTP2_SUPPORT ON CACHE STRING "HTTP/2 for Riwo Drop" FORCE)
+    set(RIWO_BUILD_HTTP ON CACHE BOOL "")
+    set(RIWO_BUILD_WEBSOCKET ON CACHE BOOL "")
+    set(RIWO_BUILD_MSGBUS OFF CACHE BOOL "")
+    set(RIWO_BUILD_TOOLKIT OFF CACHE BOOL "")
+    add_subdirectory("${RIWO_SOURCE}" riwo EXCLUDE_FROM_ALL)
+endif()
+
+find_package(OpenSSL 3 REQUIRED)
+add_library(drop STATIC src/relay.cpp src/tls.cpp src/network.cpp)
+target_compile_features(drop PUBLIC cxx_std_20)
+target_include_directories(drop PUBLIC src)
+target_compile_definitions(drop PUBLIC QT_NO_KEYWORDS RIWO_OPENSSL_SUPPORT=1)
+target_link_libraries(drop PUBLIC Riwo::websocket Riwo::system Riwo::crypto Qt6::Core Qt6::Network OpenSSL::SSL OpenSSL::Crypto)
+if(MSVC)
+    target_compile_options(drop PUBLIC /utf-8 /permissive- /bigobj)
+    target_compile_definitions(drop PUBLIC _WIN32_WINNT=0x0A00 NOMINMAX)
+endif()
+qt_add_resources(drop "receiver" PREFIX "/" BASE "src" FILES src/receive.html)
+add_library(drop_ui STATIC src/controller.cpp src/downloads.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
+    src/art.cpp src/scenery.cpp vendor/qrcodegen.cpp)
+set(drop_qml
+    src/qml/Main.qml src/qml/TopBar.qml src/qml/Hero.qml src/qml/FilePane.qml
+    src/qml/SharePanel.qml src/qml/SettingsPage.qml src/qml/AppSwitch.qml
+    src/qml/Theme.qml src/qml/UiText.qml src/qml/Glyph.qml src/qml/AppButton.qml
+    src/qml/WindowControls.qml src/qml/WindowFrame.qml
+    src/qml/MenuSurface.qml src/qml/MenuEnter.qml src/qml/MenuExit.qml
+    src/qml/ListPopup.qml src/qml/ListOption.qml src/qml/HoverFill.qml
+    src/qml/DesktopList.qml src/qml/DesktopScrollView.qml src/qml/ScrollInput.qml src/qml/OverlayScrollBar.qml
+    src/qml/Card.qml src/qml/Sheet.qml src/qml/AboutSheet.qml src/qml/PreviewSheet.qml
+    src/qml/VideoPreview.qml)
+target_compile_definitions(drop_ui PRIVATE DROP_VERSION="${PROJECT_VERSION}")
+qt_add_resources(drop_ui "notices" PREFIX "/licenses" BASE "licenses" FILES
+    licenses/Riwo.txt licenses/Asio.txt licenses/Nayuki.txt
+    licenses/LGPL-3.0-only.txt licenses/GPL-3.0-only.txt licenses/Qt-ThirdParty.txt)
+qt_add_resources(drop_ui "desktop" PREFIX "/" BASE "src" FILES ${drop_qml} src/qml/qmldir)
+set_target_properties(drop_ui PROPERTIES AUTOMOC ON)
+qt_add_translations(drop_ui
+    TS_FILES
+        translations/drop_zh_TW.ts translations/drop_en.ts translations/drop_ru.ts
+        translations/drop_ko.ts translations/drop_ja.ts
+        translations/drop_de.ts translations/drop_es.ts translations/drop_fr.ts
+        translations/drop_it.ts translations/drop_pt_BR.ts translations/drop_tr.ts
+    INCLUDE_DIRECTORIES src
+    SOURCES src/downloads.h src/downloads.cpp src/controller.h src/controller.cpp src/nearbycatalog.cpp
+        src/relay.cpp src/preview.cpp src/main.cpp src/traymenu.cpp ${drop_qml}
+    LUPDATE_OPTIONS -source-language zh_CN -locations none -no-obsolete
+    RESOURCE_PREFIX "/i18n"
+)
+target_include_directories(drop_ui PRIVATE vendor)
+target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::WebSockets)
+qt_add_executable(RiwoDrop WIN32 src/main.cpp src/traymenu.cpp)
+target_link_libraries(RiwoDrop PRIVATE drop_ui Qt6::Widgets)
+if(WIN32)
+    target_link_libraries(drop_ui PRIVATE comctl32 iphlpapi)
+    # All executables link drop and share one runtime directory. Refresh DLLs
+    # even when a DLL changes without changing its import library.
+    add_custom_target(riwo_runtime
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:RiwoDrop>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:Riwo::core>" "$<TARGET_FILE:Riwo::system>"
+            "$<TARGET_FILE:Riwo::crypto>" "$<TARGET_FILE:Riwo::http>"
+            "$<TARGET_FILE:Riwo::websocket>" "$<TARGET_FILE_DIR:RiwoDrop>"
+        VERBATIM)
+    add_dependencies(drop riwo_runtime)
+    # FindOpenSSL exposes import libraries, but the portable build needs the DLLs too.
+    find_file(DROP_SSL_DLL libssl-3-x64.dll HINTS "${OPENSSL_INCLUDE_DIR}/../bin")
+    find_file(DROP_CRYPTO_DLL libcrypto-3-x64.dll HINTS "${OPENSSL_INCLUDE_DIR}/../bin")
+    find_file(DROP_NGHTTP2_DLL nghttp2.dll HINTS "${RIWO_NGHTTP2_INCLUDE_DIR}/../bin" "${OPENSSL_INCLUDE_DIR}/../bin")
+    if(DROP_NGHTTP2_DLL)
+        add_custom_command(TARGET riwo_runtime POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${DROP_NGHTTP2_DLL}"
+                "$<TARGET_FILE_DIR:RiwoDrop>" VERBATIM)
+    endif()
+    if(DROP_SSL_DLL AND DROP_CRYPTO_DLL)
+        add_custom_command(TARGET riwo_runtime POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${DROP_SSL_DLL}" "${DROP_CRYPTO_DLL}"
+                "$<TARGET_FILE_DIR:RiwoDrop>" VERBATIM)
+    endif()
+
+    enable_language(RC)
+    set(drop_rc "${CMAKE_CURRENT_BINARY_DIR}/riwo-drop.rc")
+    configure_file(src/riwo-drop.rc "${drop_rc}" @ONLY)
+    target_sources(RiwoDrop PRIVATE "${drop_rc}")
+    set_source_files_properties("${drop_rc}" PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/riwo-drop.ico")
+endif()
+
+option(RIWODROP_TESTS "Build the transfer and UI tests" ON)
+if(RIWODROP_TESTS)
+    enable_testing()
+    add_executable(relay_test test/relay_test.cpp)
+    target_link_libraries(relay_test PRIVATE drop)
+    add_test(NAME relay COMMAND relay_test)
+    find_program(NODE_EXECUTABLE NAMES node nodejs)
+    if(NODE_EXECUTABLE)
+        execute_process(COMMAND "${NODE_EXECUTABLE}" -p "process.versions.node"
+                        OUTPUT_VARIABLE node_version OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if(node_version VERSION_GREATER_EQUAL 18.1)
+            add_test(NAME mobile_receive COMMAND "${NODE_EXECUTABLE}" --test
+                     "${CMAKE_CURRENT_SOURCE_DIR}/test/receive_test.mjs")
+        endif()
+    endif()
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
+    add_executable(window_test test/window_test.cpp)
+    target_link_libraries(window_test PRIVATE drop_ui Qt6::Test Qt6::Widgets Qt6::Multimedia)
+    add_test(NAME desktop COMMAND window_test -platform offscreen)
+    add_test(NAME download_ui COMMAND window_test -platform offscreen --downloads)
+    add_test(NAME preview COMMAND window_test -platform offscreen --preview)
+    add_test(NAME video COMMAND window_test -platform offscreen --video "${CMAKE_CURRENT_SOURCE_DIR}/test/colors.mp4")
+    set_tests_properties(video PROPERTIES TIMEOUT 45 ENVIRONMENT "QT_QUICK_BACKEND=software")
+    if(WIN32)
+        set_property(TEST video APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=windows")
+    endif()
+    add_test(NAME menu COMMAND window_test -platform offscreen --menu)
+    add_executable(tray_test test/tray_test.cpp src/traymenu.cpp)
+    target_link_libraries(tray_test PRIVATE drop_ui Qt6::Widgets Qt6::Test)
+    add_test(NAME tray COMMAND tray_test -platform offscreen)
+    add_test(NAME about COMMAND window_test -platform offscreen --about)
+    add_test(NAME themes COMMAND window_test -platform offscreen --themes)
+    add_test(NAME languages COMMAND window_test -platform offscreen --languages)
+    add_test(NAME mobile_themes COMMAND window_test -platform offscreen --mobile-themes)
+    add_test(NAME selection COMMAND window_test -platform offscreen --selection)
+    add_test(NAME scrolling COMMAND window_test -platform offscreen --scrolling)
+    add_test(NAME list_motion COMMAND window_test -platform offscreen --rows)
+    add_test(NAME preferences COMMAND window_test -platform offscreen --preferences)
+    set_tests_properties(desktop download_ui preview menu about themes languages mobile_themes selection scrolling list_motion preferences PROPERTIES ENVIRONMENT "QT_QUICK_BACKEND=software")
+    # Qt's offscreen plugin otherwise measures translated labels as square placeholders.
+    if(WIN32 AND IS_DIRECTORY "$ENV{WINDIR}/Fonts")
+        file(TO_CMAKE_PATH "$ENV{WINDIR}/Fonts" windows_fonts)
+        set_property(TEST selection themes languages APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${windows_fonts}")
+    endif()
+    add_executable(nearby_test test/nearby_test.cpp)
+    target_link_libraries(nearby_test PRIVATE drop_ui Qt6::Test)
+    add_test(NAME nearby COMMAND nearby_test)
+    add_executable(catalog_test test/catalog_test.cpp)
+    target_link_libraries(catalog_test PRIVATE drop_ui Qt6::Test)
+    add_test(NAME catalog COMMAND catalog_test)
+    add_executable(download_test test/download_test.cpp)
+    target_link_libraries(download_test PRIVATE drop_ui Qt6::Test)
+    add_test(NAME download COMMAND download_test)
+    set_tests_properties(relay desktop download_ui preview menu tray nearby catalog download about themes languages mobile_themes selection scrolling list_motion preferences PROPERTIES TIMEOUT 45)
+endif()

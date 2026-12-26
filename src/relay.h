@@ -1,0 +1,92 @@
+#pragma once
+#include "network.h"
+#include <QByteArray>
+#include <QByteArrayView>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QList>
+#include <QMap>
+#include <QString>
+#include <QStringList>
+#include <chrono>
+#include <functional>
+#include <memory>
+
+namespace drop {
+
+QString safeName(QString name);
+bool hasImageSuffix(const QString& name);
+bool hasTextSuffix(const QString& name);
+QString videoTypeForName(const QString& name);
+
+// Only notes carry a bounded UTF-8 excerpt in the file list.
+inline constexpr qsizetype noteLimit = 192;
+inline constexpr qint64 previewLimit = 32*1024*1024;
+QString noteExcerpt(QByteArrayView bytes);
+
+struct Item {
+    QString id, name, sha;
+    qint64 bytes = 0;
+    QString path;    // Only set for desktop shares. Never serialized to the network.
+    QString source;  // Public browser label, empty for desktop shares.
+    QString snapshot; // Private, immutable copy for local preview while shared.
+    QString note;
+    bool textFile = false;
+    bool imageFile = false;
+    QString videoType; // Empty for non-video files.
+    bool completeNote() const { return !note.isEmpty() && note.toUtf8().size()==bytes; }
+    bool operator==(const Item&) const = default;
+};
+
+struct LanEndpoint {
+    quint16 port = 0;
+    QByteArray fingerprint;
+    bool operator==(const LanEndpoint&) const = default;
+};
+
+// Only the web adapter is user-selected. Desktop clients use all direct networks.
+struct Bindings {
+    QString web, adapterId;
+    QStringList lan;
+};
+
+struct State {
+    QString address, link, adapterId;
+    QString discoveryId;
+    QMap<QString,LanEndpoint> lan;
+    bool running() const { return !discoveryId.isEmpty(); }
+    QByteArray fingerprint;
+    std::chrono::steady_clock::time_point expires{};
+    QList<Item> items;
+    int clients = 0, preparing = 0, receiving = 0;
+    bool uploads = false;
+};
+
+// Updates originate on one I/O thread. Post a copy to the GUI event loop.
+using Observer = std::function<void(const State&, QString message, bool error)>;
+
+class Relay {
+public:
+    explicit Relay(Observer observer);
+    ~Relay();
+    void listen(QString address, std::chrono::seconds duration, bool uploads = false,
+                quint16 preferredPort = 0, bool https = false, bool http2 = true);
+    void listen(Bindings bindings, std::chrono::seconds duration, bool uploads, quint16 preferredPort,
+                bool https, bool http2);
+    void rebind(QString discoveryId, Bindings bindings);
+    void setMaxTransfers(int count);
+    void setLimits(std::shared_ptr<Bandwidth> incoming, std::shared_ptr<Bandwidth> outgoing);
+    void setHost(QString id, QString name);
+    void setExternal(QJsonArray files);
+    void stop();
+    void setTheme(QJsonObject theme);
+    void allowUploads(bool enabled);
+    void share(QString path, QString id = {});
+    void note(QString text, QString title = "便签");
+    void saveNote(QString id, QString sha, QString text, QString destination, std::function<void(bool)> done);
+    void remove(QString id);
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+} // namespace drop

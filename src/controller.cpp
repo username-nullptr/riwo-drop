@@ -1,0 +1,801 @@
+#include "controller.h"
+#include "art.h"
+#include "preview.h"
+#include "themes.h"
+#include <riwo/core/global.h>
+#include <asio/version.hpp>
+#include <QFile>
+#include <QClipboard>
+#include <QDir>
+#include <QGuiApplication>
+#include <QJsonObject>
+#include <QLibraryInfo>
+#include <QLocale>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QJsonDocument>
+#include <QRegularExpression>
+#include <QUuid>
+#include <QTime>
+#include <QTouchEvent>
+#include <QWindow>
+#include <algorithm>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <commctrl.h>
+#endif
+
+namespace drop {
+namespace {
+#ifdef Q_OS_WIN
+// Handle the shell command before Windows hides the surface. A visibility
+// notification is too late, and sent commands can bypass Qt's event filters.
+LRESULT CALLBACK taskbarCommand(HWND hwnd, UINT message, WPARAM command, LPARAM param,
+                                UINT_PTR id, DWORD_PTR data)
+{
+    if (message==WM_NCDESTROY) RemoveWindowSubclass(hwnd,taskbarCommand,id);
+    // Windows can paint the minimized caption into the layered surface on
+    // deactivation. The entire frame, including its active state, is drawn by QML.
+    if (message==WM_NCACTIVATE) return TRUE;
+    if (message==WM_NCPAINT) return 0;
+    if (message==WM_SYSCOMMAND && (command & 0xfff0)==SC_MINIMIZE && !IsIconic(hwnd)) {
+        auto window = reinterpret_cast<QWindow*>(data);
+        if (window->isVisible() && QMetaObject::invokeMethod(window,"minimizeToTaskbar")) return 0;
+    }
+    return DefSubclassProc(hwnd,message,command,param);
+}
+#endif
+
+const QList<QPair<QString,QString>> languages{
+    {"zh_CN","简体中文"}, {"zh_TW","繁體中文"}, {"en","English"},
+    {"de","Deutsch"}, {"es","Español"}, {"fr","Français"}, {"it","Italiano"},
+    {"pt_BR","Português (Brasil)"}, {"tr","Türkçe"}, {"ru","Русский"},
+    {"ja","日本語"}, {"ko","한국어"}
+};
+
+bool supportedLanguage(const QString& code)
+{
+    return std::any_of(languages.cbegin(),languages.cend(),[&](const auto& entry){ return entry.first==code; });
+}
+const QStringList closeActions{"quit","tray"};
+constexpr int maxMinutes = 9999*24*60;
+
+bool screenContact(const QPointingDevice* device)
+{
+    if (!device || !QInputDevice::devices().contains(device)) return false;
+    if (device->type()==QInputDevice::DeviceType::TouchScreen) return true;
+#ifdef Q_OS_WIN
+    // Qt 6.5's Windows plugin labels external-only touch displays as TouchPad.
+    // It delivers real trackpad gestures as mouse and wheel events instead.
+    if (device->type()==QInputDevice::DeviceType::TouchPad && QGuiApplication::platformName()=="windows") {
+        const int flags = GetSystemMetrics(SM_DIGITIZER);
+        return (flags & NID_EXTERNAL_TOUCH) && !(flags & NID_INTEGRATED_TOUCH);
+    }
+#endif
+    return false;
+}
+
+QString loginCommand()
+{
+    return '"' + QDir::toNativeSeparators(QCoreApplication::applicationFilePath()) + '"';
+}
+
+QVariantMap palette(const Theme& t)
+{
+    const auto scene = t.scene==Scene::Day ? "day" : t.scene==Scene::Dusk ? "dusk" : "night";
+    return {{"scene",scene},{"dark",t.dark()},{"base",t.base},{"panel",t.panel},{"field",t.field},
+            {"line",t.line},{"border",t.border},{"tint",t.tint},{"hover",t.hover},
+            {"ink",t.ink},{"text",t.text},{"muted",t.muted},{"accent",t.accent},
+            {"focus",t.focus},{"brand",t.brand}};
+}
+
+QJsonObject webTheme(const QString& name)
+{
+    auto colors = QJsonObject::fromVariantMap(palette(*findTheme(name)));
+    colors.insert("name",name);
+    return colors;
+}
+
+QString translatedEvent(const QString& message)
+{
+    const auto split = message.indexOf(" · ");
+    const auto translated = QCoreApplication::translate("Relay",message.left(split).toUtf8().constData());
+    return split<0 ? translated : translated+message.mid(split);
+}
+
+QString fileSize(qint64 n)
+{
+    if (n<1024) return QString::number(n)+" B";
+    return QLocale::c().formattedDataSize(n,1,QLocale::DataSizeIecFormat);
+}
+} // namespace
+
+Controller::Controller(nearby::Config network, QSettings* loginItems)
+    : loginItems(loginItems), catalog(std::move(network)),
+      relay([this](const State& snapshot,const QString& message,bool error) {
+        QMetaObject::invokeMethod(this,[this,snapshot,message,error] {
+            update(snapshot,message,error);
+        },Qt::QueuedConnection);
+    })
+{
+    prefs.setFallbacksEnabled(false);
+    options.download = std::make_shared<Bandwidth>();
+    limit = prefs.value("network/limit",0).toInt();
+    if (limit<0 || limit>10000000) limit = 0;
+    options.download->set(limit);
+    outgoingLimit->set(limit);
+    relay.setLimits(options.download,outgoingLimit);
+    const int savedTransfers = prefs.value("network/maxTransfers",defaultTransfers).toInt();
+    downloads.setMaxTransfers(std::min(savedTransfers,downloads.transferLimit()));
+    relay.setMaxTransfers(downloads.maxTransfers());
+    connect(&downloads,&Downloads::maxTransfersChanged,this,[this] {
+        persist("network/maxTransfers",downloads.maxTransfers());
+        relay.setMaxTransfers(downloads.maxTransfers());
+    });
+    secure = prefs.value("network/https",false).toBool();
+    allowHttp2 = prefs.value("network/http2",true).toBool();
+    const auto proxyConfig = prefs.value("network/proxy").toMap();
+    if (!proxyConfig.isEmpty())
+        setProxy(proxyConfig["mode"].toString(),proxyConfig["host"].toString(),proxyConfig["port"].toInt());
+    hostId = prefs.value("share/host").toString();
+    if (hostId.isEmpty()) {
+        hostId = QUuid::createUuid().toString(QUuid::Id128);
+        persist("share/host",hostId);
+    }
+    relay.setHost(hostId,localName());
+    restoreShares();
+    themeName = prefs.value("ui/theme").toString();
+    if (!findTheme(themeName)) themeName = "Dark";
+    relay.setTheme(webTheme(themeName));
+    systemLanguage = matchLanguage(QLocale::system().uiLanguages());
+    locale = prefs.value("ui/language").toString();
+    if (locale!="system" && !supportedLanguage(locale)) locale = "zh_CN";
+    refreshCloseAction();
+    refreshAutoStart();
+    bool validDuration = false;
+    const int duration = prefs.value("share/minutes",30).toInt(&validDuration);
+    if (validDuration && duration>=0 && duration<=maxMinutes) minutes = duration;
+    const auto preferred = prefs.value("download/default").toString();
+    const auto last = prefs.value("download/last").toString();
+    downloads.setDefaultFolder(QUrl::fromLocalFile(preferred));
+    downloads.chooseFolder(QUrl::fromLocalFile(last));
+    if (!preferred.isEmpty() && downloads.defaultFolder().toLocalFile()!=preferred)
+        prefs.remove("download/default");
+    if (!last.isEmpty() && downloads.folder().toLocalFile()!=last)
+        prefs.remove("download/last");
+    connect(&downloads,&Downloads::defaultFolderChanged,this,[this] {
+        persist("download/default",downloads.defaultFolder().toLocalFile());
+    });
+    connect(&downloads,&Downloads::folderChanged,this,[this] {
+        persist("download/last",downloads.folder().toLocalFile());
+    });
+    translate();
+    connect(&clock,&QTimer::timeout,this,&Controller::tick);
+    connect(&catalog,&NearbyCatalog::interfacesChecked,this,[this](bool changed) {
+        if (changed) Q_EMIT addressesChanged();
+        if (!restoreAddress.isEmpty()) {
+            if (listen(restoreAddress,restoreAdapter)) {
+                restoreAddress.clear();
+                restoreAdapter.clear();
+            }
+        } else if (state.running()) {
+            const auto next = bindings(state.address,state.adapterId);
+            if (changed || next.web!=(state.link.isEmpty() ? QString{} : state.address) ||
+                state.lan.keys()!=next.lan) relay.rebind(state.discoveryId,next);
+            const auto count = catalog.advertisedCount();
+            if (changed || count!=state.lan.size()) catalog.advertise(state);
+            if (count!=catalog.advertisedCount()) changed = true;
+        }
+        if (changed) Q_EMIT sessionChanged();
+    });
+    connect(&catalog,&NearbyCatalog::filesChanged,this,&Controller::merge);
+    connect(&downloads,&Downloads::saved,this,[this](const QString& name) {
+        addEvent(QT_TRANSLATE_NOOP("Relay","已下载") " · " + name);
+    });
+    connect(&downloads,&Downloads::failed,this,[this](const QString& message) {
+        addEvent(message);
+        Q_EMIT notice(message);
+    });
+    catalog.start(hostId);
+    clock.start(500);
+    // A legacy "all" setting does not identify a network the user chose.
+    const auto address = prefs.value("share/address").toString();
+    const auto adapter = prefs.value("share/adapter").toString();
+    if (!address.isEmpty()) {
+        if (QHostAddress(address).protocol()!=QAbstractSocket::IPv4Protocol) {
+            prefs.remove("share/address");
+            prefs.remove("share/adapter");
+        } else if (!listen(address,adapter)) {
+            if (QHostAddress(address).isLoopback() && adapter.isEmpty()) {
+                prefs.remove("share/address");
+            } else {
+                restoreAddress = address;
+                restoreAdapter = adapter;
+            }
+        }
+    }
+}
+
+QVariantMap Controller::versions() const
+{
+    return {{"app",QStringLiteral(DROP_VERSION)},{"qt",QString::fromLatin1(qVersion())},
+            {"qtBuild",QStringLiteral(QT_VERSION_STR)},
+            {"riwo",QString::fromLatin1(riwo::version_string())},
+            {"asio",QString("%1.%2.%3").arg(ASIO_VERSION/100000)
+                .arg(ASIO_VERSION/100%1000).arg(ASIO_VERSION%100)}};
+}
+
+QString Controller::licenseText(const QString& name) const
+{
+    QFile file(":/licenses/"+name+".txt");
+    if (name.contains('/') || name.contains('\\') || !file.open(QIODevice::ReadOnly|QIODevice::Text)) return {};
+    return QString::fromUtf8(file.readAll());
+}
+
+void Controller::load(QQmlApplicationEngine& engine)
+{
+    QCoreApplication::setApplicationVersion(QStringLiteral(DROP_VERSION));
+    engine.addImageProvider("art",new Artwork);
+    auto preview = new Preview(*this);
+    engine.addImageProvider("preview",preview);
+    engine.rootContext()->setContextProperty("filePreview",preview);
+    engine.rootContext()->setContextProperty("bridge",this);
+    engine.rootContext()->setContextProperty("downloads",&downloads);
+    connect(this,&Controller::languageChanged,&engine,&QQmlEngine::retranslate);
+    engine.load(QUrl("qrc:/qml/Main.qml"));
+    auto window = qobject_cast<QWindow*>(engine.rootObjects().value(0));
+    if (!window) return;
+    window->installEventFilter(this);
+#ifdef Q_OS_WIN
+    if (QGuiApplication::platformName()=="windows")
+        SetWindowSubclass(reinterpret_cast<HWND>(window->winId()),taskbarCommand,0,
+                          reinterpret_cast<DWORD_PTR>(window));
+#endif
+}
+
+// Choose the input mode before Qt Quick delivers the press to a Flickable.
+// A touchpad or a mouse on a hybrid machine must not enable finger swipes.
+bool Controller::eventFilter(QObject*, QEvent* event)
+{
+    if (event->type()==QEvent::LocaleChange) {
+        const auto next = matchLanguage(QLocale::system().uiLanguages());
+        if (next!=systemLanguage) {
+            systemLanguage = next;
+            Q_EMIT systemLanguageChanged();
+            if (locale=="system") translate();
+        }
+        return false;
+    }
+    const bool touch = event->type()==QEvent::TouchBegin;
+    if (touch) {
+        if (!screenContact(static_cast<QTouchEvent*>(event)->pointingDevice())) {
+            event->ignore();
+            return true;
+        }
+    } else if (event->type()==QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonDblClick) {
+        // Windows and Qt can both send a companion mouse press for a touch.
+        const auto source = static_cast<QMouseEvent*>(event)->source();
+        if (source==Qt::MouseEventSynthesizedByQt || source==Qt::MouseEventSynthesizedBySystem)
+            return false;
+    } else if (event->type()!=QEvent::Wheel && event->type()!=QEvent::TouchCancel &&
+               event->type()!=QEvent::TabletPress) {
+        return false;
+    }
+    if (touchInput!=touch) {
+        touchInput = touch;
+        Q_EMIT touchInputChanged();
+    }
+    return false;
+}
+
+QString Controller::matchLanguage(const QStringList& preferences)
+{
+    for (const auto& tag : preferences) {
+        const QLocale candidate(tag);
+        if (candidate.language()==QLocale::Chinese)
+            return candidate.script()==QLocale::TraditionalHanScript ? "zh_TW" : "zh_CN";
+        if (candidate.language()==QLocale::Portuguese) return "pt_BR";
+        const auto code = candidate.name().section('_',0,0);
+        if (supportedLanguage(code)) return code;
+    }
+    return "en";
+}
+
+QVariantList Controller::languageOptions() const
+{
+    QVariantList result;
+    QString detected;
+    for (const auto& [code,name] : languages) {
+        if (code==systemLanguage) detected = name;
+        result.append(QVariantMap{{"code",code},{"name",name}});
+    }
+    result.prepend(QVariantMap{{"code","system"},{"name",detected}});
+    return result;
+}
+
+void Controller::translate()
+{
+    QCoreApplication::removeTranslator(&appStrings);
+    QCoreApplication::removeTranslator(&qtStrings);
+    const auto code = effectiveLanguage();
+    const auto deployed = QCoreApplication::applicationDirPath()+"/translations";
+    if (code!="en" && (qtStrings.load("qt_"+code,deployed) ||
+        qtStrings.load("qtbase_"+code,QLibraryInfo::path(QLibraryInfo::TranslationsPath))))
+        QCoreApplication::installTranslator(&qtStrings);
+    if (code!="zh_CN" && appStrings.load(":/i18n/drop_"+code+".qm"))
+        QCoreApplication::installTranslator(&appStrings);
+    Q_EMIT languageChanged();
+    Q_EMIT historyChanged();
+    Q_EMIT tick();
+}
+
+void Controller::persist(const QString& key, const QVariant& value)
+{
+    // Another running window may have changed unrelated settings.
+    prefs.setValue(key,value);
+    prefs.sync();
+    Q_EMIT savedChanged();
+}
+
+QVariantMap Controller::palettes() const
+{
+    QVariantMap result;
+    for (const auto& t : themes) result.insert(t.name,palette(t));
+    return result;
+}
+
+void Controller::setTheme(const QString& name)
+{
+    if (name==themeName || !findTheme(name)) return;
+    themeName = name;
+    relay.setTheme(webTheme(themeName));
+    persist("ui/theme",themeName);
+    Q_EMIT themeChanged();
+}
+
+void Controller::setLanguage(QString code)
+{
+    if (locale==code || (code!="system" && !supportedLanguage(code))) return;
+    locale = code;
+    persist("ui/language",locale);
+    translate();
+}
+
+void Controller::refreshCloseAction()
+{
+    // A different window may already have handled the first close.
+    prefs.sync();
+    const auto action = prefs.value("ui/closeAction").toString();
+    if (action==closing || !closeActions.contains(action)) return;
+    closing = action;
+    Q_EMIT closeActionChanged();
+}
+
+void Controller::setCloseAction(const QString& action)
+{
+    if (closing==action || !closeActions.contains(action)) return;
+    closing = action;
+    persist("ui/closeAction",closing);
+    Q_EMIT closeActionChanged();
+}
+
+void Controller::refreshAutoStart()
+{
+    if (!loginItems) return;
+    loginItems->sync();
+    const auto command = loginItems->value("RiwoDrop").toString();
+    const bool enabled = command.compare(loginCommand(),Qt::CaseInsensitive)==0;
+    if (startsAtLogin==enabled) return;
+    startsAtLogin = enabled;
+    Q_EMIT autoStartChanged();
+}
+
+void Controller::setAutoStart(bool enabled)
+{
+    // Another portable copy may now own the entry. Only remove our own command.
+    refreshAutoStart();
+    if (!loginItems || startsAtLogin==enabled) return;
+    if (enabled) loginItems->setValue("RiwoDrop",loginCommand());
+    else loginItems->remove("RiwoDrop");
+    refreshAutoStart();
+    if (startsAtLogin!=enabled || loginItems->status()!=QSettings::NoError)
+        Q_EMIT notice(tr("无法更改开机自启设置"));
+}
+
+QVariantMap Controller::proxy() const
+{
+    return {{"mode",options.proxy},{"host",options.host},{"port",options.port}};
+}
+
+void Controller::setProxy(QString mode, QString host, int port)
+{
+    host = host.trimmed();
+    if (mode!="system" && mode!="direct" && mode!="http" && mode!="socks5") return;
+    static const QRegularExpression invalid(R"([\s/@?#])");
+    if (port<1 || port>65535 || host.size()>253 || host.contains(invalid) ||
+        ((mode=="http" || mode=="socks5") && host.isEmpty())) return;
+    if (mode==options.proxy && host==options.host && port==options.port) return;
+    options.proxy = mode;
+    options.host = host;
+    options.port = port;
+    persist("network/proxy",proxy());
+    catalog.setNetwork(options);
+    merge();
+    Q_EMIT networkChanged();
+}
+
+void Controller::setSpeedLimit(int value)
+{
+    if (value==limit || value<0 || value>10000000) return;
+    limit = value;
+    options.download->set(limit);
+    outgoingLimit->set(limit);
+    persist("network/limit",limit);
+    Q_EMIT networkChanged();
+}
+
+void Controller::setHttps(bool enabled)
+{
+    if (secure==enabled) return;
+    secure = enabled;
+    persist("network/https",secure);
+    Q_EMIT networkChanged();
+    if (state.running()) restart();
+}
+
+void Controller::setHttp2(bool enabled)
+{
+    if (allowHttp2==enabled) return;
+    allowHttp2 = enabled;
+    persist("network/http2",allowHttp2);
+    Q_EMIT networkChanged();
+    if (state.running()) restart();
+}
+
+QVariantMap Controller::session() const
+{
+    QStringList addresses, adapters;
+    QString selectedIcon = "Network", statusIcon = "Network";
+    const auto selected = bindings(state.address,state.adapterId);
+    for (const auto& net : catalog.networks()) {
+        const auto ip = net.address.ip().toString();
+        const auto icon = net.type==nearby::InterfaceType::Cellular ? "Cellular" :
+                          net.type==nearby::InterfaceType::Wifi ? "Wifi" :
+                          net.type==nearby::InterfaceType::Ethernet ? "Ethernet" : "Network";
+        if (net.id==state.adapterId && ip==selected.web) selectedIcon = icon;
+        if (addresses.contains(ip) || (state.running() && !state.lan.contains(ip))) continue;
+        if (addresses.isEmpty()) statusIcon = icon;
+        else if (statusIcon!=icon) statusIcon = "Network";
+        addresses.append(ip);
+        const auto name = net.adapter.humanReadableName();
+        adapters.append(name.isEmpty() ? ip : name+"  ·  "+ip);
+    }
+    const bool waiting = !restoreAddress.isEmpty();
+    if (waiting) {
+        addresses.clear();
+        adapters.clear();
+        statusIcon = "Network";
+    }
+    const QUrl endpoint(state.link);
+    const auto address = waiting ? restoreAddress : state.running() ? state.address : selected.web;
+    const bool online = !waiting && selected.web==state.address && !state.link.isEmpty();
+    return {{"link",online ? state.link : QString{}},{"appCount",catalog.advertisedCount()},
+            {"fingerprint",QString::fromLatin1(state.fingerprint)},{"running",state.running() || waiting},{"clients",state.clients},
+            {"address",address},{"networkIcon",selectedIcon},{"adapterId",waiting ? restoreAdapter : state.adapterId},
+            {"statusIcon",statusIcon},{"addresses",addresses},{"adapters",adapters},
+            {"protocol",endpoint.scheme().toUpper()},{"port",endpoint.port()},
+            {"uploads",state.uploads},{"minutes",minutes},{"discoverable",catalog.advertisedCount()>0},
+            {"preparing",state.preparing},{"receiving",state.receiving},
+            {"confirmQuit",bool(state.receiving || state.preparing)}};
+}
+
+QString Controller::remaining() const
+{
+    if (!state.running()) return tr("未开始");
+    if (state.expires==std::chrono::steady_clock::time_point::max()) return tr("不会自动到期");
+    auto left = std::max<qint64>(0,std::chrono::ceil<std::chrono::seconds>(
+        state.expires-std::chrono::steady_clock::now()).count());
+    if (left>=86400) return tr("剩余 %1 天 %2 小时").arg(left/86400).arg(left/3600%24);
+    const auto prefix = left>=3600 ? QString::number(left/3600)+":" : QString{};
+    return tr("剩余 %1:%2").arg(prefix+QString::number(left/60%60).rightJustified(2,'0'))
+                           .arg(left%60,2,10,QChar('0'));
+}
+
+QStringList Controller::history() const
+{
+    QStringList entries;
+    for (const auto& event : log)
+        entries.append(event.time+translatedEvent(event.message));
+    return entries;
+}
+
+void Controller::addEvent(const QString& message)
+{
+    log.prepend({QTime::currentTime().toString("hh:mm:ss   "),message,QString::number(++lastEventId)});
+    if (log.size()>200) log.removeLast();
+    Q_EMIT historyChanged();
+}
+
+QVariantList Controller::events() const
+{
+    QVariantList entries;
+    for (const auto& event : log)
+        entries.append(QVariantMap{{"key",event.id},{"text",event.time+translatedEvent(event.message)}});
+    return entries;
+}
+
+void Controller::update(State next,const QString& message,bool error)
+{
+    const bool changedLink = state.link!=next.link || state.address!=next.address ||
+                             state.discoveryId!=next.discoveryId || state.adapterId!=next.adapterId;
+    const bool changedLan = state.lan!=next.lan;
+    const bool changedItems = state.items!=next.items;
+    const bool prepared = state.preparing && !next.preparing;
+    state = std::move(next);
+    if (changedLink) {
+        Q_EMIT tick();
+        if (!state.link.isEmpty()) {
+            persist("share/port",QUrl(state.link).port());
+            if (prefs.value("share/adapter")==state.adapterId && prefs.value("share/address")!=state.address)
+                persist("share/address",state.address);
+        }
+    }
+    if (changedLan || changedLink) catalog.advertise(state);
+    if (changedItems && !changedLink) catalog.manifestChanged();
+    if (changedItems) {
+        outgoing.clear();
+        for (const auto& item : std::as_const(state.items)) {
+            if (!item.source.isEmpty()) continue;
+            outgoing.append(QVariantMap{{"id",item.id},{"name",item.name},{"sha",item.sha},
+                {"size",fileSize(item.bytes)},{"path",item.path},
+                {"note",item.note},{"completeNote",item.completeNote()},{"textFile",item.textFile},
+                {"imageFile",item.imageFile},{"videoType",item.videoType}});
+        }
+        Q_EMIT filesChanged();
+    }
+    if (changedItems || prepared) saveShares();
+    if (changedItems || changedLink) merge();
+    Q_EMIT sessionChanged();
+    if (message.isEmpty()) return;
+    addEvent(message);
+    if (error || message.startsWith("链接已到期")) Q_EMIT notice(translatedEvent(message));
+}
+
+void Controller::start(const QString& address,const QString& adapterId)
+{
+    catalog.refreshInterfaces();
+    const auto requested = bindings(address,adapterId);
+    if (requested.web.isEmpty() || requested.web!=address) {
+        Q_EMIT networkRequested();
+        return;
+    }
+    restoreAddress.clear();
+    restoreAdapter.clear();
+    if (state.running()) {
+        prefs.setValue("share/adapter",requested.adapterId);
+        persist("share/address",requested.web);
+        relay.rebind(state.discoveryId,requested);
+    } else {
+        listen(address,requested.adapterId);
+    }
+}
+
+Bindings Controller::bindings(const QString& address,const QString& adapterId) const
+{
+    Bindings result{{},adapterId,{}};
+    for (const auto& net : catalog.networks()) {
+        const auto ip = net.address.ip().toString();
+        if (!result.lan.contains(ip)) result.lan.append(ip);
+        if (!adapterId.isEmpty() && net.id!=adapterId) continue;
+        if (ip==address || (!adapterId.isEmpty() && result.web.isEmpty())) {
+            result.web = ip;
+            result.adapterId = net.id;
+        }
+    }
+    result.lan.sort();
+    return result;
+}
+
+bool Controller::listen(const QString& address,const QString& adapterId)
+{
+    const auto requested = bindings(address,adapterId);
+    if (requested.adapterId.isEmpty()) return false;
+    // A saved web adapter can be offline while other LANs are ready for App clients.
+    if (!requested.web.isEmpty()) {
+        prefs.setValue("share/adapter",requested.adapterId);
+        persist("share/address",requested.web);
+    }
+    relay.listen(requested,std::chrono::minutes(minutes),prefs.value("share/lanUploads",true).toBool(),
+                 prefs.value("share/port").toUInt(),secure,allowHttp2);
+    return true;
+}
+
+void Controller::restart()
+{
+    listen(state.address,state.adapterId);
+}
+
+void Controller::power()
+{
+    if (state.running() || !restoreAddress.isEmpty()) {
+        restoreAddress.clear();
+        restoreAdapter.clear();
+        prefs.remove("share/adapter");
+        prefs.remove("share/address");
+        relay.stop();
+        Q_EMIT sessionChanged();
+    } else {
+        start(bindings(state.address,state.adapterId).web,state.adapterId);
+    }
+}
+
+void Controller::renew()
+{
+    if (state.link.isEmpty()) return;
+    if (listen(state.address,state.adapterId)) Q_EMIT notice(tr("已请求更新链接，原链接将失效"));
+    else Q_EMIT networkRequested();
+}
+
+void Controller::setDuration(int value)
+{
+    if (value==minutes || value<0 || value>maxMinutes) return;
+    minutes = value;
+    persist("share/minutes",minutes);
+    Q_EMIT sessionChanged();
+    if (!state.running()) return;
+    restart();
+    Q_EMIT notice(tr("有效期已更改，请使用新链接"));
+}
+
+void Controller::allowUploads(bool enabled)
+{
+    if (!state.running()) return;
+    persist("share/lanUploads",enabled);
+    relay.allowUploads(enabled);
+}
+
+void Controller::addFiles(const QList<QUrl>& urls)
+{
+    bool added = false;
+    for (const auto& url : urls) {
+        if (!url.isLocalFile()) continue;
+        relay.share(url.toLocalFile());
+        added = true;
+    }
+    if (added) Q_EMIT tabRequested(0);
+}
+
+void Controller::note(const QString& value)
+{
+    if (value.trimmed().isEmpty()) return;
+    Q_EMIT tabRequested(0);
+    relay.note(value,tr("便签"));
+}
+
+void Controller::saveNote(const QString& id, const QString& sha, const QString& text, const QUrl& destination)
+{
+    const auto path = destination.toLocalFile();
+    relay.saveNote(id,sha,text,path,[this,id,path](bool ok) {
+        QMetaObject::invokeMethod(this,[this,id,path,ok] {
+            Q_EMIT noteSaved(id,ok);
+            if (!ok) Q_EMIT notice(tr("保存失败，请检查便签和目标路径"));
+            else Q_EMIT notice(path.isEmpty() ? tr("便签已保存") : tr("已另存到 %1").arg(path));
+        },Qt::QueuedConnection);
+    });
+}
+
+void Controller::remove(const QString& id)
+{
+    // A concurrent restore or file preparation must not resurrect this entry.
+    for (auto i=remembered.size(); i>0; --i)
+        if (remembered.at(i-1).toObject()["id"]==id) {
+            remembered.removeAt(i-1);
+            persist("share/files",QJsonDocument(remembered).toJson(QJsonDocument::Compact));
+        }
+    relay.remove(id);
+}
+
+Remote Controller::previewSource(const QString& key, const QString& savedPath) const
+{
+    // Local IDs have no '/' separator. Use the published snapshot even if the
+    // original has changed or sharing has since been switched off.
+    for (const auto& item : state.items) {
+        if (item.id==key && !item.snapshot.isEmpty()) {
+            Remote source{item};
+            source.file.path = item.snapshot;
+            return source;
+        }
+    }
+    return downloads.previewSource(key,savedPath);
+}
+
+void Controller::show(const QString& id)
+{
+    for (const auto& item : state.items) {
+        if (item.id==id && item.note.isEmpty() && !item.path.isEmpty() && !reveal(item.path))
+            Q_EMIT notice(tr("无法打开文件位置"));
+    }
+}
+
+void Controller::restoreShares()
+{
+    const auto paths = QJsonDocument::fromJson(prefs.value("share/files").toByteArray()).array();
+    static const QRegularExpression valid("^[A-Za-z0-9_-]{24}$");
+    for (const auto& value : paths) {
+        const auto file = value.toObject();
+        const auto path = file["path"].toString();
+        const auto id = file["id"].toString();
+        const QFileInfo info(path);
+        if (info.isAbsolute() && info.isFile() && valid.match(id).hasMatch())
+            remembered.append(file);
+    }
+    if (paths!=remembered)
+        persist("share/files",QJsonDocument(remembered).toJson(QJsonDocument::Compact));
+    // The worker prepends completed snapshots. Enqueue in reverse order.
+    for (auto i=remembered.size(); i>0; --i) {
+        auto file = remembered.at(i-1).toObject();
+        relay.share(file["path"].toString(),file["id"].toString());
+    }
+}
+
+void Controller::saveShares()
+{
+    // Keep pending restores in the settings until the worker has finished.
+    QJsonArray files;
+    for (const auto& item : state.items) {
+        if (!item.path.isEmpty()) files.append(QJsonObject{{"id",item.id},{"path",item.path}});
+    }
+    if (state.preparing) {
+        for (const auto& previous : std::as_const(remembered))
+            if (std::ranges::none_of(files,[&](const QJsonValue& file) {
+                return file.toObject()["id"]==previous.toObject()["id"];
+            })) files.append(previous);
+    }
+    if (files==remembered) return;
+    remembered = files;
+    persist("share/files",QJsonDocument(files).toJson(QJsonDocument::Compact));
+}
+
+QUrl Controller::suggestedPath(const QString& name) const
+{
+    return QUrl::fromLocalFile(QDir(downloads.defaultFolder().toLocalFile()).filePath(name));
+}
+
+void Controller::copy(const QString& value, bool link)
+{
+    QGuiApplication::clipboard()->setText(value);
+    Q_EMIT notice(link ? tr("链接已复制") : tr("文本已复制"));
+}
+
+QVariantList Controller::addresses() const
+{
+    QVariantList list;
+    for (const auto& net : catalog.networks())
+        list.append(QVariantMap{{"ip",net.address.ip().toString()},{"name",net.adapter.humanReadableName()},
+                                {"id",net.id}});
+    return list;
+}
+
+void Controller::merge(CatalogChange change)
+{
+    QList<Remote> list;
+    for (auto item : std::as_const(state.items)) {
+        if (item.source.isEmpty() || state.link.isEmpty()) continue;
+        item.source = tr("网页")+" · "+item.source;
+        list.append({item,QUrl(state.link),hostId,state.fingerprint,options});
+    }
+    QJsonArray external;
+    for (const auto& remote : catalog.files()) {
+        list.append(remote);
+        list.last().network = options;
+        const auto& file = remote.file;
+        // Derive the browser URL only from the verified UDP endpoint and file ID.
+        external.append(QJsonObject{{"id",file.id},{"host",remote.host},{"source",file.source},
+            {"name",file.name},{"size",file.bytes},{"sha256",file.sha},{"note",file.note},
+            {"textFile",file.textFile},{"imageFile",file.imageFile},{"videoType",file.videoType},
+            {"url",remote.base.toString()+"/get/"+file.id}});
+    }
+    downloads.setAvailable(std::move(list),change);
+    relay.setExternal(std::move(external));
+}
+} // namespace drop

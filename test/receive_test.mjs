@@ -1,0 +1,1300 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { webcrypto } from 'node:crypto';
+import { File } from 'node:buffer';
+import { test } from 'node:test';
+
+const html = readFileSync(new URL('../src/receive.html', import.meta.url), 'utf8');
+const file = {host:'pc',source:'Desktop',id:'abc', name:'演示 + #.txt', size:4, sha256:'hash'};
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+// Run the actual page scripts with a silent WebSocket and a controllable clock.
+function receiver(readyState, navigator = {}, screen = {}) {
+  const timers = new Map(), events = {};
+  const element = tag => ({
+    tag, attributes:{}, style:{}, listeners:{},
+    focus() {}, remove() { this.removed = true; },
+    addEventListener(type,fn,options) {
+      this.listeners[type] = fn;
+      options?.signal?.addEventListener('abort',() => delete this.listeners[type]);
+    },
+    setAttribute(key,value) { this.attributes[key] = value; },
+    removeAttribute(key) { delete this.attributes[key]; },
+    children: [],
+    append(...nodes) { this.children.push(...nodes); },
+    prepend(...nodes) { this.children.unshift(...nodes); },
+    set textContent(text) { this.children = []; this.text = text; },
+    get textContent() { return this.text; }
+  });
+  const elements = Object.fromEntries(Array.from(html.matchAll(/ id="([^"]+)"([^>]*)>/g),
+    ([, id, attrs]) => [id, Object.assign(element(), {hidden:attrs.includes('hidden')})]));
+  elements.preview.showModal = function() { this.open = true; };
+  elements.preview.close = function() { this.open = false; this.onclose(); };
+  elements.nameConflict.showModal = function() { assert.ok(!this.open); this.open = true; };
+  elements.nameConflict.close = function(value) { this.open = false; this.returnValue = value; this.onclose(); };
+  const pickers = Array.from(html.matchAll(/<button data-picker="([^"]+)"([^>]*)>/g),
+    ([, picker, attrs]) => Object.assign(element('button'), {dataset:{picker},hidden:attrs.includes('hidden')}));
+  const document = {
+    hidden:false, createElement:element, getElementById:id => elements[id],
+    createElementNS:(namespaceURI,tag) => Object.assign(element(tag),{namespaceURI}),
+    querySelectorAll:selector => selector==='[data-picker]' ? pickers : [], addEventListener:(name, fn) => events[name] = fn
+  };
+  const page = {
+    document, navigator, screen, pickers, location:{pathname:'/s/key', host:'localhost'},
+    addEventListener:(name, fn) => events[name] = fn,
+    WebSocket:function() {
+      return page.socket = {
+        readyState,
+        send(message) { this.sent = message; },
+        close() { this.readyState = 3; }
+      };
+    },
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(id) { timers.delete(id); },
+    performance:{now:() => page.now}, now:0,
+    setInterval(fn,ms) { page.interval = fn; return fn; },
+    clearInterval(id) { if (page.interval===id) page.interval = null; },
+    AbortController, crypto:webcrypto, TextDecoder, Blob, File, URL,
+    files:[],
+    async fetch(path) {
+      assert.equal(path, '/s/key/files');
+      return {ok:true, json:async () => ({files:page.files, uploads:true})};
+    },
+    async tick(ms) {
+      const next = [...timers].sort((a,b) => a[1]-b[1])[0];
+      assert.ok(next, 'visible receiver stopped checking for files');
+      if (ms) assert.equal(next[1], ms);
+      timers.delete(next[0]);
+      next[0]();
+      await settle();
+    },
+    elements, events, timers
+  };
+  page.window = page;
+  for (const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))
+    runInNewContext(script, page);
+  return page;
+}
+
+test('a tab identifies itself privately and disconnects only when it leaves', async () => {
+  const page = receiver(1);
+  let owner;
+  page.fetch = async (path,options) => {
+    owner = options.headers['X-Riwo-Client'];
+    return {ok:true,json:async () => ({files:[],uploads:true})};
+  };
+  page.socket.onopen();
+  await settle();
+  assert.match(owner,/^[0-9a-f]{32}$/);
+  assert.equal(page.socket.sent,owner);
+  page.document.hidden = true;
+  page.events.visibilitychange();
+  assert.equal(page.socket.readyState,1);
+  page.events.pagehide();
+  assert.equal(page.socket.readyState,3);
+  assert.equal(page.socket.onclose,null);
+  assert.equal(page.timers.size,0);
+  page.document.hidden = false;
+  page.events.pageshow();
+  await settle();
+  assert.equal(typeof page.socket.onopen,'function');
+  assert.equal(page.timers.size,1);
+});
+
+for (const [state, reason] of [[0, 'handshake stalls'], [1, 'notification is lost']]) {
+  test('empty list recovers when ' + reason, async () => {
+    const page = receiver(state);
+    await settle();
+    assert.match(page.elements.files.children[0].textContent, /等待/);
+    page.files = [file];
+    await page.tick(3000);
+    const row = page.elements.files.children[0];
+    assert.equal(row.children[2].href,'/s/key/get/abc');
+  });
+}
+
+for (const [device, navigator, mobile, screen] of [
+  ['PC', {userAgentData:{mobile:false},userAgent:'Windows NT 10.0'}, false],
+  ['touch PC', {platform:'Win32',maxTouchPoints:10}, false],
+  ['touch laptop', {platform:'Win32',maxTouchPoints:10}, false, {width:1366,height:768}],
+  ['small PC window', {platform:'Linux x86_64',maxTouchPoints:0}, false, {width:360,height:760}],
+  ['mobile embedded browser', {userAgent:'Mozilla/5.0 AppleWebKit/537.36 Mobile Safari/537.36'}, true],
+  ['phone requesting desktop site', {userAgent:'Mozilla/5.0 (X11; Linux x86_64)',maxTouchPoints:5}, true, {width:390,height:844}],
+  ['landscape phone', {userAgentData:{mobile:false},maxTouchPoints:1}, true, {width:844,height:390}],
+  ['HarmonyOS 5 phone in ArkWeb', {userAgent:'Mozilla/5.0 (Phone; OpenHarmony 5.0) ArkWeb/4.1.6.1 Mobile'}, true],
+  ['HarmonyOS 6 phone in Huawei Browser', {userAgent:'Mozilla/5.0 (Phone; OpenHarmony 6.0) ArkWeb/6.0 Mobile HuaweiBrowser/5.1'}, true],
+  ['HarmonyOS phone without mobile token', {userAgent:'Mozilla/5.0 (Phone; OpenHarmony 6.0) ArkWeb/6.0'}, true],
+  ['HarmonyOS tablet', {userAgent:'Mozilla/5.0 (Tablet; OpenHarmony 6.0) ArkWeb/6.0'}, true],
+  ['HarmonyOS computer', {userAgent:'Mozilla/5.0 (PC; OpenHarmony 6.0) ArkWeb/6.0'}, false],
+  ['HarmonyOS 2in1', {userAgent:'Mozilla/5.0 (2in1; OpenHarmony 6.0) ArkWeb/6.0'}, false],
+  ['Android platform hint', {userAgentData:{mobile:false,platform:'Android'}}, true],
+  ['mobile client hint', {userAgentData:{mobile:true}}, true],
+  ['Android', {userAgent:'Mozilla/5.0 (Linux; Android 14)'}, true],
+  ['iPhone', {userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17)'}, true],
+  ['iPad in desktop mode', {platform:'MacIntel',maxTouchPoints:5}, true],
+  ['Mac', {platform:'MacIntel',maxTouchPoints:0}, false]
+]) {
+  test(device+' shows the appropriate upload choices',async () => {
+    const page = receiver(1,navigator,screen);
+    await settle();
+    assert.equal(page.elements.choices.hidden,false);
+    const available = page.pickers.filter(p => !p.hidden);
+    assert.deepEqual(available.map(p => p.dataset.picker),mobile ? ['album','camera','input'] : ['input']);
+    assert.equal(typeof page.elements.note.onclick,'function');
+    for (const picker of available) {
+      const input = page.elements[picker.dataset.picker];
+      let opened = false;
+      input.click = () => { opened = true; };
+      picker.onclick();
+      assert.equal(opened,true);
+      assert.equal(typeof input.onchange,'function');
+    }
+  });
+}
+
+test('a touch phone in desktop mode can report a wide screen and generic platform',async () => {
+  const page = receiver(1,{platform:'Linux x86_64',maxTouchPoints:1},{width:980,height:2100});
+  await settle();
+  page.orientation = 0;
+  assert.equal(page.isMobileDevice(),true);
+  page.navigator.maxTouchPoints = 0;
+  assert.equal(page.isMobileDevice(),false);
+});
+
+test('only two tabs and one direct download link per external share',async () => {
+  const page = receiver(1);
+  const url = 'http://192.168.0.5:9876/lan/abc/get/xyz';
+  page.files = [file,{...file,id:'mine',mine:true},{...file,id:'xyz',source:'Tablet',url}];
+  await settle();
+  const {files,tabs} = page.elements;
+  assert.deepEqual(tabs.children.map(tab => tab.textContent),['本机分享','外部分享']);
+  assert.deepEqual(tabs.children.map(tab => tab.children[0].textContent),['1','2']);
+  assert.equal(files.children.length,2);
+  assert.match(files.children[1].children[0].children[1].textContent,/Tablet/);
+  for (const [i,href] of ['/s/key/get/abc',url].entries()) {
+    const row = files.children[i];
+    assert.equal(row.children.length,4);
+    assert.equal(row.children[1].children.at(-1).textContent,'复制');
+    assert.match(row.children[1].attributes['aria-label'],/^复制 /);
+    assert.equal(row.children[3].children[1].textContent,'在线查看');
+    assert.equal(row.oncontextmenu,undefined);
+    const link = row.children[2];
+    assert.equal(link.tag,'a');
+    assert.equal(link.children.at(-1).textContent,'下载');
+    assert.match(link.attributes['aria-label'],/^下载 /);
+    assert.equal(link.href,href);
+    assert.equal(link.rel,'noreferrer');
+    assert.equal(link.download,file.name);
+    assert.equal(link.onclick,undefined);
+  }
+  page.files = [];
+  await page.socket.onmessage();
+  assert.match(files.children[0].textContent,/等待/);
+  assert.equal(tabs.children.length,2);
+});
+
+test('menu and double-click preview text and images without saving or sharing credentials',async () => {
+  const page = receiver(1);
+  const text = '<img src=x onerror=alert(1)>\n你好';
+  const png = Buffer.from('89504e470d0a1a0a','hex');
+  const url = 'http://192.168.0.5:9876/lan/abc/get/xyz';
+  page.files = [{...file,size:Buffer.byteLength(text)},
+                {...file,id:'xyz',name:'photo.bin',textFile:false,imageFile:true,url,size:png.length}];
+  await settle();
+  const {files,preview,previewTitle,previewBody,previewClose} = page.elements;
+  let requests = 0;
+  page.fetch = async (path,options) => {
+    assert.equal(path,requests++ ? url : '/s/key/get/abc');
+    assert.equal(options.headers,undefined);
+    assert.equal(options.credentials,'omit');
+    assert.equal(options.redirect,'error');
+    const bytes = path===url ? png : Buffer.from(text);
+    return new Response(bytes,{headers:{'Content-Length':bytes.length}});
+  };
+  const [first,second] = files.children;
+  await first.children[3].children[1].onclick();
+  assert.equal(preview.open,true);
+  assert.equal(previewTitle.textContent,file.name);
+  assert.equal(previewBody.children[0].tag,'pre');
+  assert.equal(previewBody.children[0].textContent,text);
+  previewClose.onclick();
+  assert.equal(preview.open,false);
+  assert.equal(previewBody.children.length,0);
+  await second.ondblclick({target:{closest:()=>true}});
+  assert.equal(requests,1);
+  await second.ondblclick({target:{closest:()=>false}});
+  const picture = previewBody.children[0];
+  assert.equal(picture.tag,'img');
+  assert.match(picture.src,/^blob:/);
+  assert.equal(requests,2);
+  previewClose.onclick();
+});
+
+test('wheel deltas move the receiver and nested panes directly, leaving zoom to the browser',async () => {
+  const page = receiver(1,{maxTouchPoints:0});
+  await settle();
+  const root = page.document.scrollingElement = {scrollTop:0,scrollLeft:0,clientHeight:720};
+  const view = Object.assign(page.elements.previewBody,{
+    scrollTop:0,scrollLeft:0,clientHeight:300,clientWidth:400,scrollHeight:700,scrollWidth:800
+  });
+  const wheel = (target,options) => {
+    let prevented = false;
+    page.events.wheel({target:{closest:()=>target},cancelable:true,deltaMode:0,deltaX:0,deltaY:10,
+      preventDefault:()=>{prevented=true;},...options});
+    return prevented;
+  };
+  assert.ok(wheel(null,{deltaMode:2,deltaY:1}));
+  assert.equal(root.scrollTop,720);
+  assert.ok(wheel(view,{deltaMode:1,deltaY:3}));
+  assert.ok(wheel(view,{deltaX:2,deltaY:9}));
+  assert.ok(wheel(view,{shiftKey:true}));
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[12,81]);
+  assert.ok(wheel(page.elements.previewFrame,{altKey:true,deltaY:2,deltaMode:1}));
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[60,81]);
+  assert.ok(wheel(view,{altKey:true,deltaX:-48,deltaY:0}));
+  assert.equal(wheel(view,{ctrlKey:true}),false);
+  assert.equal(wheel(view,{cancelable:false}),false);
+  assert.equal(root.scrollTop,720);
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[12,81]);
+});
+
+test('Ctrl+wheel zooms around the pointer, drag pans and closing removes handlers',async () => {
+  const page = receiver(1,{maxTouchPoints:0});
+  await settle();
+  const {previewBody:view,previewClose,zoomFit,zoomIn,imageTools} = page.elements;
+  const png = Buffer.from('89504e470d0a1a0a','hex');
+  page.fetch = async () => new Response(png,{headers:{'Content-Length':png.length}});
+  await page.showPreview({...file,size:png.length});
+  const picture = view.children[0];
+  Object.assign(view,{offsetWidth:400,offsetHeight:300,clientWidth:400,clientHeight:300,
+    getBoundingClientRect:()=>({left:10,top:20})});
+  Object.assign(picture,{naturalWidth:800,naturalHeight:600,
+    getBoundingClientRect:()=>({left:10-view.scrollLeft,top:20-view.scrollTop,
+      width:parseInt(picture.style.width),height:parseInt(picture.style.height)}),
+    setPointerCapture:id=>assert.equal(id,7)});
+  picture.onload();
+  assert.equal(imageTools.hidden,false);
+  assert.equal(picture.style.width,'400px');
+  let prevented = false;
+  const wheel = {clientX:110,clientY:120,deltaY:-100,preventDefault:()=>{prevented=true;}};
+  view.listeners.wheel(wheel);
+  assert.equal(prevented,false);
+  view.listeners.wheel({...wheel,ctrlKey:true});
+  assert.equal(prevented,true);
+  assert.equal(picture.style.width,'480px');
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[20,20]);
+  assert.equal(picture.style.touchAction,'');
+  const press = {button:0,pointerId:7,clientX:100,clientY:100};
+  picture.onpointerdown({...press,pointerType:'touch'});
+  picture.onpointermove({pointerId:7,clientX:90,clientY:80});
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[20,20]);
+  picture.onpointerdown({...press,pointerType:'mouse'});
+  picture.onpointermove({pointerId:7,clientX:90,clientY:80});
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[30,40]);
+  picture.onpointerup({pointerId:7});
+  picture.onpointermove({pointerId:7,clientX:80,clientY:60});
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[30,40]);
+  page.navigator.maxTouchPoints = 5;
+  zoomFit.listeners.click();
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[0,0]);
+  assert.equal(picture.style.touchAction,'');
+  zoomIn.listeners.click();
+  assert.equal(picture.style.width,'480px');
+  assert.equal(picture.style.touchAction,'none');
+  picture.onpointerdown({...press,pointerType:'touch'});
+  picture.onpointermove({pointerId:7,clientX:90,clientY:80});
+  picture.onpointercancel({pointerId:7});
+  picture.onpointermove({pointerId:7,clientX:50,clientY:50});
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[50,50]);
+  picture.onpointerdown({...press,pointerType:'mouse'});
+  picture.onpointermove({pointerId:7,clientX:110,clientY:110});
+  picture.onlostpointercapture({pointerId:7});
+  assert.deepEqual([view.scrollLeft,view.scrollTop],[40,40]);
+  previewClose.onclick();
+  assert.equal(view.listeners.wheel,undefined);
+  assert.equal(imageTools.hidden,true);
+});
+
+test('external notes have a read-only preview, full copy and download without Save As',async () => {
+  let copied;
+  const page = receiver(1,{clipboard:{writeText:async value=>{copied=value;}}});
+  const short = '<b>便签</b>  \n下一行', long = '长便签'.repeat(25000);
+  page.files = [{...file,note:short,size:Buffer.byteLength(short)},
+                {...file,id:'long',note:long.slice(0,64),size:Buffer.byteLength(long)}];
+  await settle();
+  const {files,previewCopy,preview,previewBody,previewSave,previewClose} = page.elements;
+  const [first,second] = files.children;
+  assert.equal(first.children[0].children[0].textContent,'<b>便签</b> 下一行');
+  await first.children[1].onclick();
+  assert.equal(copied,short);
+  assert.match(second.children[0].children[0].textContent,/…$/);
+  page.fetch = async () => new Response(long,{headers:{'Content-Length':Buffer.byteLength(long)}});
+  await second.children[1].onclick();
+  assert.equal(copied,long);
+  assert.ok(!preview.open);
+  assert.equal(second.children[2].download,file.name);
+  assert.equal(second.children[3].children.length,2);
+  await second.children[3].children[1].onclick();
+  assert.equal(previewBody.children[0].tag,'pre');
+  assert.equal(previewBody.children[0].textContent,long.slice(0,65536));
+  assert.ok(previewSave.hidden && !previewSave.onclick);
+  copied = '';
+  await previewCopy.onclick();
+  assert.equal(copied,long);
+  previewClose.onclick();
+  assert.ok(!preview.open);
+});
+
+test('copy text from a list with one click and never open a preview',async () => {
+  let copied;
+  const page = receiver(1,{clipboard:{writeText:async value=>{copied=value;}}});
+  const content = '🌿  文本\r\n'.repeat(10000);
+  const data = Buffer.from('\ufeff'+content,'utf16le');
+  page.files = [{...file,name:'sample',textFile:true,size:data.length},{...file,textFile:false}];
+  await settle();
+  const [first,second] = page.elements.files.children;
+  assert.equal(second.children.length,2);
+  assert.equal(second.ondblclick,undefined);
+  page.fetch = async () => new Response(data,{headers:{'Content-Length':data.length}});
+  await first.children[1].onclick();
+  assert.equal(first.children[1].children.at(-1).textContent,'已复制');
+  assert.equal(first.children[1].attributes['data-feedback'],'已复制');
+  assert.equal(copied,content);
+  assert.ok(!page.elements.preview.open);
+});
+
+test('large video previews stream directly, autoplay and stop on close',async () => {
+  const page = receiver(1);
+  const url = 'http://192.168.1.6:9876/lan/source/get/clip';
+  page.files = [{...file,name:'clip.bin',videoType:'video/mp4',url,size:2**32},
+                {...file,name:'old.WEBM',mine:true}];
+  await settle();
+  const {files,tabs,previewBody,previewClose,previewError} = page.elements;
+  const create = page.document.createElement;
+  let plays = 0;
+  page.document.createElement = tag => {
+    const element = create(tag);
+    if (tag==='video') Object.assign(element,{
+      async play() { if (++plays===2) throw {name:'NotAllowedError'}; },
+      pause() { this.paused = true; },
+      removeAttribute(name) { delete this[name]; },
+      load() { this.released = !this.src; }
+    });
+    return element;
+  };
+  const row = files.children[0];
+  assert.equal(row.children[1].href,url);
+  await row.ondblclick({target:{closest:()=>false}});
+  const video = previewBody.children[0];
+  assert.equal(video.tag,'video');
+  assert.equal(plays,1);
+  assert.equal(video.src,url+'?play=1');
+  assert.ok(video.controls && video.playsInline && video.crossOrigin==='anonymous');
+  previewClose.onclick();
+  assert.ok(video.paused && video.released);
+  tabs.children[0].onclick();
+  await files.children[0].children.at(-1).children[1].onclick();
+  const legacy = previewBody.children[0];
+  assert.equal(legacy.src,'/s/key/get/abc?play=1');
+  assert.match(previewError.textContent,/点击播放/);
+  legacy.onplaying();
+  assert.equal(previewError.textContent,'');
+  legacy.onerror();
+  assert.match(previewError.textContent,/无法播放/);
+  previewClose.onclick();
+  assert.ok(legacy.paused && legacy.released);
+});
+
+test('binary rows never register double-click or show a preview menu',async () => {
+  const page = receiver(1);
+  page.files = [{...file,name:'archive.zip'},{...file,name:'binary.gif',textFile:false,imageFile:false},
+                {...file,name:'binary.mp4',mine:true,videoType:''},{...file,name:'legacy.gif'}];
+  await settle();
+  const {files,tabs} = page.elements;
+  const binary = row => {
+    assert.equal(row.ondblclick,undefined);
+    assert.equal(row.children.length,2);
+    assert.ok(!row.children.some(c => c.tag==='details'));
+  };
+  binary(files.children[0]);
+  binary(files.children[1]);
+  assert.equal(typeof files.children[2].ondblclick,'function');
+  tabs.children[0].onclick();
+  binary(files.children[0]);
+});
+
+test('the browser edits its own note and exports a separate copy without replacing the share',async () => {
+  const page = receiver(1);
+  await settle();
+  let saved, localId, download;
+  const content = 'original';
+  page.fetch = async path => path.endsWith('/files') ?
+    {ok:true,json:async () => ({uploads:true,files:page.files,host:'pc'})} :
+    new Response(saved,{headers:{'Content-Length':saved.size}});
+  await page.refresh();
+  page.send = async (blob,id,note,replace) => {
+    if (localId) {
+      assert.equal(id,localId);
+      assert.equal(replace.sha256,page.files[0].sha256);
+    }
+    saved = blob;
+    localId = id;
+    page.files = [{...file,name:blob.name,size:blob.size,mine:true,note:note ? await blob.text() : '',
+      textFile:true,sha256:'hash'+blob.size}];
+    return file.id;
+  };
+  await page.upload({files:[new File([content],'note.txt')],note:true});
+  await settle();
+  await page.showPreview(page.files[0]);
+  const {previewBody,previewSave,files} = page.elements;
+  const editor = previewBody.children[0];
+  assert.equal(editor.tag,'textarea');
+  assert.equal(editor.wrap,'off');
+  editor.value = '修改后的文字\n换行';
+  editor.oninput();
+  page.confirm = () => false;
+  page.elements.previewClose.onclick();
+  assert.ok(page.elements.preview.open);
+  assert.equal(previewSave.textContent,'保存');
+  await previewSave.onclick();
+  await settle();
+  assert.equal(await saved.text(),editor.value);
+  const original = page.files[0];
+  page.prompt = () => 'export.txt';
+  page.downloadFile = blob => { download=blob; };
+  await files.children[0].children.at(-1).children[2].onclick();
+  await settle();
+  assert.equal(download.name,'export.txt');
+  assert.equal(await download.text(),editor.value);
+  assert.equal(page.files[0],original);
+  assert.equal(page.files[0].note,editor.value);
+  assert.equal(files.children[0].children[0].children[0].textContent,'修改后的文字 换行');
+});
+
+test('long preview preserves characters across pages and UTF-16 BOMs',async () => {
+  const page = receiver(1);
+  await settle();
+  const {previewBody,previewNext,previewPrevious,previewPage} = page.elements;
+  const prefix = 'a'.repeat(65535), suffix = '🌿尾页';
+  const data = Buffer.from('\ufeff'+prefix+suffix,'utf16le');
+  page.fetch = async () => new Response(data,{headers:{'Content-Length':data.length}});
+  await page.showPreview({...file,size:data.length});
+  assert.equal(previewPage.textContent,'1 / 2');
+  assert.equal(previewBody.children[0].textContent,prefix);
+  previewBody.scrollLeft = 4000;
+  previewBody.scrollTop = 300;
+  previewNext.onclick();
+  assert.deepEqual([previewBody.scrollLeft,previewBody.scrollTop],[0,0]);
+  assert.equal(previewBody.children[0].textContent,suffix);
+  assert.equal(previewNext.disabled,true);
+  previewPrevious.onclick();
+  assert.equal(previewBody.children[0].textContent,prefix);
+});
+
+test('preview rejects binary, oversized and incomplete files, and discards late responses',async () => {
+  const page = receiver(1);
+  await settle();
+  const {previewBody,previewClose} = page.elements;
+  await page.showPreview({...file,size:33*1024*1024});
+  assert.match(previewBody.textContent,/过大/);
+  page.fetch = async () => new Response('abcd',{headers:{'Content-Length':5}});
+  await page.showPreview(file);
+  assert.match(previewBody.textContent,/无法读取/);
+  page.fetch = async () => new Response('a\0bc',{headers:{'Content-Length':4}});
+  await page.showPreview(file);
+  assert.match(previewBody.textContent,/损坏或格式/);
+  let release, signal;
+  page.fetch = (path,options) => {
+    signal = options.signal;
+    return new Promise(resolve => { release = resolve; });
+  };
+  const pending = page.showPreview(file);
+  previewClose.onclick();
+  assert.ok(signal.aborted);
+  release(new Response('abcd',{headers:{'Content-Length':4}}));
+  await pending;
+  assert.equal(previewBody.textContent,'');
+  assert.equal(previewBody.children.length,0);
+});
+
+test('count badges, exact totals and 50-item pages stay independent across updates',async () => {
+  const page = receiver(1);
+  const rows = Array.from({length:101},(_,i) => ({...file,id:String(i)}));
+  page.files = [...rows,...rows.slice(0,51).map(f=>({...f,mine:true,id:'mine-'+f.id}))];
+  await settle();
+  const {files,tabs,pager} = page.elements;
+  const first = () => files.children[0].children[2];
+  const count = () => tabs.children[1].children[0]?.textContent;
+  assert.equal(count(),'99+');
+  assert.equal(tabs.children[1].title,'共 101 项');
+  assert.equal(pager.children[0].textContent,'共 101 项');
+  assert.equal(files.children.length,50);
+  assert.equal(pager.children[1].disabled,true);
+  assert.equal(first().href,'/s/key/get/0');
+  pager.children[3].onclick();
+  assert.equal(first().href,'/s/key/get/50');
+  assert.equal(files.children.length,50);
+  pager.children[3].onclick();
+  assert.equal(files.children.length,1);
+  assert.equal(first().href,'/s/key/get/100');
+  assert.equal(pager.children[3].disabled,true);
+  tabs.children[0].onclick();
+  assert.equal(files.children.length,50);
+  pager.children[3].onclick();
+  assert.equal(files.children.length,1);
+  assert.equal(first().title,'取消分享');
+  tabs.children[1].onclick();
+  assert.equal(pager.children[2].textContent,'3 / 3');
+  page.files = rows.slice(0,100);
+  await page.socket.onmessage();
+  assert.equal(count(),'99+');
+  assert.equal(pager.children[0].textContent,'共 100 项');
+  assert.equal(pager.children[2].textContent,'2 / 2');
+  assert.equal(first().href,'/s/key/get/50');
+  page.files = rows.slice(0,99);
+  await page.socket.onmessage();
+  assert.equal(count(),'99');
+  assert.equal(files.children.length,49);
+  pager.children[1].onclick();
+  assert.equal(first().href,'/s/key/get/0');
+  page.files = rows.slice(0,50);
+  await page.socket.onmessage();
+  assert.equal(pager.hidden,true);
+  assert.equal(files.children.length,50);
+  page.files = [];
+  await page.socket.onmessage();
+  assert.equal(count(),undefined);
+});
+
+test('the web client sends files above the former size and total limits',async () => {
+  const page = receiver(1);
+  await settle();
+  const sent = [];
+  page.send = async file => { sent.push(file.size); return 'item'+sent.length; };
+  page.storeShare = async () => {};
+  const sizes = [256*1024**2+1,1024**3+1];
+  await page.upload({files:sizes.map(size => ({size,name:size+'.bin'}))});
+  assert.deepEqual(sent,sizes);
+  assert.equal(page.elements.message.textContent,'');
+  assert.doesNotMatch(page.elements.hint.textContent,/256|1 GiB/);
+});
+
+test('one unshare button for local files, even with new uploads disabled',async () => {
+  const page = receiver(1);
+  await settle();
+  let removed = false;
+  page.fetch = async (path,options) => {
+    if (path==='/s/key/remove/abc') {
+      assert.equal(options.method,'POST');
+      assert.match(options.headers['X-Riwo-Client'],/^[0-9a-f]{32}$/);
+      removed = true;
+      return {ok:true};
+    }
+    assert.equal(path,'/s/key/files');
+    return {ok:true,json:async () => ({uploads:false,files:removed ? [] : [{...file,mine:true}]})};
+  };
+  await page.socket.onmessage();
+  assert.equal(page.elements.choices.hidden,true);
+  assert.equal(page.elements.hint.textContent,'此链接仅支持下载。');
+  page.elements.tabs.children[0].onclick();
+  const row = page.elements.files.children[0];
+  assert.equal(row.children.length,4);
+  assert.equal(row.children[3].children[1].textContent,'在线查看');
+  assert.equal(row.oncontextmenu,undefined);
+  const unshare = row.children[2];
+  assert.equal(unshare.tag,'button');
+  assert.equal(unshare.title,'取消分享');
+  assert.equal(unshare.children[0].tag,'svg');
+  await unshare.onclick();
+  await settle();
+  assert.equal(removed,true);
+  assert.match(page.elements.files.children[0].textContent,/暂无本机分享/);
+});
+
+test('refresh works with uploads enabled and polling pauses in background', async () => {
+  const page = receiver(1);
+  await settle();
+  assert.equal(page.elements.refresh.hidden, false);
+  page.files = [file];
+  page.elements.refresh.onclick();
+  await settle();
+  assert.equal(page.elements.files.children[0].className, 'file');
+  page.document.hidden = true;
+  page.events.visibilitychange();
+  assert.equal(page.timers.size, 0);
+  page.files = [];
+  page.document.hidden = false;
+  page.events.visibilitychange();
+  await settle();
+  assert.match(page.elements.files.children[0].textContent, /等待/);
+});
+
+test('a transient failure keeps existing links and retries the list', async () => {
+  const page = receiver(1);
+  await settle();
+  page.files = [file];
+  page.socket.onmessage();
+  await settle();
+  const row = page.elements.files.children[0];
+  assert.equal(row.className, 'file');
+  const fetch = page.fetch;
+  page.fetch = async () => { throw Error('offline'); };
+  page.socket.onmessage();
+  await settle();
+  assert.equal(page.elements.files.children[0], row);
+  assert.equal(page.elements.choices.hidden, false);
+  page.fetch = fetch;
+  page.files = [];
+  await page.tick();
+  assert.match(page.elements.files.children[0].textContent, /等待/);
+});
+
+test('screen lock and Wi-Fi loss keep the last list until the receiver is online again', async () => {
+  const page = receiver(1);
+  page.files = [file];
+  await settle();
+  const {files,status} = page.elements;
+  const row = files.children[0], fetch = page.fetch, old = page.socket;
+  page.document.hidden = true;
+  page.events.visibilitychange();
+  page.fetch = async () => { throw Error('offline'); };
+  old.readyState = 3;
+  old.onclose();
+  await settle();
+  assert.equal(files.children[0],row);
+  page.document.hidden = false;
+  page.events.visibilitychange();
+  await settle();
+  assert.equal(files.children[0],row);
+  assert.match(status.textContent,/重试/);
+  assert.notEqual(page.socket,old);
+  page.files = [{...file,name:'更新.txt'}];
+  page.fetch = fetch;
+  page.events.online();
+  await settle();
+  assert.equal(files.children[0].children[0].children[0].textContent,'更新.txt');
+  assert.match(status.textContent,/已连接/);
+  assert.equal(page.timers.size,1);
+});
+
+test('waking up renews a silent socket and restores only missing local shares without switching tabs', async () => {
+  const page = receiver(1);
+  await settle();
+  let uploads = true;
+  page.fetch = async () => ({ok:true,json:async () => ({host:'pc',files:page.files,uploads})});
+  await page.refresh();
+  const sent = [];
+  page.send = async (blob,id) => {
+    sent.push(id);
+    page.files = [...page.files,{...file,name:blob.name,mine:true,id}];
+    return id;
+  };
+  await page.upload({files:[new File(['aaa'],'a.txt'),new File(['bbb'],'b.txt')]});
+  await settle();
+  const old = page.socket;
+  page.elements.tabs.children[1].onclick();
+  page.document.hidden = true;
+  page.events.visibilitychange();
+  uploads = false;
+  page.files = [file,page.files[1]];
+  page.document.hidden = false;
+  page.events.visibilitychange();
+  await settle();
+  assert.equal(old.readyState,3);
+  assert.notEqual(page.socket,old);
+  assert.equal(sent.length,2);
+  uploads = true;
+  await page.socket.onmessage();
+  await settle();
+  assert.deepEqual(sent,[sent[0],sent[1],sent[0]]);
+  assert.equal(page.elements.tabs.children[1].attributes['aria-pressed'],'true');
+  assert.equal(page.elements.tabs.children[0].children[0].textContent,'2');
+  page.events.online();
+  await settle();
+  assert.equal(sent.length,3);
+});
+
+test('a suspended request cannot change the list after pagehide, and expired links do clear it', async () => {
+  const page = receiver(1);
+  page.files = [file];
+  await settle();
+  const row = page.elements.files.children[0];
+  let complete;
+  page.fetch = () => new Promise(resolve => complete = resolve);
+  page.elements.refresh.onclick();
+  page.events.pagehide();
+  complete({ok:true,json:async () => ({files:[],uploads:true})});
+  await settle();
+  assert.equal(page.elements.files.children[0],row);
+  assert.equal(page.timers.size,0);
+  page.fetch = async () => ({ok:false,status:410});
+  page.events.pageshow();
+  await settle();
+  assert.match(page.elements.status.textContent,/失效/);
+  assert.match(page.elements.files.children[0].textContent,/等待/);
+  assert.equal(page.timers.size,0);
+});
+
+test('resume or focus alone restarts HTTP polling even without a WebSocket', async () => {
+  const page = receiver(1);
+  await settle();
+  page.WebSocket = undefined;
+  page.events.freeze();
+  page.files = [file];
+  page.events.resume();
+  await settle();
+  assert.equal(page.elements.files.children[0].className,'file');
+  page.document.hidden = true;
+  page.events.visibilitychange();
+  assert.equal(page.timers.size,0);
+  page.document.hidden = false;
+  page.files = [];
+  page.events.focus();
+  await settle();
+  assert.match(page.elements.files.children[0].textContent,/等待/);
+  assert.equal(page.timers.size,1);
+});
+
+test('a retry after network loss restores a local share even without browser lifecycle events', async () => {
+  const page = receiver(1);
+  await settle();
+  const fetch = async () => ({ok:true,json:async () => ({host:'pc',files:page.files,uploads:true})});
+  page.fetch = fetch;
+  await page.refresh();
+  let count = 0;
+  page.send = async (blob,id) => {
+    ++count;
+    page.files = [{...file,mine:true,id}];
+    return id;
+  };
+  await page.upload({files:[new File(['data'],file.name)]});
+  await settle();
+  const row = page.elements.files.children[0];
+  page.fetch = async () => { throw Error('offline'); };
+  await page.tick(15000);
+  assert.equal(page.elements.files.children[0],row);
+  page.files = [];
+  page.fetch = fetch;
+  await page.tick(5000);
+  assert.equal(count,2);
+  assert.equal(page.elements.files.children[0].className,'file');
+  await page.tick(15000);
+  assert.equal(count,2);
+});
+
+test('a late response cannot replace a newer list or cancel its timer', async () => {
+  const page = receiver(1);
+  await settle();
+  const fetch = page.fetch;
+  let complete;
+  page.fetch = () => new Promise(resolve => complete = resolve);
+  page.elements.refresh.onclick();
+  page.fetch = fetch;
+  page.files = [file];
+  page.socket.onmessage();
+  await settle();
+  complete({ok:true, json:async () => ({files:[], uploads:false})});
+  await settle();
+  assert.equal(page.elements.files.children[0].className, 'file');
+  assert.equal(page.timers.size, 1);
+});
+
+test('a stalled request times out and an expired link stops polling', async () => {
+  const page = receiver(0);
+  await settle();
+  page.fetch = (_, {signal}) => new Promise((resolve, reject) =>
+    signal.addEventListener('abort', () => reject(Error('timeout'))));
+  page.elements.refresh.onclick();
+  await page.tick();
+  assert.match(page.elements.status.textContent, /重试/);
+  page.fetch = async () => ({ok:false, status:404});
+  await page.tick();
+  assert.match(page.elements.status.textContent, /失效/);
+  assert.equal(page.timers.size, 0);
+});
+
+test('sliced upload reconciles a lost acknowledgement and does not replay the accepted prefix',async () => {
+  const page = receiver(1);
+  await settle();
+  const size = 1024*1024, blob = new File([new Uint8Array(size+11)],'test.bin');
+  const ranges = [], ids = [];
+  let offset = 0;
+  page.fetch = async (url,init) => {
+    if (url.endsWith('/files')) return {ok:true,json:async()=>({files:[],uploads:true})};
+    assert.equal(url,'/s/key/upload');
+    ids.push(init.headers['X-Riwo-Item']);
+    return {ok:true,json:async()=>({offset})};
+  };
+  page.XMLHttpRequest = class {
+    headers = {};
+    upload = {};
+    open(method) { assert.equal(method,'POST'); }
+    setRequestHeader(key,value) { this.headers[key]=value; }
+    send(part) {
+      ids.push(this.headers['X-Riwo-Item']);
+      ranges.push(this.headers['Content-Range']);
+      offset += part.size;
+      if (ranges.length===1) this.onerror();
+      else { this.status=201; this.responseText='done'; this.onload(); }
+      this.onloadend();
+    }
+  };
+  const upload = page.upload({files:[blob]});
+  await settle();
+  assert.equal(page.elements.percent.textContent,'等待重连…');
+  await page.tick(1000);
+  assert.equal(await upload,true);
+  assert.deepEqual(ranges,['bytes 0-1048575/1048587','bytes 1048576-1048586/1048587']);
+  assert.equal(new Set(ids).size,1);
+});
+
+test('download requests disjoint chunks, retries only a missing range and verifies assembled bytes',async () => {
+  const page = receiver(1);
+  await settle();
+  const bytes = new Uint8Array(2*1024*1024+3);
+  bytes[5]=1;
+  bytes[1024*1024]=2;
+  bytes[bytes.length-1]=3;
+  const sha256 = Buffer.from(await webcrypto.subtle.digest('SHA-256',bytes)).toString('hex');
+  const ranges = [];
+  let saved, failure = true;
+  page.downloadFile = copy => { saved=copy; };
+  page.fetch = async (url,init) => {
+    assert.equal(init.credentials,'omit');
+    assert.equal(init.headers['X-Riwo-Client'],undefined);
+    const range = init.headers.Range;
+    ranges.push(range);
+    const [first,last] = range.substring(6).split('-').map(Number);
+    if (first===1048576 && failure) { failure=false; throw Error(); }
+    return new Response(bytes.slice(first,last+1),{status:206,headers:{
+      'Content-Length':String(last-first+1),'Content-Range':'bytes '+first+'-'+last+'/'+bytes.length
+    }});
+  };
+  const download = page.startDownload({...file,size:bytes.length,sha256});
+  await settle();
+  assert.equal(ranges.length,3);
+  await page.tick(1000);
+  await download;
+  assert.equal(ranges.length,4);
+  assert.equal(ranges[3],'bytes=1048576-2097151');
+  assert.deepEqual(new Uint8Array(await saved.arrayBuffer()),bytes);
+});
+
+test('live rates count streamed data before a range finishes and clear on pause and stall',async () => {
+  const page = receiver(1);
+  await settle();
+  page.fetch = async (url,{signal}) => {
+    const bytes = new Uint8Array(url.endsWith('/a') ? 1024 : 2048);
+    const body = new ReadableStream({start(controller) {
+      controller.enqueue(bytes);
+      signal.addEventListener('abort',() => controller.error(Error()));
+    }});
+    return new Response(body,{status:206,headers:{
+      'Content-Length':'4096','Content-Range':'bytes 0-4095/4096'
+    }});
+  };
+  const pending = ['a','b'].map(id => page.startDownload({...file,id,size:4096}));
+  await settle();
+  const [a,b] = page.elements.transfers.children;
+  const speed = row => row.children[0].children[3].textContent;
+  const total = page.elements.totalDownloadSpeed;
+  page.now = 500;
+  page.interval();
+  assert.equal(speed(a),'↓ 2.0 KiB/s');
+  assert.equal(speed(b),'↓ 4.0 KiB/s');
+  assert.equal(total.textContent,'↓ 6.0 KiB/s');
+  a.children[1].onclick();
+  await settle();
+  assert.equal(speed(a),'');
+  assert.equal(total.textContent,speed(b));
+  page.now = 1000;
+  page.interval();
+  assert.equal(total.textContent,'↓ 0 B/s');
+  b.children[1].onclick();
+  await Promise.all(pending);
+  assert.equal(total.textContent,'');
+  assert.equal(page.interval,null);
+});
+
+test('invalid range cannot produce a saved file',async () => {
+  const page = receiver(1);
+  await settle();
+  let saved = false;
+  page.downloadFile = () => { saved=true; };
+  page.fetch = async () => new Response('abcd',{status:200});
+  await page.startDownload({...file,sha256:'a'.repeat(64)});
+  assert.equal(saved,false);
+  assert.match(page.elements.transfers.children[0].children[0].children[2].textContent,/分片范围/);
+});
+
+test('pause and continue keep completed browser chunks and skip them on resume',async () => {
+  const page = receiver(1);
+  await settle();
+  const bytes = new Uint8Array(1024*1024+7);
+  const sha256 = Buffer.from(await webcrypto.subtle.digest('SHA-256',bytes)).toString('hex');
+  const requested = [];
+  let saved;
+  page.downloadFile = copy => { saved=copy; };
+  page.fetch = async (url,{headers,signal}) => {
+    requested.push(headers.Range);
+    if (requested.length===2)
+      return new Promise((_,reject) => signal.addEventListener('abort',() => reject(Error())));
+    const [first,last] = headers.Range.slice(6).split('-').map(Number);
+    return new Response(bytes.slice(first,last+1),{status:206,headers:{
+      'Content-Length':String(last-first+1),'Content-Range':'bytes '+first+'-'+last+'/'+bytes.length
+    }});
+  };
+  const download = page.startDownload({...file,size:bytes.length,sha256});
+  await settle();
+  const toggle = page.elements.transfers.children[0].children[1];
+  toggle.onclick();
+  await download;
+  assert.equal(saved,undefined);
+  assert.equal(toggle.textContent,'继续');
+  await toggle.onclick();
+  assert.deepEqual(requested,['bytes=0-1048575','bytes=1048576-1048582','bytes=1048576-1048582']);
+  assert.equal(saved.size,bytes.length);
+});
+
+test('pausing a browser upload waits for explicit resume and queries the committed offset',async () => {
+  const page = receiver(1);
+  await settle();
+  let statusChecks=0, sends=0;
+  page.fetch = async url => {
+    if (url.endsWith('/files')) return {ok:true,json:async()=>({files:[],uploads:true})};
+    ++statusChecks;
+    return {ok:true,json:async()=>({offset:sends===0 ? 0 : 1048576})};
+  };
+  page.XMLHttpRequest = class {
+    upload = {};
+    open() {}
+    setRequestHeader() {}
+    abort() { this.onabort(); this.onloadend(); }
+    send(part) {
+      if (++sends===1) return;
+      assert.equal(part.size,1);
+      this.status=201;
+      this.responseText='ok';
+      this.onload();
+      this.onloadend();
+    }
+  };
+  const pending = page.upload({files:[new File([new Uint8Array(1048577)],'upload.bin')]});
+  await settle();
+  page.elements.pauseUpload.onclick();
+  await settle();
+  assert.equal(sends,1);
+  assert.equal(page.elements.pauseUpload.textContent,'继续');
+  page.elements.pauseUpload.onclick();
+  assert.equal(await pending,true);
+  assert.equal(statusChecks,2);
+});
+
+test('download all enqueues every page once and follows the live FIFO file limit',async () => {
+  const page = receiver(1);
+  await settle();
+  const entries = Array.from({length:51},(_,i) => ({...file,id:String(i),sha256:'a'.repeat(64)}));
+  entries.push({...entries[0],mine:true,id:'local'});
+  let limit = 2;
+  const starts = [], active = new Set();
+  page.fetch = async (url,options) => {
+    if (url.endsWith('/files')) return {ok:true,json:async()=>({files:entries,maxTransfers:limit})};
+    const id = url.split('/').at(-1);
+    starts.push(id);
+    active.add(id);
+    return new Promise((_,reject) => {
+      options.signal.addEventListener('abort',() => { active.delete(id); reject(Error()); });
+    });
+  };
+  await page.refresh();
+  const {transfers,downloadAll,transferCount} = page.elements;
+  downloadAll.onclick();
+  downloadAll.onclick();
+  await settle();
+  assert.equal(transfers.children.length,51);
+  assert.equal(downloadAll.disabled,true);
+  assert.deepEqual(starts,['0','1']);
+  assert.equal(transferCount.textContent,'传输中 2 / 2');
+  assert.equal(transfers.children[2].children[0].children[2].textContent,'排队中 · 1');
+  const toggle = i => transfers.children[i].children[1].onclick();
+  toggle(0);
+  await settle();
+  assert.deepEqual([...active],['1','2']);
+  toggle(0);
+  assert.equal(starts.length,3);
+  transfers.children[1].children[2].onclick();
+  await settle();
+  assert.deepEqual([...active],['2','0']);
+  limit = 1;
+  await page.refresh();
+  await settle();
+  assert.deepEqual([...active],['0']);
+  limit = 3;
+  await page.refresh();
+  await settle();
+  assert.deepEqual([...active],['0','2','3']);
+  limit = 12;
+  await page.refresh();
+  await settle();
+  assert.equal(active.size,12);
+  assert.equal(transferCount.textContent,'传输中 12 / 12');
+  limit = 0;
+  await page.refresh();
+  await settle();
+  assert.equal(active.size,12);
+});
+
+test('a disconnected browser file yields its slot while it waits to retry',async () => {
+  const page = receiver(1);
+  await settle();
+  const entries = ['a','b'].map(id=>({...file,id,sha256:id.repeat(64)}));
+  const started = [];
+  page.fetch = async (url,options) => {
+    if (url.endsWith('/files')) return {ok:true,json:async()=>({files:entries,maxTransfers:1})};
+    started.push(url.split('/').at(-1));
+    if (started.length===1) throw Error();
+    return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(Error())));
+  };
+  await page.refresh();
+  page.elements.downloadAll.onclick();
+  await settle();
+  assert.deepEqual(started,['a','b']);
+  await page.tick(1000);
+  assert.deepEqual(started,['a','b']);
+  page.elements.transfers.children[1].children[1].onclick();
+  await settle();
+  assert.deepEqual(started,['a','b','a']);
+});
+
+test('file selections span pages and refreshes but reset when switching lists',async () => {
+  const page = receiver(1);
+  await settle();
+  const entries = Array.from({length:54},(_,i) => ({...file,id:String(i),sha256:'a'.repeat(64)}));
+  const local = {...entries[0],mine:true,id:'local'};
+  page.updateFiles([...entries,local]);
+  const e = page.elements;
+  const pick = (i,keys = {}) => e.files.children[i].onclick(keys);
+  pick(1,{ctrlKey:true});
+  assert.equal(e.transferCount.textContent,'已选 1');
+  assert.equal(e.files.children[1].attributes['aria-checked'],'true');
+  pick(3,{shiftKey:true});
+  assert.equal(e.transferCount.textContent,'已选 3');
+  pick(0,{ctrlKey:true});
+  e.pager.children[3].onclick();
+  pick(1,{ctrlKey:true,shiftKey:true});
+  assert.equal(e.transferCount.textContent,'已选 52');
+  e.selectAll.onclick();
+  assert.equal(e.transferCount.textContent,'已选 54');
+  e.selectAll.onclick();
+  assert.equal(e.downloadAll.disabled,true);
+  e.endSelection.onclick();
+  e.multiSelect.onclick();
+  pick(2);
+  pick(3);
+  page.updateFiles([...entries.slice(0,53).reverse(),local]);
+  assert.equal(e.transferCount.textContent,'已选 1');
+  e.pager.children[1].onclick();
+  assert.equal(e.files.children[0].attributes['aria-checked'],'true');
+  e.pager.children[3].onclick();
+  e.tabs.children[0].onclick();
+  assert.equal(e.multiSelect.hidden,false);
+  assert.equal(e.downloadGroup.hidden,true);
+  e.multiSelect.onclick();
+  e.selectAll.onclick();
+  const removed = [];
+  page.fetch = async (url,init) => {
+    if (init.method==='POST') removed.push(url);
+    return {ok:true,json:async()=>({files:entries.slice(0,53)})};
+  };
+  await e.unshareSelected.onclick();
+  assert.deepEqual(removed,['/s/key/remove/local']);
+  e.tabs.children[1].onclick();
+  assert.equal(e.multiSelect.hidden,false);
+  assert.equal(e.selectAll.hidden,true);
+  e.multiSelect.onclick();
+  assert.equal(e.transferCount.textContent,'已选 0');
+  pick(2);
+  assert.equal(e.transferCount.textContent,'已选 1');
+  const started = [];
+  page.fetch = async url => { started.push(url); return new Promise(()=>{}); };
+  e.downloadAll.onclick();
+  await settle();
+  assert.deepEqual(started,['/s/key/get/52']);
+  assert.equal(e.downloadTo.textContent,'全部下载至');
+});
+
+test('task multiselect pauses, resumes and cancels a range without stopping unrelated jobs',async () => {
+  const page = receiver(1);
+  await settle();
+  const entries = Array.from({length:4},(_,i) => ({...file,id:String(i),sha256:'a'.repeat(64)}));
+  page.updateFiles(entries);
+  const active = new Set();
+  page.fetch = async (url,{signal}) => {
+    const id = url.split('/').at(-1);
+    active.add(id);
+    return new Promise((_,reject) => signal.addEventListener('abort',() => { active.delete(id); reject(Error()); }));
+  };
+  const e = page.elements;
+  e.downloadAll.onclick();
+  await settle();
+  const jobs = e.transfers.children;
+  e.multiSelect.onclick();
+  e.selectAll.onclick();
+  jobs[1].onclick({ctrlKey:true});
+  assert.equal(e.multiSelect.hidden,false);
+  e.multiSelect.onclick();
+  assert.equal(e.multiTasks.hidden,false);
+  assert.equal(e.transferCount.textContent,'已选 0');
+  jobs[1].onclick({ctrlKey:true});
+  jobs[3].onclick({shiftKey:true});
+  assert.equal(e.taskCount.textContent,'已选 3');
+  assert.equal(jobs[1].attributes['aria-checked'],'true');
+  assert.equal(jobs[0].attributes['aria-checked'],'false');
+  const space = {target:jobs[0],key:' ',preventDefault() {}};
+  jobs[0].onkeydown(space);
+  assert.equal(jobs[0].attributes['aria-checked'],'true');
+  jobs[0].onkeydown(space);
+  e.pauseTasks.onclick();
+  await settle();
+  assert.deepEqual([...active],['0']);
+  e.resumeTasks.onclick();
+  await settle();
+  assert.deepEqual([...active],['0','1','2']);
+  e.cancelTasks.onclick();
+  await settle();
+  assert.deepEqual([...active],['0']);
+  assert.deepEqual(jobs.map(j=>!!j.removed),[false,true,true,true]);
+  e.multiTasks.onclick();
+  e.selectTasks.onclick();
+  assert.equal(e.taskCount.textContent,'已选 1');
+  e.cancelTasks.onclick();
+  await settle();
+  assert.equal(e.taskBar.hidden,true);
+});
+
+test('download to a folder handles cancellation, unavailable APIs, and duplicate names',async () => {
+  const page = receiver(1);
+  await settle();
+  const bytes = Buffer.from('copy');
+  const sha256 = Buffer.from(await webcrypto.subtle.digest('SHA-256',bytes)).toString('hex');
+  const entries = ['a','b','c'].map(id=>({...file,id,name:'photo.txt',sha256}));
+  page.updateFiles(entries);
+  const e = page.elements;
+  await e.downloadTo.onclick();
+  assert.match(e.notice.textContent,/不支持选择文件夹/);
+  page.showDirectoryPicker = async () => { throw Object.assign(Error(),{name:'AbortError'}); };
+  await e.downloadTo.onclick();
+  assert.equal(e.transfers.children.length,0);
+  e.multiSelect.onclick();
+  e.files.children[1].onclick({});
+  e.files.children[2].onclick({});
+  assert.equal(e.downloadTo.textContent,'下载至');
+  const saved = new Map([['photo.txt','original']]);
+  page.showDirectoryPicker = async options => {
+    assert.equal(options.mode,'readwrite');
+    return {name:'target',async getFileHandle(name,{create}={}) {
+      if (!saved.has(name)) {
+        if (!create) throw Object.assign(Error(),{name:'NotFoundError'});
+        saved.set(name,'');
+      }
+      return {name,async createWritable() {
+        return {async write(blob) { saved.set(name,await blob.text()); },async close() {}};
+      }};
+    }};
+  };
+  const requests = [];
+  page.fetch = async url => {
+    requests.push(url);
+    return new Response(bytes,{status:206,headers:{'Content-Length':'4','Content-Range':'bytes 0-3/4'}});
+  };
+  await e.downloadTo.onclick();
+  for (let i=0;i<100 && !e.nameConflict.open;++i) await settle();
+  assert.ok(e.nameConflict.open);
+  assert.equal(e.conflictPath.textContent,'target/photo.txt');
+  assert.equal(e.applyConflict.hidden,false);
+  assert.equal(e.applyToBatch.checked,false);
+  e.applyToBatch.checked = true;
+  e.numberConflict.onclick();
+  for (let i=0;i<100 && !saved.get('photo (2).txt');++i) await settle();
+  assert.deepEqual(requests,['/s/key/get/b','/s/key/get/c']);
+  assert.deepEqual([...saved],[['photo.txt','original'],['photo (1).txt','copy'],['photo (2).txt','copy']]);
+  assert.equal(e.downloadAll.disabled,false);
+  page.showDirectoryPicker = async () => ({getFileHandle:async()=>{ throw Error('permission'); }});
+  await e.downloadTo.onclick();
+  const row = e.transfers.children[2].children;
+  for (let i=0;i<100 && row[1].textContent!=='保存';++i) await settle();
+  assert.match(row[0].children[2].textContent,/手动下载/);
+  let manual;
+  page.downloadFile = copy => { manual = copy; };
+  row[1].onclick();
+  assert.equal(await manual.text(),'copy');
+});
+
+test('folder conflicts remember only the current batch and never overwrite a directory',async () => {
+  const page = receiver(1);
+  await settle();
+  const e = page.elements;
+  const files = new Map([['a.txt','old'],['b.txt','old']]);
+  const folder = {name:'dest',async getFileHandle(name,{create}={}) {
+    if (name==='dir') throw Object.assign(Error(),{name:'TypeMismatchError'});
+    if (!files.has(name) && !create) throw Object.assign(Error(),{name:'NotFoundError'});
+    return {name,async createWritable() {
+      return {async write(data) { files.set(name,await data.text()); },async close() {}};
+    }};
+  }};
+  const save = (name,batch) => page.saveInFolder(folder,new File(['new'],name),batch);
+  const overwrite = {};
+  const a = save('a.txt',overwrite), b = save('b.txt',overwrite);
+  await settle();
+  assert.equal(e.nameConflict.open,true);
+  assert.equal(files.get('a.txt'),'old');
+  e.applyToBatch.checked = true;
+  e.overwriteConflict.onclick();
+  assert.deepEqual(await Promise.all([a,b]),['a.txt','b.txt']);
+  assert.deepEqual([...files.values()],['new','new']);
+  const directory = save('dir',overwrite);
+  await settle();
+  assert.ok(e.overwriteConflict.disabled);
+  e.numberConflict.onclick();
+  assert.equal(await directory,'dir (1)');
+  const skip = {};
+  const first = save('a.txt',skip);
+  await settle();
+  assert.equal(e.applyToBatch.checked,false);
+  e.applyToBatch.checked = true;
+  e.cancelConflict.onclick();
+  assert.equal(await first,null);
+  assert.equal(await save('b.txt',skip),null);
+  assert.equal(await save('fresh.txt',skip),'fresh.txt');
+  const single = save('a.txt');
+  await settle();
+  assert.ok(e.nameConflict.open && e.applyConflict.hidden);
+  e.nameConflict.close();
+  assert.equal(await single,null);
+});
+
+test('upload error selection handles new errors and keyboard shortcuts independently',async () => {
+  let copied;
+  const page = receiver(1,{clipboard:{async writeText(text) { copied = text; }}});
+  await settle();
+  const e = page.elements;
+  page.reportError('a');
+  page.reportError('b');
+  e.multiErrors.onclick();
+  e.results.children[0].onclick({});
+  page.reportError('c');
+  assert.equal(e.errorCount.textContent,'已选 1');
+  await e.copyErrors.onclick();
+  assert.equal(copied,'b');
+  page.events.keydown({ctrlKey:true,key:'a',preventDefault() {}});
+  assert.equal(e.errorCount.textContent,'已选 3');
+  page.events.keydown({key:'Escape'});
+  assert.equal(e.multiErrors.hidden,false);
+  e.results.children[0].onclick({ctrlKey:true});
+  e.results.children[1].onclick({shiftKey:true});
+  await e.copyErrors.onclick();
+  assert.equal(copied,'c\nb');
+  e.dismissErrors.onclick();
+  assert.deepEqual(e.results.children.map(row=>!!row.removed),[true,true,false]);
+});

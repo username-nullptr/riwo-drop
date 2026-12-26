@@ -1,0 +1,2692 @@
+#include "controller.h"
+#include <QApplication>
+#include <QClipboard>
+#include <QElapsedTimer>
+#include <QQmlApplicationEngine>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QQuickItem>
+#include <QQuickImageProvider>
+#include <QMediaPlayer>
+#include <QVideoFrame>
+#include <QVideoSink>
+#include <QTest>
+#include <QTemporaryDir>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QProcess>
+#include <QPointer>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QMimeData>
+#include <QDragEnterEvent>
+#include <QWheelEvent>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QWebSocket>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <algorithm>
+#include <iostream>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
+
+namespace {
+void check(bool ok,const char* message)
+{
+    if (!ok) throw std::runtime_error(message);
+}
+
+const bool shots = qEnvironmentVariableIsSet("RIWODROP_SHOTS");
+constexpr int animationSample = 110;
+constexpr int animationWait = 300 + 50; // Allow a few frames for the final update.
+
+QQuickItem* findItem(QQuickItem* item,const QString& name)
+{
+    if (item->objectName()==name) return item;
+    for (auto child : item->childItems())
+        if (auto result = findItem(child,name)) return result;
+    return nullptr;
+}
+
+struct Desktop {
+    // Never touch the user's Windows login items during desktop tests.
+    QSettings loginItems{QSettings::IniFormat,QSettings::UserScope,"Riwo","TestLoginItems"};
+    drop::Controller controller;
+    QQmlApplicationEngine engine;
+    QQuickWindow* window{};
+    int warnings = 0;
+    explicit Desktop(drop::nearby::Config config = {}, bool tray = false) : controller(std::move(config),&loginItems)
+    {
+        QObject::connect(&engine,&QQmlEngine::warnings,&engine,[this](const QList<QQmlError>& errors) {
+            for (const auto& error : errors) std::cerr << error.toString().toStdString() << '\n';
+            warnings+=errors.size();
+        });
+        QVariantMap initial{{"trayAvailable",tray}};
+        if (QGuiApplication::platformName()=="windows") {
+            initial["x"] = -5000;
+            initial["y"] = -4000;
+        }
+        engine.setInitialProperties(initial);
+        controller.load(engine);
+        check(!engine.rootObjects().isEmpty(),"QML did not load");
+        window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        check(window,"root is a Quick window");
+        auto scene = window->property("contentItem").value<QQuickItem*>();
+        check(scene && scene->opacity()==0 && scene->scale()<1,"transparent on initial load");
+        checkMotion(QQuickItem::Center,"qml-launch");
+        waitWindowState(QWindow::Windowed);
+        check(scene->scale()==1 && scene->opacity()==1,"launch settled at full size and opacity");
+    }
+    QString link() { return controller.session().value("link").toString(); }
+    void startLan()
+    {
+        controller.start("127.0.0.2");
+        check(QTest::qWaitFor([&] { return link().startsWith("http://127.0.0.2:"); }),"test LAN started");
+    }
+    QQuickItem* find(const QString& name) { return findItem(window->contentItem(),name); }
+    QQuickItem* item(const QString& name)
+    {
+        auto it = find(name);
+        if (!it) throw std::runtime_error("Missing QML item "+name.toStdString());
+        return it;
+    }
+    void click(const QString& name)
+    {
+        auto it = item(name);
+        if (!it->isEnabled() || !it->isVisible()) throw std::runtime_error("Not active "+name.toStdString());
+        QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,
+                          it->mapToScene(QPointF(it->width()/2,it->height()/2)).toPoint());
+        QTest::qWait(30);
+    }
+    void chooseLanguage(const QString& code)
+    {
+        click("languagePicker");
+        QTest::qWait(animationWait);
+        auto list = item("languageList");
+        const auto options = controller.languageOptions();
+        const auto it = std::find_if(options.cbegin(),options.cend(),[&](const auto& entry) {
+            return entry.toMap()["code"].toString()==code;
+        });
+        check(it!=options.cend(),"language option exists");
+        constexpr int center = 1; // ListView.Center
+        check(QMetaObject::invokeMethod(list,"positionViewAtIndex",Q_ARG(int,int(it-options.cbegin())),
+                                        Q_ARG(int,center)),"scroll language into view");
+        QTest::qWait(60);
+        click("language_"+code);
+        QTest::qWait(animationWait);
+        check(controller.language()==code && item("languagePicker")->property("currentValue")==code,
+              "language list selection");
+    }
+    void openMenu()
+    {
+        click("menuButton");
+        auto menu = window->findChild<QObject*>("appMenu");
+        check(menu && QTest::qWaitFor([&] { return menu->property("opened").toBool(); },1000),
+              "open title menu");
+    }
+    void menuAction(const QString& name)
+    {
+        openMenu();
+        click(name);
+        auto menu = window->findChild<QObject*>("appMenu");
+        check(!menu->property("opened").toBool(),"menu starts closing after action");
+    }
+    void wheel(QPoint pos, int angle, Qt::KeyboardModifiers modifiers = Qt::NoModifier,
+               QPoint pixels = {}, Qt::ScrollPhase phase = Qt::NoScrollPhase)
+    {
+        QWheelEvent event(pos,window->mapToGlobal(pos),pixels,QPoint(0,angle),
+                          Qt::NoButton,modifiers,phase,false);
+        QElapsedTimer clock;
+        clock.start();
+        event.setTimestamp(clock.msecsSinceReference());
+        QGuiApplication::sendEvent(window,&event);
+    }
+    void checkWheel(QQuickItem* view)
+    {
+        check(view && view->isVisible() && view->property("contentHeight").toReal()>view->height(),
+              "expected an overflowing viewport");
+        const auto pos = view->mapToScene(view->boundingRect().center()).toPoint();
+        const auto y = [&] { return view->property("contentY").toReal(); };
+        const auto top = view->property("originY").toReal();
+        view->setProperty("contentY",top);
+        wheel(pos,-120);
+        const auto moved = y();
+        check(moved>top && !view->property("moving").toBool(),"wheel moves immediately without animation");
+        QTest::qWait(160);
+        check(y()==moved && !view->property("flicking").toBool(),"wheel stops on the last event");
+        wheel(pos,120);
+        check(y()==top,"one wheel notch reverses one notch");
+        wheel(pos,-16,Qt::NoModifier,{0,-11},Qt::ScrollUpdate);
+        check(y()==top+11,"precise scrolling uses pixel deltas");
+        wheel(pos,-12,Qt::NoModifier,{0,-8},Qt::ScrollMomentum);
+        check(y()==top+11,"ignore wheel momentum");
+        wheel(pos,16,Qt::NoModifier,{0,11},Qt::ScrollUpdate);
+        wheel(pos,0,Qt::NoModifier,{},Qt::ScrollEnd);
+        check(y()==top,"pixel scrolling returns to the origin");
+    }
+    void checkTextWheel(const QString& name)
+    {
+        auto view = item(name)->property("contentItem").value<QQuickItem*>();
+        check(view && !view->property("interactive").toBool(),"text starts in desktop mode");
+        checkWheel(view);
+    }
+    void scrollSettings(bool down)
+    {
+        auto view = item("settingsScroll");
+        const QPoint pos = view->mapToScene({view->width()/2,view->height()/2}).toPoint();
+        QTest::mouseMove(window,pos);
+        auto atEdge = [&] { return view->property(down ? "atYEnd" : "atYBeginning").toBool(); };
+        for (int i=0; i<20 && !atEdge(); ++i) {
+            wheel(pos,down ? -120 : 120);
+        }
+        check(atEdge(),"scroll settings to edge");
+    }
+    void switchTheme(const QString& name)
+    {
+        if (!item("styleTab")->property("checked").toBool()) click("styleTab");
+        auto colors = [&] {
+            QList<QColor> result;
+            for (auto button : {"Light","Dark","languagePicker","previewShare","closeQuit"}) {
+                auto bg = item(button)->property("background").value<QQuickItem*>();
+                check(bg,"theme button background");
+                result.append(bg->property("color").value<QColor>());
+            }
+            return result;
+        };
+        const auto before = colors();
+        click(name);
+        QTest::qWait(animationSample);
+        const auto during = colors();
+        shot("qml-switch-"+name);
+        QTest::qWait(animationWait - animationSample);
+        const auto after = colors();
+        for (int i = 0; i < before.size(); ++i)
+            check(before[i]!=during[i] && during[i]!=after[i],"theme transition intermediate frame");
+        QTest::qWait(200);
+        check(colors()==after,"theme buttons still animating after 300 ms");
+    }
+    void checkMenu(const QString& popupName,const QString& rowName)
+    {
+        auto menu = window->findChild<QObject*>(popupName);
+        check(menu,"list popup");
+        QTest::qWait(animationSample);
+        const auto opacity = menu->property("opacity").toReal();
+        const auto scale = menu->property("scale").toReal();
+        check(opacity>0 && opacity<1 && scale>.89 && scale<1,"popup intermediate frame");
+        shot("qml-"+popupName+"-opening");
+        QTest::qWait(animationWait - animationSample);
+        check(menu->property("opened").toBool() && menu->property("scale").toReal()==1,"popup settled");
+        auto panel = menu->property("background").value<QQuickItem*>();
+        const bool below = popupName=="durations";
+        auto trigger = item(below ? "duration" : "lan");
+        check(panel && panel->property("arrowBelow").toBool()==below,"arrow on trigger side");
+        const auto arrow = panel->mapToScene({panel->property("arrowX").toReal(),below ? panel->height() : 0});
+        const auto center = trigger->mapToScene(trigger->boundingRect().center());
+        check(qAbs(arrow.x()-center.x())<=1 && (below ? arrow.y()<center.y() : arrow.y()>center.y()),
+              "popup arrow points to trigger");
+        shot("qml-"+popupName);
+        auto row = item(rowName);
+        auto highlight = item(rowName+"Highlight");
+        QTest::mouseMove(window,QPoint(14,14));
+        QTest::qWait(animationWait);
+        check(highlight->opacity()==0,"row idle");
+        QTest::mouseMove(window,row->mapToScene(QPointF(row->width()/2,row->height()/2)).toPoint());
+        check(highlight->opacity()>=.6 && highlight->opacity()<1,"immediate highlight");
+        shot("qml-"+popupName+"-hover");
+        QTest::qWait(animationWait);
+        check(highlight->opacity()==1,"highlight finished");
+        QTest::mouseMove(window,QPoint(14,14));
+        QTest::qWait(animationSample);
+        check(highlight->opacity()>0 && highlight->opacity()<1,"highlight fade");
+    }
+    void shot(const QString& name)
+    {
+        if (shots) check(window->grabWindow().save(name+".png"),"snapshot failed");
+    }
+    void checkCorners(bool rounded)
+    {
+        const auto frame = window->grabWindow();
+        check(!frame.isNull(),"capture window corners");
+        const int right = frame.width()-1, bottom = frame.height()-1;
+        // The offscreen software backend flattens transparent pixels onto black.
+        auto clear = [&](QColor pixel) { return frame.hasAlphaChannel() ? pixel.alpha()==0 : pixel==Qt::black; };
+        for (int x : {0,right}) {
+            for (int y : {0,bottom}) {
+                const auto corner = frame.pixelColor(x,y);
+                check(rounded ? clear(corner) : corner==frame.pixelColor(right/2,y),
+                      rounded ? "transparent window corners" : "maximized corners fill the screen");
+            }
+        }
+        for (auto point : {QPoint(0,bottom/2),QPoint(right,bottom/2),QPoint(right/2,0),QPoint(right/2,bottom)})
+            check(!clear(frame.pixelColor(point)) && frame.pixelColor(point).alpha()==255,"window edges have no inset");
+    }
+    void settle(const QString& name)
+    {
+        QTest::qWait(animationWait);
+        shot(name);
+    }
+    void checkMotion(QQuickItem::TransformOrigin origin, const QString& name)
+    {
+        auto scene = window->property("contentItem").value<QQuickItem*>();
+        check(scene && QTest::qWaitFor([&] {
+            return scene->opacity()>.4 && scene->opacity()<.8;
+        },1000),"window fade intermediate frame");
+        check(window->isVisible() && scene->scale()<1,"window scaled during transition");
+        check(scene->transformOrigin()==origin,"window motion origin");
+        shot(name);
+    }
+    void waitWindowState(QWindow::Visibility state)
+    {
+        check(QTest::qWaitFor([&] {
+            return window->visibility()==state && !window->property("transitioning").toBool();
+        },1500),"window transition finished");
+    }
+    void waitHidden()
+    {
+        check(QTest::qWaitFor([&] { return !window->isVisible(); },1500),"window hidden after animation");
+    }
+    void restoreFromTray()
+    {
+        const bool reversing = window->isVisible();
+        check(QMetaObject::invokeMethod(window,"restoreFromTray"),"tray activation");
+        checkMotion(QQuickItem::BottomRight,reversing ? "qml-tray-reverse" : "qml-tray-restore");
+        check(QMetaObject::invokeMethod(window,"restoreFromTray"),"second tray activation");
+        auto scene = window->property("contentItem").value<QQuickItem*>();
+        check(QTest::qWaitFor([&] { return scene->scale()==1 && scene->opacity()==1; },1500) &&
+              window->isVisible(),"restored full window");
+    }
+};
+
+void titleButtons(Desktop& ui)
+{
+    if (QGuiApplication::platformName()=="offscreen") {
+        ui.window->setPosition(64,52);
+        QTest::qWait(50);
+        const auto normal = ui.window->geometry();
+        auto surface = ui.item("windowSurface");
+        ui.checkCorners(true);
+        auto checkResize = [&](const QString& name,QWindow::Visibility target) {
+            check(QTest::qWaitFor([&] {
+                return surface->x()>10 && surface->x()<54 && surface->height()!=normal.height() &&
+                       surface->height()!=ui.window->height();
+            },1000),"window position and size intermediate frame");
+            ui.shot(name);
+            ui.waitWindowState(target);
+            check(surface->position().isNull() && surface->size()==ui.window->size(),"final window layout");
+            QTest::qWait(50);
+            ui.checkCorners(target==QWindow::Windowed);
+            ui.shot(name+"-settled");
+        };
+        ui.click("maximizeWindow");
+        checkResize("qml-maximize",QWindow::Maximized);
+        ui.click("maximizeWindow");
+        checkResize("qml-unmaximize",QWindow::Windowed);
+        check(ui.window->geometry()==normal,"restore normal bounds");
+        QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,QPoint(212,37));
+        checkResize("qml-title-maximize",QWindow::Maximized);
+    }
+    const auto before = ui.window->visibility();
+    ui.click("minimizeWindow");
+    ui.checkMotion(QQuickItem::Bottom,"qml-taskbar-minimize");
+    ui.waitWindowState(QWindow::Minimized);
+    check(ui.window->isVisible(),"taskbar minimize does not hide to tray");
+    ui.window->setVisibility(before);
+    ui.checkMotion(QQuickItem::Bottom,"qml-taskbar-restore");
+    ui.waitWindowState(before);
+#ifdef Q_OS_WIN
+    if (QGuiApplication::platformName()=="windows") {
+        auto hwnd = reinterpret_cast<HWND>(ui.window->winId());
+        for (int i=0; i<3; ++i) {
+            SendMessageW(hwnd,WM_SYSCOMMAND,SC_MINIMIZE,0);
+            check(!IsIconic(hwnd),"system minimize waits for animation");
+            ui.checkMotion(QQuickItem::Bottom,"qml-system-minimize");
+            ui.waitWindowState(QWindow::Minimized);
+            check(IsIconic(hwnd) && ui.window->opacity()==0,"minimized native surface is transparent");
+            // grabWindow() only sees Qt's scene. Sample the native surface too,
+            // where the legacy caption and icon can bleed through on restore.
+            auto dc = GetWindowDC(hwnd);
+            check(dc,"read minimized window");
+            const auto corner = GetPixel(dc,0,0);
+            const bool clear = GetPixel(dc,8,8)==corner && GetPixel(dc,20,10)==corner;
+            ReleaseDC(hwnd,dc);
+            check(clear,"no native caption in the top left corner");
+            SendMessageW(hwnd,WM_SYSCOMMAND,SC_RESTORE,0);
+            check(ui.window->opacity()==0,"restore starts with a transparent surface");
+            ui.checkMotion(QQuickItem::Bottom,"qml-system-restore");
+            if (i==1) {
+                // A second click while expanding must reverse the motion in place.
+                SendMessageW(hwnd,WM_SYSCOMMAND,SC_MINIMIZE,0);
+                check(!IsIconic(hwnd),"rapid taskbar toggle still animates");
+                ui.waitWindowState(QWindow::Minimized);
+                SendMessageW(hwnd,WM_SYSCOMMAND,SC_RESTORE,0);
+                check(ui.window->opacity()==0,"rapid restore starts transparent");
+                ui.checkMotion(QQuickItem::Bottom,"qml-system-rapid-restore");
+            }
+            ui.waitWindowState(before);
+            auto scene = ui.window->property("contentItem").value<QQuickItem*>();
+            check(ui.window->opacity()==1 && !IsIconic(hwnd) && scene->opacity()==1,"native restore completes");
+        }
+    }
+#endif
+    ui.click("closeWindow");
+    ui.checkMotion(QQuickItem::Center,"qml-exit");
+    ui.waitHidden();
+}
+
+void about()
+{
+    Desktop ui;
+    auto& c = ui.controller;
+    const auto versions = c.versions();
+    check(!versions["app"].toString().isEmpty() && versions["qt"].toString()==qVersion() &&
+          !versions["riwo"].toString().isEmpty(),"component versions");
+    const auto link = ui.link();
+    ui.menuAction("preferences");
+    QTest::qWait(animationWait);
+    check(!ui.find("aboutSettings"),"no about action on settings page");
+    ui.menuAction("about");
+    ui.settle("qml-about");
+    ui.checkCorners(true);
+    check(ui.item("appVersion")->property("text").toString()=="v"+versions["app"].toString(),"about version");
+    auto has = [&](const QString& text) {
+        return ui.item("licenseBody")->property("text").toString().contains(text);
+    };
+    for (const QString lang : {"zh_TW","ru","ko","ja","de","es","fr","it","pt_BR","tr","en","zh_CN"}) {
+        c.setLanguage(lang);
+        QTest::qWait(70);
+        const auto label = ui.item("noticesTitle")->property("text").toString();
+        check(!label.isEmpty() && (lang=="zh_CN")== (label=="开源组件与许可"),"translated license header");
+        if (shots) ui.shot("qml-about-"+lang);
+    }
+    ui.click("license0");
+    ui.settle("qml-qt-license");
+    check(has("GNU LESSER GENERAL PUBLIC LICENSE"),"LGPL text");
+    ui.checkTextWheel("licenseScroll");
+    ui.click("GPL-3.0-only");
+    check(has("GNU GENERAL PUBLIC LICENSE"),"GPL text");
+    ui.click("Qt-ThirdParty");
+    check(has("HarfBuzz") && has("zlib"),"Qt third-party notices");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    check(ui.item("license1")->isVisible() && ui.window->property("settingsOpen").toBool(),"back to about");
+    ui.click("license1");
+    ui.settle("qml-riwo-license");
+    check(has("MIT License") && has("Xiaoqiang") && has("THE SOFTWARE IS PROVIDED"),"Riwo notice");
+    check(c.licenseText("Asio").contains("Boost Software License") &&
+          c.licenseText("Nayuki").contains("Project Nayuki"),"additional notices");
+    ui.click("closeAbout");
+    QTest::qWait(animationWait);
+    ui.window->resize(916,654);
+    ui.chooseLanguage("en");
+    ui.click("styleTab");
+    ui.click("Light");
+    QTest::qWait(animationWait);
+    ui.menuAction("help");
+    QTest::qWait(animationWait);
+    ui.click("aboutHelp");
+    ui.settle("qml-about-light");
+    check(ui.item("noticesTitle")->isVisible() &&
+          ui.item("noticesTitle")->property("text").toString()=="Open-source components and licenses","about in English");
+    ui.click("closeAbout");
+    QTest::qWait(animationWait);
+    check(!ui.warnings && ui.link()==link,"about preserves the session");
+}
+
+drop::nearby::Config simulatedLan();
+
+void titleMenu()
+{
+    Desktop ui(simulatedLan(),true);
+    auto& c = ui.controller;
+    c.setCloseAction("tray");
+    ui.checkCorners(true);
+    auto button = ui.item("menuButton");
+    auto menu = ui.window->findChild<QObject*>("appMenu");
+    check(menu && menu->property("modal").toBool() && menu->property("dim").toBool(),"modal title menu");
+    auto center = button->mapToScene(button->boundingRect().center()).toPoint();
+    QTest::mouseMove(ui.window,center);
+    QTest::mousePress(ui.window,Qt::LeftButton,Qt::NoModifier,center);
+    QTest::qWait(160);
+    QTest::mouseRelease(ui.window,Qt::LeftButton,Qt::NoModifier,center);
+    QRectF firstRow;
+    bool opening = false;
+    for (int i=0; i<24; ++i) {
+        QTest::qWait(16);
+        auto row = ui.item("preferences");
+        const auto bounds = row->mapRectToScene(row->boundingRect());
+        check(button->scale()==1 && qAbs(bounds.center().x()-center.x())<.5 &&
+              bounds.width()>=firstRow.width()-.01,"menu grows without drifting or bouncing");
+        firstRow = bounds;
+        const auto opacity = menu->property("opacity").toReal();
+        if (opacity>0 && opacity<1 && menu->property("scale").toReal()<1) opening = true;
+    }
+    check(opening && menu->property("opened").toBool(),"title menu animated in");
+    check(firstRow.center().x()==center.x() && firstRow.top()>button->mapToScene({0,button->height()}).y() &&
+          firstRow.right()<ui.window->width(),"menu centered below trigger and inside window");
+    ui.shot("qml-menu");
+    QTest::mouseMove(ui.window,firstRow.center().toPoint());
+    ui.settle("qml-menu-hover");
+    ui.checkCorners(true);
+    int y = 0;
+    for (const auto& [name,label] : std::array<std::pair<QString,QString>,4>{{
+        {"preferences","首选项"},{"help","帮助"},{"about","关于"},{"exit","退出"}
+    }}) {
+        auto row = ui.item(name);
+        const auto top = row->mapToScene({0,0});
+        check(row->isVisible() && row->property("text")==label && top.y()>y,"title menu order");
+        y = qRound(top.y());
+    }
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationSample);
+    check(menu->property("visible").toBool() && menu->property("opacity").toReal()>0 &&
+          menu->property("opacity").toReal()<1 && menu->property("scale").toReal()<1,"title menu animated out");
+    QTest::qWait(animationWait-animationSample);
+    check(!ui.item("menuButton")->property("checked").toBool(),"dismiss menu with Escape");
+    ui.menuAction("help");
+    ui.settle("qml-menu-help");
+    auto prompt = ui.window->findChild<QObject*>("prompt");
+    check(prompt && prompt->property("opened").toBool(),"help opened");
+    prompt->setProperty("message",QString("Help\n").repeated(60));
+    QTest::qWait(80);
+    ui.checkTextWheel("promptScroll");
+    QTest::keyClick(ui.window,Qt::Key_P,Qt::ControlModifier);
+    check(!ui.window->property("settingsOpen").toBool(),"preferences stays closed under a dialog");
+    ui.click("closeHelp");
+    QTest::qWait(animationWait);
+    check(!prompt->property("visible").toBool() &&
+          !ui.window->property("settingsOpen").toBool(),"close help without navigating");
+    auto preferencesKey = [&] {
+#ifdef Q_OS_WIN
+        if (QGuiApplication::platformName()=="windows") {
+            auto hwnd = reinterpret_cast<HWND>(ui.window->winId());
+            BYTE old[256], state[256]{};
+            check(GetKeyboardState(old),"read thread keyboard state");
+            state[VK_CONTROL] = state[VK_LCONTROL] = 0x80;
+            SetKeyboardState(state);
+            auto key = [&](UINT vk, bool down) {
+                auto params = 1 | (MapVirtualKeyW(vk,MAPVK_VK_TO_VSC)<<16);
+                SendMessageW(hwnd,down ? WM_KEYDOWN : WM_KEYUP,vk,down ? params : params | 0xc0000000);
+            };
+            key(VK_CONTROL,true);
+            key(VK_OEM_COMMA,true);
+            key(VK_OEM_COMMA,false);
+            SetKeyboardState(old);
+            key(VK_CONTROL,false);
+            return;
+        }
+#endif
+        QTest::keyClick(ui.window,Qt::Key_Comma,Qt::ControlModifier);
+    };
+    preferencesKey();
+    QTest::qWait(animationWait);
+    check(ui.window->property("settingsOpen").toBool(),"preferences shortcut on home page");
+    preferencesKey();
+    QTest::qWait(animationWait);
+    check(!ui.window->property("settingsOpen").toBool(),"preferences shortcut on settings page");
+    ui.openMenu();
+    preferencesKey();
+    QTest::qWait(animationWait);
+    check(ui.window->property("settingsOpen").toBool() && !menu->property("visible").toBool(),
+          "Ctrl+comma also works with the menu open");
+    ui.click("back");
+    QTest::qWait(animationWait);
+    ui.openMenu();
+    check(ui.item("preferences")->property("shortcutLabel")=="Ctrl+P","preferences shortcut label");
+    QTest::keyClick(ui.window,Qt::Key_P,Qt::ControlModifier);
+    ui.settle("qml-preferences");
+    ui.checkCorners(true);
+    check(ui.window->property("settingsOpen").toBool() && !ui.item("menuButton")->property("checked").toBool(),
+          "preferences shortcut works with menu open");
+    ui.openMenu();
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    check(!ui.item("menuButton")->property("checked").toBool() &&
+          ui.window->property("settingsOpen").toBool(),"Escape closes only the menu");
+    ui.click("back");
+    QTest::qWait(animationWait);
+    QTest::sendKeyEvent(QTest::Click,ui.window,static_cast<Qt::Key>(u'，'),QStringLiteral("，"),Qt::ControlModifier);
+    check(ui.window->property("settingsOpen").toBool(),"fullwidth comma opens preferences");
+    QTest::qWait(animationWait);
+    QTest::simulateEvent(ui.window,true,Qt::Key_P,Qt::ControlModifier,{},true);
+    check(ui.window->property("settingsOpen").toBool(),"holding the shortcut does not toggle repeatedly");
+    QTest::keyClick(ui.window,Qt::Key_P,Qt::ControlModifier);
+    QTest::qWait(animationWait);
+    check(!ui.window->property("settingsOpen").toBool(),"Ctrl+P returns from preferences");
+    ui.openMenu();
+    const auto link = ui.link();
+    ui.click("power");
+    QTest::qWait(animationWait);
+    check(!ui.item("menuButton")->property("checked").toBool() && ui.link()==link,
+          "outside click dismisses menu without activating button underneath");
+    ui.click("lan");
+    ui.checkMenu("networkMenu","address0");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    ui.click("duration");
+    ui.checkMenu("durations","minutes15");
+    check(ui.item("minutes30Mark")->isVisible() && !ui.item("minutes15Mark")->isVisible(),
+          "only the current duration shows a checkmark");
+    check(ui.item("minutes180")->property("text")=="3 小时" &&
+          ui.item("minutes300")->property("text")=="5 小时" &&
+          ui.item("minutes0")->property("text")=="永久","extended link presets");
+    ui.click("minutes0");
+    check(c.session()["minutes"]==0,"permanent selection");
+    QTest::qWait(animationWait);
+    ui.click("duration");
+    QTest::qWait(animationWait);
+    auto amount = ui.item("durationAmount");
+    check(!ui.item("applyDuration")->isEnabled(),"blank duration is invalid");
+    amount->setProperty("text","7");
+    ui.click("durationUnit1440");
+    ui.settle("qml-custom-duration");
+    ui.click("applyDuration");
+    check(c.session()["minutes"]==7*1440 && ui.item("duration")->property("text")=="7 天",
+          "custom amount times selected unit");
+    c.setDuration(75);
+    check(ui.item("duration")->property("text")=="75 分钟","custom minutes use exact values");
+    c.setDuration(-1);
+    check(c.session()["minutes"]==75,"invalid duration ignored");
+    QTest::qWait(animationWait);
+    ui.window->resize(916,654);
+    c.setTheme("Light");
+    c.setLanguage("en");
+    QTest::qWait(animationWait);
+    ui.openMenu();
+    ui.shot("qml-menu-compact");
+    check(ui.item("preferences")->property("text")=="Preferences" &&
+          ui.item("exit")->property("text")=="Quit","translated menu");
+    ui.click("exit");
+    // A tray minimize would hide the window but leave the event loop running.
+    QTimer::singleShot(2500,qApp,[] { QCoreApplication::exit(1); });
+    check(QGuiApplication::exec()==0 && ui.window->property("quitting").toBool() &&
+          !ui.window->isVisible() && c.closeAction()=="tray","quit bypasses tray and ends event loop");
+    check(!ui.warnings,"menu QML warnings");
+}
+
+void listMotion()
+{
+    Desktop ui;
+    auto& controller = ui.controller;
+    auto list = ui.item("fileList0");
+    auto count = [&](int n) {
+        check(QTest::qWaitFor([&] { return list->property("count").toInt()==n; }),"local list count");
+    };
+    auto fading = [](QQuickItem* row) { return row && row->opacity()>0 && row->opacity()<1; };
+    controller.note("a");
+    count(1);
+    QTest::qWait(animationSample);
+    QPointer<QQuickItem> first = ui.item("fileRow0_0");
+    ui.shot("qml-first-add");
+    check(fading(first) && first->x()>0,"first item animates in");
+    QTest::qWait(animationWait-animationSample);
+    check(first->opacity()==1 && first->x()==0,"entry settles");
+    const auto top = first->mapToItem(list,{0,0}).y();
+    controller.note("b");
+    count(2);
+    QTest::qWait(animationSample);
+    QPointer<QQuickItem> second = ui.item("fileRow0_0");
+    ui.shot("qml-list-add");
+    check(fading(second) && first && first==ui.item("fileRow0_1"),"prepend preserves existing row");
+    auto y = first->mapToItem(list,{0,0}).y();
+    check(y>top && y<top+first->height(),"prepend moves existing row down");
+    QTest::qWait(animationWait-animationSample);
+    ui.click("quickUnshare0");
+    count(1);
+    QTest::qWait(animationSample);
+    ui.shot("qml-list-remove");
+    check(fading(second) && !second->isEnabled(),"removed row fades without accepting input");
+    check(first && first==ui.item("fileRow0_0") && first->mapToItem(list,{0,0}).y()>top,
+          "remaining row moves up");
+    QTest::qWait(animationWait-animationSample);
+    check(!second && first && first->mapToItem(list,{0,0}).y()==top,"remaining row settles");
+    ui.click("quickUnshare0");
+    count(0);
+    QTest::qWait(animationSample);
+    ui.shot("qml-last-remove");
+    check(fading(first),"last item animates out");
+    QTest::qWait(animationWait-animationSample);
+    check(!first && !ui.warnings,"rows released without warnings");
+    controller.note("keep");
+    count(1);
+    QTest::qWait(70);
+    QPointer<QQuickItem> kept = ui.item("fileRow0_0");
+    controller.note("remove");
+    count(2);
+    QTest::qWait(70);
+    controller.remove(controller.shared().first().toMap()["id"].toString());
+    count(1);
+    QTest::qWait(animationWait);
+    check(kept && kept==ui.item("fileRow0_0") && kept->opacity()==1 && kept->x()==0 &&
+          kept->mapToItem(list,{0,0}).y()==top && kept->isEnabled() && !ui.warnings,
+          "rapid insert and removal leave the original row ready for input");
+}
+
+void selection(const QString& folder)
+{
+    QJsonArray records;
+    for (int i=0;i<2;++i) {
+        const auto name = QString("copy%1.txt").arg(i);
+        QFile file(folder+"/"+name);
+        check(file.open(QIODevice::WriteOnly) && file.write("a")==1,"test download");
+        file.close();
+        // Both copies were modified since download. Confirm must not trash either one.
+        records.append(QJsonObject{{"path",file.fileName()},{"name",name},{"key",name},
+                                   {"bytes",1},{"size","1 B"},{"source","Workstation"},{"modified",1}});
+    }
+    QSettings(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop").setValue(
+        "download/records",QJsonDocument(records).toJson());
+    Desktop ui;
+    auto& c = ui.controller;
+    auto& downloads = c.downloads;
+    auto tab = [&](int index) { ui.click("tab"+QString::number(index)); QTest::qWait(animationWait); };
+    auto checkHand = [&](const QString& name) {
+        const auto button = ui.item(name);
+        QTest::mouseMove(ui.window,button->mapToScene({button->width()/2,button->height()/2}).toPoint());
+        if (!QTest::qWaitFor([&]{return ui.window->cursor().shape()==Qt::PointingHandCursor;},300))
+            throw std::runtime_error("No hand cursor over "+name.toStdString());
+    };
+    auto pick = [&](int page,int row,Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+        auto item = ui.item(QString("fileRow%1_%2").arg(page).arg(row));
+        QTest::mouseClick(ui.window,Qt::LeftButton,modifiers,item->mapToScene({85,25}).toPoint());
+        QTest::qWait(50);
+    };
+    auto count = [&](int page,int expected) {
+        const auto actual = ui.item("batchCount"+QString::number(page))->property("text").toString();
+        if (actual!=QString("已选 %1").arg(expected))
+            throw std::runtime_error(QString("page %1 expected %2, got %3").arg(page).arg(expected).arg(actual).toStdString());
+    };
+    c.note("one");
+    c.note("two");
+    c.note("three");
+    check(QTest::qWaitFor([&]{return c.shared().size()==3;}),"shared notes");
+    tab(0);
+    for (const auto name : {"closeWindow","minimizeWindow","maximizeWindow","menuButton",
+                            "choose","note","tab0","multiSelect0","quickUnshare0","more0_0"})
+        checkHand(name);
+    ui.click("multiSelect0");
+    c.setTheme("Aurora");
+    const QPoint outside(10,120);
+    QTest::mouseMove(ui.window,outside);
+    QTest::qWait(animationWait);
+    auto action = ui.item("unshareSelected");
+    const auto center = action->mapToScene(action->boundingRect().center()).toPoint();
+    // Sample the composed background inside the padding, away from the label.
+    auto fill = [&] {
+        const auto image = ui.window->grabWindow();
+        const auto point = action->mapToScene({6,action->height()/2});
+        // Offscreen grabWindow() can report a DPR of 1 even for a scaled frame.
+        return image.pixelColor((point*(qreal(image.width())/ui.window->width())).toPoint());
+    };
+    const auto disabled = fill();
+    QTest::mouseMove(ui.window,center);
+    QTest::mousePress(ui.window,Qt::LeftButton,Qt::NoModifier,center);
+    QTest::qWait(60);
+    check(!action->isEnabled() && !action->property("hovered").toBool() &&
+          !action->property("showHint").toBool() && action->scale()==1 && fill()==disabled &&
+          ui.window->cursor().shape()!=Qt::PointingHandCursor,"disabled action stays idle");
+    QTest::mouseRelease(ui.window,Qt::LeftButton,Qt::NoModifier,center);
+    QTest::mouseMove(ui.window,outside);
+    pick(0,1);
+    count(0,1);
+    check(ui.item("selectionBox0_1")->property("marked").toBool() &&
+          !ui.item("selectionBox0_0")->property("marked").toBool(),"checkbox follows the selected row");
+    check(action->isEnabled() && action->opacity()==1,"enabling does not start a second fade");
+    const auto idle = fill();
+    const auto hover = c.palettes()[c.theme()].toMap()["hover"].value<QColor>();
+    auto checkFade = [&](QPoint dest,QColor target) {
+        // In Aurora the red channel used to overshoot both endpoints on entry and exit.
+        int distance = qAbs(fill().red()-target.red());
+        QTest::mouseMove(ui.window,dest);
+        for (int i=0; i<9; ++i) {
+            QTest::qWait(20);
+            const int next = qAbs(fill().red()-target.red());
+            check(next<=distance+1,"batch hover must not flash or reverse");
+            distance = next;
+        }
+        check(distance<=1,"batch hover reaches its destination");
+    };
+    checkFade(center,hover);
+    checkFade(outside,idle);
+    pick(0,2,Qt::ControlModifier);
+    count(0,2);
+    ui.click("unshareSelected");
+    check(QTest::qWaitFor([&]{return c.shared().size()==1;}),"only unshare selection");
+    QList<drop::Remote> files;
+    QTcpServer sender;
+    check(sender.listen(QHostAddress::LocalHost),"selection test sender");
+    const QUrl address(QString("http://127.0.0.1:%1").arg(sender.serverPort()));
+    for (int i=1;i<=55;++i) {
+        drop::Item file{QString::number(i),QString("Document %1.pdf").arg(i),QString(64,'a'),1024,{},"Workstation"};
+        files.append({file,address,"host"});
+    }
+    downloads.setAvailable(files);
+    tab(1);
+    QTest::mouseMove(ui.window,{5,5});
+    ui.settle("qml-compact-banner");
+    check(ui.item("fileList1")->height()>=4*ui.item("fileRow1_0")->height(),"four full rows with default pagination");
+    checkHand("downloadAll");
+    checkHand("downloadAllMenu");
+    ui.click("downloadAllMenu");
+    ui.settle("qml-batch-menu");
+    check(ui.item("downloadAllTo")->property("text")=="全部下载至","download destination menu");
+    checkHand("downloadAllTo");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    pick(1,1,Qt::ControlModifier);
+    count(1,1);
+    pick(1,3,Qt::ShiftModifier);
+    count(1,3);
+    pick(1,0,Qt::ControlModifier);
+    count(1,4);
+    ui.click("nextPage1");
+    QTest::qWait(animationWait);
+    pick(1,1,Qt::ShiftModifier);
+    count(1,52);
+    ui.click("selectAll1");
+    count(1,55);
+    ui.click("selectAll1");
+    count(1,0);
+    check(!ui.item("downloadAll")->isEnabled(),"cannot download an empty selection");
+    QTest::keyClick(ui.window,Qt::Key_A,Qt::ControlModifier);
+    count(1,55);
+    tab(0);
+    check(!ui.item("listPage1")->property("selecting").toBool(),"leaving a tab exits selection immediately");
+    tab(1);
+    check(ui.item("multiSelect1")->isVisible() && ui.item("pageNumber1")->property("text")=="2 / 2",
+          "switching backs out of selection but preserves pagination");
+    ui.click("multiSelect1");
+    count(1,0);
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    check(ui.item("multiSelect1")->isVisible(),"escape selection");
+    pick(1,1,Qt::ControlModifier);
+    pick(1,3,Qt::ControlModifier);
+    ui.settle("qml-multi");
+    downloads.setAvailable(files.first(53));
+    count(1,1);
+    downloads.setDefaultFolder(QUrl::fromLocalFile(folder));
+    ui.click("downloadAll");
+    check(downloads.active().size()==1 && downloads.active().first().toMap()["key"]==files[51].key(),
+          "selection by identity across refresh");
+    tab(2);
+    ui.click("multiSelect2");
+    ui.click("selectAll2");
+    ui.window->resize(916,780);
+    for (const auto lang : {"ru","en","ja","ko","de","es","fr","it","pt_BR","tr","zh_TW","zh_CN"}) {
+        c.setLanguage(lang);
+        QTest::qWait(75);
+        const auto last = ui.item("endSelection2");
+        auto banner = ui.item("banner");
+        auto hint = ui.item("dropHint");
+        auto note = ui.item("note");
+        const auto bottom = hint->mapToItem(banner,{0,hint->height()}).y();
+        const auto right = note->mapToItem(banner,{note->width(),0}).x();
+        check(bottom<=banner->height()-6,"localized hint fits the banner");
+        check(right<=banner->width()-100,"localized actions leave space for the illustration");
+        check(last->x()+last->width()<=last->parentItem()->width()+1 &&
+              ui.item("batchCount2")->width()>30,"compact transfer actions fit");
+        if (shots && c.language()=="ru") ui.settle("qml-multi-small");
+    }
+    ui.click("pauseSelected");
+    check(QTest::qWaitFor([&]{return ui.item("resumeSelected")->isEnabled();}),"pause selected");
+    ui.click("resumeSelected");
+    check(ui.item("pauseSelected")->isEnabled(),"resume selected");
+    ui.click("cancelSelected");
+    check(QTest::qWaitFor([&]{return downloads.active().isEmpty();}),"cancel selection");
+    Q_EMIT downloads.saved("产品设计评审会议纪要与需求变更清单（含附件和交互说明）-2026-12-25.pdf");
+    Q_EMIT downloads.saved("项目进度表.xlsx");
+    tab(4);
+    auto multi = ui.item("multiSelect4");
+    check(multi->property("kind")!="border" && multi->property("glyph")=="SelectArea",
+          "multi-select uses the selection tool icon");
+    checkHand("copyEvent0");
+    const auto before = c.history();
+    check(before.size()>=2,"history for copying");
+    QTest::mouseMove(ui.window,{5,5});
+    ui.shot("qml-history-readonly");
+    check(ui.item("fileRow4_1")->property("truncated").toBool(),"long history entry is elided");
+    ui.click("copyEvent1");
+    check(QGuiApplication::clipboard()->text()==before.at(1) && multi->isVisible() && c.history()==before,
+          "copy one event without entering selection or changing history");
+    pick(4,0,Qt::ControlModifier);
+    check(!ui.find("forgetSelected4") && !ui.item("copyEvent0")->isVisible(),"history offers batch copy only");
+    const auto line = before.first();
+    Q_EMIT downloads.saved("会议纪要.txt");
+    check(QTest::qWaitFor([&]{return c.history().first()!=line;}),"new event");
+    ui.click("copyEvents");
+    check(QGuiApplication::clipboard()->text()==line,"copy original selected event");
+    QTest::qWait(animationWait);
+    const auto updated = c.history();
+    pick(4,0,Qt::ControlModifier);
+    count(4,2);
+    ui.shot("qml-history-multi");
+    ui.click("copyEvents");
+    check(QGuiApplication::clipboard()->text()==updated.first()+"\n"+line && c.history()==updated,
+          "multi-copy uses display order and leaves records intact");
+    ui.click("endSelection4");
+    ui.click("copyEvent0");
+    check(QGuiApplication::clipboard()->text()==updated.first() && c.history()==updated,
+          "single copy follows the row after insertion");
+    tab(3);
+    QTest::mouseMove(ui.window,{5,5});
+    if (shots) {
+        QTest::qWait(2200); // Let clipboard feedback disappear.
+        ui.shot("qml-list-actions");
+        c.setTheme("Light");
+        ui.settle("qml-list-actions-light");
+        c.setTheme("Dark");
+        QTest::qWait(animationWait);
+    }
+    checkHand("deleteCopies");
+    ui.click("deleteCopies");
+    ui.settle("qml-delete-confirm");
+    auto prompt = ui.window->findChild<QObject*>("prompt");
+    check(prompt && prompt->property("message").toString().contains("2 个") &&
+          downloads.finished().size()==2,"confirm count before deleting");
+    ui.click("cancelPrompt");
+    QTest::qWait(animationWait);
+    check(downloads.finished().size()==2,"cancel keeps all records");
+    pick(3,0,Qt::ControlModifier);
+    count(3,1);
+    ui.click("deleteCopies");
+    QTest::qWait(animationWait);
+    check(prompt->property("message").toString().contains("选中的 1 个"),"confirm selected copies");
+    QSignalSpy errors(&downloads,&drop::Downloads::failed);
+    ui.click("confirm");
+    QTest::qWait(animationWait);
+    check(errors.size()==1 && downloads.finished().size()==2,"preserve modified files");
+    ui.click("forgetSelected3");
+    check(downloads.finished().size()==1 && QFile::exists(folder+"/copy0.txt"),"forget keeps copy");
+    check(!ui.warnings,"selection QML warnings");
+}
+
+void scrolling()
+{
+    Desktop ui;
+    ui.window->resize(916,654);
+    ui.menuAction("preferences");
+    QTest::qWait(animationWait);
+    // Each tab fits at the normal minimum size. Constrain the viewport to
+    // exercise wheel, mouse and touch input with overflowing content.
+    ui.item("settingsPage")->setHeight(432);
+    ui.click("styleTab");
+    QTest::qWait(animationWait);
+    auto scroll = ui.item("settingsScroll");
+    auto bar = ui.item("settingsScrollBar");
+    check(!scroll->property("interactive").toBool(),"desktop starts without swipe gestures");
+    check(bar->opacity()==0,"idle settings scrollbar is transparent");
+    ui.checkWheel(scroll);
+    check(bar->opacity()>0,"immediate wheel movement reveals scrollbar");
+    check(QTest::qWaitFor([&]{return bar->opacity()==0;},1600),"idle settings scrollbar fades away");
+    auto y = [&] { return scroll->property("contentY").toReal(); };
+    auto drag = [&](QPoint from, int dy) {
+        QTest::mousePress(ui.window,Qt::LeftButton,Qt::NoModifier,from);
+        for (int i=1; i<=8; ++i)
+            QTest::mouseMove(ui.window,from+QPoint(0,i*dy/8),15);
+        QTest::mouseRelease(ui.window,Qt::LeftButton,Qt::NoModifier,from+QPoint(0,dy));
+        QTest::qWait(80);
+    };
+    const auto start = scroll->mapToScene({12,300}).toPoint();
+    drag(start,-140);
+    check(y()==0,"mouse drag on the page must not scroll");
+    auto card = ui.item("Violet");
+    drag(card->mapToScene(card->boundingRect().center()).toPoint(),-185);
+    check(y()==0,"mouse drag over a choice must not scroll");
+    check(ui.controller.theme()=="Dark","mouse drag off a choice must not select it");
+    drag(bar->mapToScene({bar->width()/2,40}).toPoint(),100);
+    check(y()>0,"scrollbar still draggable");
+    ui.scrollSettings(false);
+    const auto overBar = bar->mapToScene(bar->boundingRect().center()).toPoint();
+    ui.wheel(overBar,-120);
+    check(y()>0 && !scroll->property("moving").toBool(),"immediate wheel motion over the scrollbar");
+    ui.scrollSettings(true);
+    ui.scrollSettings(false);
+    auto pad = QTest::createTouchDevice(QInputDevice::DeviceType::TouchPad);
+    QTest::touchEvent(ui.window,pad).press(0,start,ui.window);
+    check(!scroll->property("interactive").toBool(),"a touchpad is not a touchscreen");
+    QTest::touchEvent(ui.window,pad).release(0,start,ui.window);
+    auto screen = QTest::createTouchDevice(QInputDevice::DeviceType::TouchScreen);
+    QTest::touchEvent(ui.window,screen).press(0,start,ui.window);
+    check(scroll->property("interactive").toBool(),"touchscreen enables native swipes on first press");
+    for (int i=1; i<=8; ++i) {
+        QTest::qWait(20);
+        QTest::touchEvent(ui.window,screen).move(0,start-QPoint(0,i*18),ui.window);
+    }
+    QTest::touchEvent(ui.window,screen).release(0,start-QPoint(0,144),ui.window);
+    check(QTest::qWaitFor([&] { return y()>0; },500),"finger swipes still scroll");
+    for (auto type : {QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+        QMouseEvent companion(type,start,start,ui.window->mapToGlobal(start),Qt::LeftButton,
+                              type==QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,
+                              Qt::NoModifier,Qt::MouseEventSynthesizedBySystem,screen);
+        QGuiApplication::sendEvent(ui.window,&companion);
+    }
+    check(scroll->property("interactive").toBool(),"a companion mouse event keeps the touchscreen active");
+    ui.wheel(start,120);
+    check(!scroll->property("interactive").toBool() && !scroll->property("moving").toBool(),
+          "wheel cancels finger motion on a hybrid device");
+    ui.scrollSettings(false);
+    QTest::touchEvent(ui.window,screen).press(0,start,ui.window);
+    QTest::touchEvent(ui.window,screen).release(0,start,ui.window);
+    drag(start,-140);
+    check(y()==0 && !scroll->property("interactive").toBool(),"switching back to a mouse disables page dragging");
+    ui.click("generalTab");
+    check(y()==0,"switching tabs resets scroll position");
+    auto folder = ui.item("defaultFolder");
+    folder->forceActiveFocus(Qt::TabFocusReason);
+    check(folder->mapToItem(scroll,{0,folder->height()}).y()<=scroll->height(),"reveal focused folder");
+    ui.item("languagePicker")->forceActiveFocus(Qt::BacktabFocusReason);
+    check(ui.item("languagePicker")->mapToItem(scroll,{0,0}).y()>=0,"reveal focused language");
+    ui.click("back");
+    QTest::qWait(animationWait);
+    for (int i=0; i<8; ++i) ui.controller.note(QString::number(i));
+    auto list = ui.item("fileList0");
+    check(QTest::qWaitFor([&] { return list->property("contentHeight").toReal()>list->height(); }),"scrollable file list");
+    check(!list->property("interactive").toBool() && list->property("keyNavigationEnabled").toBool(),
+          "keyboard navigation works without touch gestures");
+    QTest::qWait(animationWait);
+    auto more = ui.item("more0_0");
+    auto fileBar = ui.item("fileList0Bar");
+    auto pane = ui.item("filePane");
+    auto grip = fileBar->property("contentItem").value<QQuickItem*>();
+    const auto buttonRight = [&] { return more->mapToItem(pane,{more->width(),0}).x(); };
+    const auto right = buttonRight();
+    check(qAbs(pane->width()-right-20)<0.5 && right+6<=fileBar->mapToItem(pane,{0,0}).x(),
+          "original button position clears the scrollbar hit area");
+    check(grip && qAbs(pane->width()-grip->mapToItem(pane,{grip->width(),0}).x()-4)<0.5,
+          "scrollbar thumb sits four pixels inside the file card");
+    ui.checkWheel(list);
+    check(fileBar->opacity()>0 && buttonRight()==right,"showing the scrollbar keeps actions in place");
+    ui.shot("qml-file-scrollbar");
+    drag(list->mapToScene({90,list->height()-20}).toPoint(),-105);
+    check(list->property("atYBeginning").toBool(),"mouse drag must not pan files");
+    QList<drop::Remote> files;
+    for (int i=1; i<=101; ++i) {
+        drop::Item file{QString::number(i),QString("Document %1.pdf").arg(i),QString(64,'a'),1024,{},"Workstation"};
+        files.append({file,QUrl("http://127.0.0.1"),"host"});
+    }
+    auto& downloads = ui.controller.downloads;
+    downloads.setAvailable(files);
+    ui.click("tab1");
+    ui.settle("qml-pagination");
+    auto text = [&](const QString& name) { return ui.item(name)->property("text").toString(); };
+    auto count = [&]{ return ui.item("fileList1")->property("count").toInt(); };
+    check(ui.item("fileList1")->height()>=3*ui.item("fileRow1_0")->height(),"three full rows with compact pagination");
+    check(count()==50 && text("tabCount1")=="99+" && text("totalCount1")=="共 101 项","capped badge and exact total");
+    check(!ui.item("prevPage1")->isEnabled() && text("pageNumber1")=="1 / 3","first page");
+    ui.item("fileList1")->setProperty("contentY",500);
+    ui.click("nextPage1");
+    check(count()==50 && text("pageNumber1")=="2 / 3" && ui.item("fileList1")->property("atYBeginning").toBool(),
+          "page change resets scroll");
+    ui.click("nextPage1");
+    check(count()==1 && !ui.item("nextPage1")->isEnabled(),"last page");
+    ui.click("tab0");
+    QTest::qWait(animationWait);
+    check(!ui.item("pager0")->isVisible(),"short list needs no pager");
+    ui.click("tab1");
+    ui.settle("qml-pagination-last");
+    check(text("pageNumber1")=="3 / 3","restore separate page per tab");
+    downloads.setAvailable(files.first(100));
+    check(QTest::qWaitFor([&]{return count()==50 && text("pageNumber1")=="2 / 2";}),"clamp after removal");
+    check(text("tabCount1")=="99+" && text("totalCount1")=="共 100 项","three digit count");
+    downloads.setAvailable(files.first(99));
+    check(QTest::qWaitFor([&]{return count()==49 && text("tabCount1")=="99";}),"two digit count");
+    ui.click("prevPage1");
+    downloads.setAvailable(files.first(50));
+    check(QTest::qWaitFor([&]{return count()==50 && !ui.item("pager1")->isVisible();}),"exactly one full page");
+    downloads.setAvailable({});
+    check(QTest::qWaitFor([&]{return count()==0 && !ui.item("tabCount1")->isVisible();}),"empty badge");
+    check(!ui.warnings,"input QML warnings");
+}
+
+void mobileThemes()
+{
+    Desktop ui(simulatedLan());
+    auto& c = ui.controller;
+    ui.startLan();
+    const auto link = ui.link();
+    QNetworkAccessManager client;
+    client.setProxy(QNetworkProxy::NoProxy);
+    auto get = [&](const QString& path) {
+        auto reply = client.get(QNetworkRequest(QUrl(link+path)));
+        check(QTest::qWaitFor([&] { return reply->isFinished(); }) &&
+              reply->error()==QNetworkReply::NoError,"read themed page");
+        reply->deleteLater();
+        return reply->readAll();
+    };
+    QWebSocket live;
+    live.setProxy(QNetworkProxy::NoProxy);
+    QSignalSpy messages(&live,&QWebSocket::textMessageReceived);
+    QUrl url(link+"/live");
+    url.setScheme("ws");
+    live.open(url);
+    check(QTest::qWaitFor([&] { return live.isValid(); }),"live browser connected");
+    ui.menuAction("preferences");
+    QTest::qWait(animationWait);
+    ui.click("styleTab");
+    for (const auto& name : c.palettes().keys()) {
+        if (name!=c.theme()) {
+            ui.click(name);
+            check(QTest::qWaitFor([&] { return !messages.empty(); }) &&
+                  messages.takeFirst().first()=="theme","theme change notifies existing browser");
+        }
+        auto data = QJsonDocument::fromJson(get("/files")).object();
+        auto palette = data["theme"].toObject();
+        const auto expected = c.palettes()[name].toMap();
+        check(palette["name"]==name && palette["dark"].toBool()==expected["dark"].toBool(),"mobile mode");
+        check(palette["scene"].toString()==expected["scene"].toString(),"same scene on phone");
+        for (auto key : {"base","panel","field","line","border","tint","hover",
+                         "ink","text","muted","accent","focus","brand"})
+            check(palette[key].toString()==expected[key].value<QColor>().name(),"desktop color on phone");
+        check(get("").contains("applyTheme("+QJsonDocument(palette).toJson(QJsonDocument::Compact)+");"),
+              "initial page has current theme before refresh");
+        check(ui.link()==link && data["uploads"].toBool() && live.isValid(),"same session and permissions");
+    }
+    live.close();
+    check(!ui.warnings,"mobile theme QML warnings");
+}
+
+void languages()
+{
+    using drop::Controller;
+    check(Controller::matchLanguage({"zh-Hant-HK"})=="zh_TW" &&
+          Controller::matchLanguage({"zh-HK"})=="zh_TW" &&
+          Controller::matchLanguage({"zh-Hans-SG"})=="zh_CN","Chinese writing systems");
+    check(Controller::matchLanguage({"nl-NL","es-MX","en-US"})=="es" &&
+          Controller::matchLanguage({"pt-PT"})=="pt_BR" &&
+          Controller::matchLanguage({"de-AT"})=="de" &&
+          Controller::matchLanguage({"nl-NL"})=="en","system language preferences and fallback");
+    {
+        Desktop ui;
+        auto& c = ui.controller;
+        c.setTheme("Aurora");
+        ui.menuAction("preferences");
+        ui.settle("qml-languages");
+        auto picker = ui.item("languagePicker");
+        check(picker->property("count").toInt()==13 && picker->property("displayText")=="简体中文",
+              "system and twelve language options");
+        ui.click("languagePicker");
+        ui.settle("qml-language-list");
+        auto list = ui.item("languageList");
+        check(list->property("contentHeight").toReal()>list->height(),"bounded language list");
+        auto systemItem = ui.item("language_system");
+        check(systemItem->mapToItem(list,{0,0}).y()>=0,"system option visible on first open");
+        ui.wheel(list->mapToScene(list->boundingRect().center()).toPoint(),-120);
+        check(list->property("contentY").toReal()>list->property("originY").toReal() && c.language()=="zh_CN","scroll without selecting");
+        QTest::keyClick(ui.window,Qt::Key_Escape);
+        QTest::qWait(animationWait);
+        check(ui.window->property("settingsOpen").toBool() && !picker->property("down").toBool(),
+              "Escape closes only the language menu");
+        ui.window->resize(916,654);
+        ui.chooseLanguage("ko");
+        check(ui.item("generalTab")->property("text")!="常规","translated last item");
+        ui.click("languagePicker");
+        ui.settle("qml-language-end");
+        QTest::keyClick(ui.window,Qt::Key_Home);
+        check(picker->property("highlightedIndex").toInt()==0,"Home moves to the system option");
+        QTest::keyClick(ui.window,Qt::Key_Return);
+        QTest::qWait(animationWait);
+        check(c.language()=="system" && c.effectiveLanguage()==Controller::matchLanguage(QLocale::system().uiLanguages()),
+              "keyboard chooses system language");
+        const auto options = c.languageOptions();
+        check(picker->property("displayText").toString().contains(options.first().toMap()["name"].toString()),
+              "system choice shows the resolved language");
+        ui.chooseLanguage("es");
+        check(ui.item("choose")->property("text")=="Elegir archivos","Spanish action label");
+        for (const auto& entry : options.mid(1)) {
+            const auto option = entry.toMap();
+            const auto code = option["code"].toString();
+            c.setLanguage(code);
+            QTest::qWait(60);
+            check(picker->property("displayText")==option["name"] && c.effectiveLanguage()==code,
+                  "language displayed by its native name");
+            check((ui.item("generalTab")->property("text")=="常规")==(code=="zh_CN"),
+                  "language translated immediately");
+            if (shots) ui.shot("qml-language-"+code);
+        }
+        ui.chooseLanguage("system");
+        ui.shot("qml-language-system");
+        c.setLanguage("invalid");
+        check(c.language()=="system","ignore unknown language");
+        check(!ui.warnings,"language menu QML warnings");
+    }
+    Desktop restored;
+    check(restored.controller.language()=="system" &&
+          restored.controller.effectiveLanguage()==Controller::matchLanguage(QLocale::system().uiLanguages()),
+          "restore system choice instead of freezing the detected language");
+}
+
+void themes()
+{
+    {
+        Desktop ui;
+        auto& c = ui.controller;
+        const auto palettes = c.palettes();
+        ui.menuAction("preferences");
+        ui.settle("qml-general");
+        check(ui.item("generalTab")->property("checked").toBool() && ui.item("languagePicker")->isVisible() &&
+              ui.item("closeQuit")->isVisible() && ui.item("defaultFolder")->isVisible() &&
+              !ui.item("Light")->isVisible(),"general preferences open first");
+        ui.item("generalTab")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(ui.window,Qt::Key_Right);
+        check(ui.item("networkTab")->property("checked").toBool() && ui.item("maxTransfers")->isVisible(),
+              "network is the middle tab");
+        QTest::keyClick(ui.window,Qt::Key_Right);
+        check(ui.item("styleTab")->property("checked").toBool() && ui.item("Dusk")->isVisible(),
+              "style is the rightmost tab");
+        QTest::keyClick(ui.window,Qt::Key_Left);
+        QTest::keyClick(ui.window,Qt::Key_Left);
+        check(ui.item("generalTab")->property("checked").toBool(),"left arrow selects general tab");
+        ui.click("styleTab");
+        ui.settle("qml-themes");
+        check(ui.item("Dusk")->isVisible() && !ui.item("languagePicker")->isVisible() && !ui.item("autoStart")->isVisible() &&
+              !ui.item("closeQuit")->isVisible() && !ui.item("defaultFolder")->isVisible(),"only themes on style tab");
+        check(palettes.size()==12,"twelve style choices");
+        for (const QString scene : {"day","dusk","night"}) {
+            int count = 0;
+            for (const auto& palette : palettes) {
+                const auto colors = palette.toMap();
+                if (colors["scene"]!=scene) continue;
+                check(colors["dark"].toBool()==(scene=="night"),"scene uses matching controls");
+                ++count;
+            }
+            check(count==4,"four themes in each scene");
+        }
+        for (const QString name : {"Dusk","Violet","Twilight","Harvest"}) {
+            const auto dusk = palettes[name].toMap();
+            check(dusk["scene"]=="dusk" && !dusk["dark"].toBool(),"sunset uses light controls");
+            const auto base = dusk["base"].value<QColor>().lightness();
+            check(base>128 && base<palettes["Light"].toMap()["base"].value<QColor>().lightness() &&
+                  dusk["panel"].value<QColor>().lightness()>base &&
+                  dusk["ink"].value<QColor>().lightness()<base,"dusk has light panels and dark text");
+        }
+        for (const auto& name : palettes.keys()) {
+            ui.click(name);
+            ui.settle("qml-settings-"+name);
+            check(c.theme()==name && ui.item(name)->property("selected").toBool(),"theme selected");
+            check(ui.item("settingsPage")->property("color")==palettes[name].toMap()["base"],"theme applied");
+            check(ui.item("shareImage")->property("source").toUrl().path().endsWith("/"+name),"themed device");
+            if (shots) {
+                ui.click("back");
+                ui.settle("qml-home-"+name);
+                ui.menuAction("preferences");
+                QTest::qWait(animationWait);
+            }
+        }
+        ui.click("Aurora");
+        c.setTheme("unknown");
+        check(c.theme()=="Aurora","ignore unknown theme");
+        ui.window->resize(916,654);
+        ui.settle("qml-settings-compact");
+        auto last = ui.item("Aurora");
+        check(last->mapToItem(ui.item("settingsScroll"),{0,last->height()}).y()<=ui.item("settingsScroll")->height(),
+              "all three rows fit in the compact window");
+        for (const QString lang : {"ru","ko","ja","zh_TW","de","es","fr","it","pt_BR","tr","en","zh_CN"}) {
+            c.setLanguage(lang);
+            QTest::qWait(75);
+            QSet<QString> names;
+            for (const auto& key : palettes.keys()) {
+                auto label = findItem(ui.item(key),"themeLabel");
+                check(label && !label->property("truncated").toBool(),"translated style name fits");
+                names.insert(label->property("text").toString());
+            }
+            check(names.size()==12 && !names.contains(""),"distinct translated style names");
+            ui.shot("qml-styles-"+lang);
+        }
+        auto header = ui.item("back")->mapToScene({0,0});
+        ui.click("generalTab");
+        ui.settle("qml-general-compact");
+        check(!ui.item("settingsScrollBar")->isVisible(),"all general options fit in the compact window");
+        check(ui.item("back")->mapToScene({0,0})==header,"tabs share the settings header");
+        auto folder = ui.item("defaultFolder");
+        check(folder->mapToScene({0,folder->height()}).y()<=ui.window->height(),"folder action visible");
+        ui.chooseLanguage("en");
+        ui.settle("qml-general-english");
+        check(ui.item("autoStart")->property("text")=="Start with Windows" &&
+              ui.item("generalTab")->property("text")=="General" && ui.item("styleTab")->property("text")=="Style",
+              "tabs retranslate in place");
+        ui.click("styleTab");
+        check(ui.item("Aurora")->property("selected").toBool(),"switching tabs retains selection");
+        ui.click("back");
+        QTest::qWait(animationWait);
+        ui.menuAction("preferences");
+        QTest::qWait(animationWait);
+        check(ui.item("styleTab")->property("checked").toBool(),"reopening preferences returns to last tab");
+        ui.window->resize(1080,738);
+        ui.settle("qml-settings-full");
+        check(ui.item("settingsScroll")->property("contentY").toReal()==0,"reset offset on resize");
+        check(!ui.item("settingsScrollBar")->isVisible(),"hide scrollbar when all sections fit");
+        check(!ui.warnings,"theme QML warnings");
+    }
+    Desktop restored;
+    check(restored.controller.theme()=="Aurora" && restored.item("Aurora")->property("selected").toBool(),
+          "restored color theme");
+    check(!restored.warnings,"restored theme QML warnings");
+}
+
+void exercise()
+{
+    auto config = simulatedLan();
+    auto first = config.interfaces().first(), second = first, mobile = first;
+    first.id = "ethernet";
+    second.id = "wifi";
+    mobile.id = "cellular";
+    first.type = drop::nearby::InterfaceType::Ethernet;
+    second.type = drop::nearby::InterfaceType::Wifi;
+    mobile.type = drop::nearby::InterfaceType::Cellular;
+    second.address.setIp(QHostAddress("127.0.0.3"));
+    mobile.address.setIp(QHostAddress("127.0.0.4"));
+    QList adapters{first,second,mobile};
+    config.interfaces = [&adapters] { return adapters; };
+    config.discoveryIntervalMs = 200;
+    Desktop ui(config);
+    auto& c = ui.controller;
+    check(c.theme()=="Dark" && c.language()=="zh_CN","defaults");
+    check(ui.window->flags().testFlag(Qt::FramelessWindowHint),"custom title bar");
+    check(ui.link().isEmpty() && !ui.find("local") && !ui.item("previewShare")->isEnabled() &&
+          !ui.find("uploads"),"no upload switch before starting LAN sharing");
+    check(!c.session().contains("local") && c.session()["address"].toString().isEmpty(),"no local mode");
+    const auto lanIcon = [&] { return ui.item("lanIcon")->property("name").toString(); };
+    check(lanIcon()=="Network","neutral icon before selection");
+    const auto status = [&] { return ui.item("networkStatus")->property("text").toString(); };
+    const auto details = [&] { return ui.item("networkDetails")->property("text").toString(); };
+    const auto controls = ui.item("sharingControls");
+    check(status()=="分享已停止" && details().contains("3 个可用地址") &&
+          ui.item("power")->parentItem()==controls && controls->isAncestorOf(ui.item("duration")),
+          "stopped LAN status and power grouped with duration");
+    const auto count = ui.item("connectionCount");
+    check(count->property("text")=="0" && count->parentItem()->property("summary")=="0 个连接",
+          "connection count uses a numeric label and a descriptive hint");
+    const auto power = ui.item("power");
+    const auto duration = ui.item("duration");
+    const auto picker = duration->mapRectToItem(controls,duration->boundingRect());
+    check(picker.right()<power->x() && power->width()<controls->width()/2 &&
+          qAbs(picker.center().y()-power->y()-power->height()/2)<=1,
+          "compact sharing action beside the duration picker");
+    ui.settle("qml-home");
+    ui.click("power");
+    QTest::qWait(animationWait);
+    check(ui.item("address0")->property("text")=="127.0.0.2" &&
+          ui.item("address1")->property("text")=="127.0.0.3" &&
+          ui.item("address2")->property("text")=="127.0.0.4" && !ui.find("address3"),
+          "only individual network choices");
+    check(ui.link().isEmpty(),"opening the network menu does not start sharing");
+    adapters.clear();
+    check(QTest::qWaitFor([&]{
+        auto row = ui.find("address0");
+        return row && !row->isEnabled() && row->property("text")=="暂无可用网络";
+    }),"open menu shows a disabled empty state");
+    adapters = {first,second,mobile};
+    check(QTest::qWaitFor([&]{
+        auto row = ui.find("address1");
+        return row && row->isEnabled() && row->property("text")=="127.0.0.3";
+    }),"open menu updates after hotplug");
+    ui.settle("qml-hotplug");
+    ui.click("address1");
+    check(QTest::qWaitFor([&]{ return lanIcon()=="Wifi" && ui.link().startsWith("http://127.0.0.3:"); }),
+          "wireless adapter icon");
+    ui.settle("qml-network-wifi");
+    check(!ui.find("scanAddress") && status().contains("App 分享中 · 3 个地址") && details().contains("Wi-Fi") && details().contains("127.0.0.3:") &&
+          !details().contains("/s/") && ui.item("power")->property("text")=="停止分享",
+          "show the bound Wi-Fi endpoint without the sharing token");
+    const auto qr = ui.item("shareImage")->property("source").toUrl();
+    check(ui.item("url")->property("text")==ui.link() && qr.path(QUrl::FullyDecoded)=="/qr/"+ui.link(),
+          "QR and displayed URL use the same direct IP");
+    ui.click("copyLink");
+    check(QGuiApplication::clipboard()->text()==ui.link(),"copy the scannable URL");
+    ui.click("lan");
+    QTest::qWait(animationWait);
+    check(ui.item("address1")->property("checked").toBool(),"current adapter marked");
+    ui.click("address0");
+    check(QTest::qWaitFor([&]{ return lanIcon()=="Ethernet" && ui.link().startsWith("http://127.0.0.2:"); }),
+          "wired adapter icon");
+    QTest::qWait(animationWait);
+    ui.click("lan");
+    ui.settle("qml-network-ethernet");
+    ui.click("address2");
+    check(QTest::qWaitFor([&]{ return lanIcon()=="Cellular" && ui.link().startsWith("http://127.0.0.4:"); }),
+          "cellular adapter icon");
+    ui.settle("qml-network-cellular");
+    ui.click("lan");
+    QTest::qWait(animationWait);
+    ui.click("address0");
+    check(QTest::qWaitFor([&]{ return lanIcon()=="Ethernet" && ui.item("lan")->property("text")=="127.0.0.2"
+                                     && QUrl(ui.link()).host()=="127.0.0.2"; }),
+          "switch back to the selected Ethernet address");
+    const auto original = ui.link();
+    QTest::qWait(animationWait);
+    ui.click("duration");
+    ui.checkMenu("durations","minutes15");
+    ui.checkCorners(true);
+    ui.click("minutes30");
+    QTest::qWait(animationSample);
+    auto menu = ui.window->findChild<QObject*>("durations");
+    check(menu->property("visible").toBool() && menu->property("opacity").toReal()<1,"popup exit");
+    QTest::qWait(animationWait - animationSample);
+    check(!menu->property("visible").toBool(),"closed duration list");
+    ui.window->resize(1596,738);
+    ui.settle("qml-wide");
+    check(ui.item("banner")->width()>1100 && ui.item("banner")->height()<=90,"wide banner layout");
+    ui.window->resize(916,654);
+    ui.settle("qml-compact");
+    check(ui.item("banner")->width()>=500 && ui.item("banner")->width()<540,"compact layout");
+    check(ui.item("banner")->height()<=90 && ui.item("filePane")->height()>=425,"compact drop area leaves room for files");
+    ui.window->resize(1080,738);
+    QTest::qWait(50);
+    ui.menuAction("preferences");
+    check(ui.window->property("settingsOpen").toBool(),"settings navigation");
+    QTest::qWait(animationSample);
+    auto offset = ui.item("settingsPage")->x();
+    check(offset>0 && offset<ui.window->width(),"transition intermediate frame");
+    ui.shot("qml-transition");
+    QTest::qWait(animationWait - animationSample);
+    check(ui.item("settingsPage")->x()==0,"transition finished");
+    ui.shot("qml-settings");
+    ui.switchTheme("Light");
+    check(c.theme()=="Light","light");
+    ui.shot("qml-light-settings");
+    ui.click("generalTab");
+    ui.click("back");
+    ui.window->resize(1596,738);
+    ui.settle("qml-light");
+    ui.window->resize(916,654);
+    QTest::qWait(60);
+
+    QTemporaryDir tmp;
+    QFile file(tmp.filePath("旅行清单.txt"));
+    check(file.open(QIODevice::WriteOnly) && file.write("hello")==5,"file fixture");
+    file.close();
+    QMimeData mime;
+    mime.setUrls({QUrl::fromLocalFile(file.fileName())});
+    QDragEnterEvent enter({240,170},Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
+    QGuiApplication::sendEvent(ui.window,&enter);
+    check(enter.isAccepted(),"drag enter");
+    QDropEvent drop({240,170},Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
+    QGuiApplication::sendEvent(ui.window,&drop);
+    check(drop.isAccepted(),"drop");
+    check(QTest::qWaitFor([&] {return c.shared().size()==1;}),"shared file");
+    ui.click("note");
+    ui.settle("qml-note");
+    ui.item("noteInput")->setProperty("text",QString("note line\n").repeated(60));
+    QTest::qWait(80);
+    ui.checkTextWheel("noteScroll");
+    ui.item("noteInput")->setProperty("text","文字内容");
+    ui.click("addNote");
+    check(QTest::qWaitFor([&] {return c.shared().size()==2;}),"note");
+    ui.settle("qml-files");
+    struct Locale { const char *code,*choose,*added; };
+    for (auto locale : std::array<Locale,6>{{
+        {"zh_TW","選擇檔案","已加入"},{"en","Choose files","Added"},
+        {"ru","Выбрать файлы","Добавлено"},{"ko","파일 선택","추가됨"},
+        {"ja","ファイル選択","追加しました"},{"zh_CN","选择文件","已添加"}
+    }}) {
+        ui.menuAction("preferences");
+        QTest::qWait(animationWait);
+        c.setLanguage(locale.code);
+        check(ui.item("languagePicker")->property("currentValue")==locale.code,"language picker reflects change");
+        check(c.language()==locale.code,"language");
+        check(ui.item("choose")->property("text").toString()==locale.choose,"QML translation");
+        check(c.history().first().contains(locale.added),"history translation");
+        check(c.history()[1].endsWith("旅行清单.txt"),"untranslated filename");
+        if (shots) ui.settle("qml-settings-"+QString(locale.code));
+        if (QString(locale.code)=="zh_CN") {
+            ui.switchTheme("Dark");
+        }
+        ui.click("back");
+        ui.settle("qml-home-"+QString(locale.code));
+        check(ui.link()==original && c.shared().size()==2,"retained session");
+        auto menuButton = ui.item("menuButton");
+        check(menuButton->mapToScene(QPointF(menuButton->width(),0)).x() <
+              ui.item("minimizeWindow")->mapToScene({0,0}).x(),"window controls have reserved space");
+    }
+    check(ui.item("quickUnshare0")->isVisible(),"unshare shortcut");
+    check(!ui.find("receive") && c.downloads.files().isEmpty(),"no receive dialog or own shares");
+    ui.click("more0_0");
+    ui.settle("qml-file-actions");
+    check(ui.item("removeFile")->property("text")=="取消分享","local menu");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    check(c.session()["uploads"].toBool() && !ui.find("uploads") && ui.item("duration")->isVisible(),
+          "LAN allows uploads without a switch next to the link duration");
+    ui.click("tab0");
+    ui.click("tab2");
+    ui.settle("qml-logs");
+    check(ui.window->property("tab").toInt()==2,"tabs");
+    check(qAbs(ui.item("tabMarker")->width()-ui.item("tab2")->width())<1,"animated underline");
+    ui.click("power");
+    check(QTest::qWaitFor([&] {return ui.link().isEmpty();}),"stopped");
+    check(!c.session()["uploads"].toBool(),"reset uploads");
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    check(!prefs.contains("share/address"),"manual stop cancels startup sharing");
+    ui.click("power");
+    check(QTest::qWaitFor([&] {return !ui.link().isEmpty() && original!=ui.link();}),"restart");
+    const auto beforeUnplug = ui.link();
+    adapters.removeFirst();
+    check(QTest::qWaitFor([&]{ return status()=="App 分享中 · 2 个地址" && details()=="网页连接已断开"; }) &&
+          ui.link().isEmpty() &&
+          !ui.item("shareImage")->property("qr").toBool() && !ui.item("copyLink")->isEnabled() &&
+          !ui.item("renew")->isEnabled() && !ui.item("previewShare")->isEnabled() &&
+          ui.item("power")->property("text")=="停止分享","lost LAN hides links but still allows stopping");
+    ui.settle("qml-sharing-disconnected");
+    auto replacement = first;
+    replacement.id = "different-ethernet";
+    adapters.append(replacement);
+    check(QTest::qWaitFor([&]{ return c.addresses().size()==3; }) && ui.link().isEmpty(),
+          "an unrelated adapter cannot take over a reused IP");
+    adapters.clear();
+    check(QTest::qWaitFor([&]{ return status()=="分享网络已断开"; }),"all networks down");
+    adapters = {second,first,mobile};
+    check(QTest::qWaitFor([&]{ return ui.link()==beforeUnplug; }) && ui.item("copyLink")->isEnabled(),
+          "same interface restored in a different order");
+    adapters[1].address.setIp(QHostAddress("127.0.0.5"));
+    check(QTest::qWaitFor([&]{ return QUrl(ui.link()).host()=="127.0.0.5"; }) &&
+          QUrl(ui.link()).path()==QUrl(beforeUnplug).path() &&
+          ui.item("shareImage")->property("source").toUrl().path(QUrl::FullyDecoded)=="/qr/"+ui.link(),
+          "same adapter with a new DHCP lease updates the QR");
+    adapters[1] = first;
+    check(QTest::qWaitFor([&]{ return ui.link()==beforeUnplug; }),"DHCP address restored");
+    c.setDuration(9999*60);
+    ui.settle("qml-long-duration");
+    const auto timer = ui.item("durationRemaining");
+    check(timer->isVisible() && timer->property("text").toString().contains("416 天") &&
+          duration->boundingRect().contains(timer->mapRectToItem(duration,timer->boundingRect())),
+          "long countdown fits inside duration picker");
+    ui.menuAction("preferences");
+    QTest::qWait(animationWait);
+    ui.click("Light");
+    ui.click("generalTab");
+    ui.chooseLanguage("en");
+    check(c.theme()=="Light" && c.language()=="en","preferences");
+    titleButtons(ui);
+    check(ui.warnings==0,"unexpected QML warnings");
+}
+
+drop::nearby::Config offline()
+{
+    return {[] { return QList<drop::nearby::Network>{}; },0};
+}
+
+drop::nearby::Config simulatedLan()
+{
+    drop::nearby::Network net;
+    net.address.setIp(QHostAddress("127.0.0.2"));
+    net.id = "ethernet";
+    net.address.setPrefixLength(8);
+    return {[net] { return QList{net}; },0};
+}
+
+void restoration(const QString& folder)
+{
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    prefs.setValue("share/address","127.0.0.1");
+    prefs.sync();
+    {
+        Desktop ui(simulatedLan());
+        check(ui.link().isEmpty() && !prefs.contains("share/address"),"discard old local mode");
+        ui.controller.start("127.0.0.1");
+        QTest::qWait(animationWait);
+        check(ui.link().isEmpty() && ui.item("address0")->isVisible(),"invalid address asks for a LAN");
+    }
+    const auto path = folder+"/restore.txt";
+    QFile file(path);
+    check(file.open(QIODevice::WriteOnly) && file.write("test")==4,"restore fixture");
+    file.close();
+    QString id;
+    {
+        Desktop ui(offline());
+        ui.click("power");
+        check(ui.link().isEmpty() && !ui.item("shareImage")->property("qr").toBool(),
+              "no interface keeps sharing stopped");
+        ui.controller.addFiles({QUrl::fromLocalFile(path)});
+        check(QTest::qWaitFor([&]{ return ui.controller.shared().size()==1; }),"prepared");
+        id = ui.controller.shared().first().toMap()["id"].toString();
+    }
+    {
+        Desktop ui(offline());
+        check(ui.controller.shared().size()==1 && ui.controller.shared().first().toMap()["id"]==id,
+              "restore with stable identity");
+    }
+    check(file.remove(),"remove original");
+    Desktop ui(offline());
+    check(ui.controller.shared().isEmpty(),"missing original removed");
+}
+
+void preferences(const QString& folder)
+{
+    const auto preferred = QUrl::fromLocalFile(folder+"/default");
+    const auto last = QUrl::fromLocalFile(folder+"/last");
+    check(QDir().mkdir(preferred.toLocalFile()) && QDir().mkdir(last.toLocalFile()),"test directories");
+    QFile file(folder+"/fixture.txt");
+    check(file.open(QIODevice::WriteOnly) && file.write("test")==4,"LAN fixture");
+    file.close();
+    {
+        Desktop ui(simulatedLan(),true);
+        ui.window->resize(916,654);
+        auto& c = ui.controller;
+        check(c.closeAction().isEmpty(),"no close action before the first choice");
+        Desktop other(offline(),true);
+        ui.click("closeWindow");
+        ui.settle("qml-first-close");
+        check(ui.window->isVisible() && ui.item("chooseQuit")->isVisible(),"close options");
+        const auto geometry = ui.window->geometry();
+        const auto link = ui.link();
+        ui.click("chooseTray");
+        ui.checkMotion(QQuickItem::BottomRight,"qml-tray-hide");
+        ui.waitHidden();
+        check(c.closeAction()=="tray" && ui.link()==link,"hide to tray keeps sharing");
+        if (QGuiApplication::platformName()=="offscreen") {
+            other.click("maximizeWindow");
+            other.waitWindowState(QWindow::Maximized);
+        }
+        other.click("closeWindow");
+        other.waitHidden();
+        check(other.controller.closeAction()=="tray","already running window skips first-close prompt");
+        ui.restoreFromTray();
+        check(ui.window->geometry()==geometry && ui.link()==link,"restore keeps geometry and session");
+        ui.click("closeWindow");
+        ui.checkMotion(QQuickItem::BottomRight,"qml-tray-repeat");
+        ui.restoreFromTray();
+        QTest::qWait(animationWait);
+        check(ui.window->isVisible(),"restore during hide cancels pending hide");
+        ui.menuAction("preferences");
+        ui.settle("qml-tray-settings");
+        ui.click("networkTab");
+        ui.settle("qml-network");
+        const auto httpsRow = ui.item("httpsSwitch");
+        const auto http2Row = ui.item("http2Switch");
+        check(http2Row->y()>=httpsRow->y()+httpsRow->height() &&
+              http2Row->x()==httpsRow->x() && http2Row->width()==httpsRow->width(),
+              "HTTPS and HTTP/2 use two full-width rows");
+        check(ui.item("speedLimit")->property("text")=="0" && !c.https() && c.http2() &&
+              ui.item("http2Switch")->property("checked").toBool() && ui.item("http2SwitchMark")->isVisible() &&
+              c.proxy()["mode"]=="system","network defaults");
+        check(c.downloads.maxTransfers()==3,"default download limit");
+        ui.click("moreTransfers");
+        check(c.downloads.maxTransfers()==4 && ui.item("maxTransfers")->property("text")=="4",
+              "increase concurrent file limit");
+        auto transfers = ui.item("maxTransfers");
+        const auto maximum = c.downloads.transferLimit();
+        auto enterCount = [&](QString digits, Qt::Key finish, int expected) {
+            transfers->forceActiveFocus();
+            QTest::keyClick(ui.window,Qt::Key_A,Qt::ControlModifier);
+            QTest::keyClick(ui.window,Qt::Key_Backspace);
+            for (auto digit : digits) QTest::keyClick(ui.window,Qt::Key(digit.unicode()));
+            QTest::keyClick(ui.window,finish);
+            check(c.downloads.maxTransfers()==expected &&
+                  transfers->property("text").toString()==QString::number(expected),"commit download count");
+        };
+        enterCount("0",Qt::Key_Return,1);
+        check(!ui.item("fewerTransfers")->isEnabled(),"minimum count disables decrement");
+        enterCount("",Qt::Key_Tab,1);
+        enterCount("5",Qt::Key_Up,6);
+        enterCount("5",Qt::Key_Down,4);
+        enterCount("004",Qt::Key_Return,4);
+        enterCount("999",Qt::Key_Return,maximum);
+        check(!ui.item("moreTransfers")->isEnabled(),"CPU limit disables increment");
+        ui.click("fewerTransfers");
+        check(c.downloads.maxTransfers()==maximum-1 &&
+              transfers->property("text").toString()==QString::number(maximum-1),"step after typed input");
+        enterCount(QString::number(maximum),Qt::Key_Tab,maximum);
+        check(ui.item("httpsSwitchState")->property("text")=="已关闭" &&
+              !ui.item("httpsSwitchMark")->isVisible() &&
+              ui.item("httpsSwitchThumb")->x()==3,"HTTPS visibly off");
+        if (shots) {
+            c.setTheme("Aurora");
+            ui.settle("qml-https-off");
+        }
+        ui.click("http2Switch");
+        check(!c.http2() && !c.https() && !ui.item("http2SwitchMark")->isVisible() &&
+              ui.item("http2SwitchState")->property("text")=="已关闭","HTTP/2 independently disabled");
+        ui.click("httpsSwitch");
+        ui.settle("qml-https-on");
+        check(c.https() && ui.item("httpsSwitchState")->property("text")=="已开启" &&
+              ui.item("httpsSwitchMark")->isVisible() &&
+              ui.item("httpsSwitchThumb")->x()==21,"HTTPS visibly on");
+        ui.scrollSettings(true);
+        ui.click("proxy_direct");
+        auto speed = ui.item("speedLimit");
+        speed->forceActiveFocus();
+        QTest::keyClick(ui.window,Qt::Key_A,Qt::ControlModifier);
+        QTest::keyClick(ui.window,Qt::Key_5);
+        QTest::keyClick(ui.window,Qt::Key_0);
+        QTest::keyClick(ui.window,Qt::Key_0);
+        QTest::keyClick(ui.window,Qt::Key_Tab);
+        check(c.speedLimit()==500,"save a speed limit on focus loss");
+        {
+            drop::Controller restored(offline());
+            check(restored.downloads.maxTransfers()==maximum && restored.speedLimit()==500 && restored.https() &&
+                  !restored.http2() && restored.proxy()["mode"]=="direct",
+                  "saved network preferences");
+        }
+        enterCount("4",Qt::Key_Return,4);
+        ui.click("fewerTransfers");
+        ui.click("httpsSwitch");
+        ui.click("http2Switch");
+        check(c.http2() && !c.https(),"HTTP/2 can be re-enabled");
+        ui.scrollSettings(true);
+        ui.click("proxy_http");
+        ui.settle("qml-network-custom");
+        check(ui.item("proxyHost")->isVisible() && c.proxy()["mode"]=="direct","incomplete proxy not applied");
+        const auto host = ui.item("proxyHost");
+        const auto viewport = ui.item("settingsScroll");
+        check(host->mapToItem(viewport,{0,host->height()}).y()<=viewport->height(),
+              "expanded proxy editor remains fully visible");
+        ui.item("proxyHost")->setProperty("text","localhost");
+        ui.item("proxyPort")->setProperty("text","3128");
+        QMetaObject::invokeMethod(ui.item("proxyPort"),"editingFinished");
+        check(c.proxy()["mode"]=="http" && c.proxy()["host"]=="localhost" && c.proxy()["port"]==3128,
+              "manual HTTP proxy");
+        ui.click("proxy_system");
+        c.setSpeedLimit(0);
+        ui.click("generalTab");
+        ui.settle("qml-general-again");
+        auto startup = ui.item("autoStart");
+        check(startup->isVisible() && !startup->property("checked").toBool() && !c.autoStart() &&
+              ui.item("autoStartState")->property("text")=="已关闭" && !ui.item("autoStartMark")->isVisible() &&
+              !ui.loginItems.contains("RiwoDrop"),"first use does not register startup");
+        ui.loginItems.setValue("OtherApp","unrelated");
+        ui.click("autoStart");
+        ui.settle("qml-startup-on");
+        check(startup->property("checked").toBool() && ui.item("autoStartThumb")->x()==21 &&
+              ui.item("autoStartState")->property("text")=="已开启" && ui.item("autoStartMark")->isVisible() &&
+              ui.loginItems.value("RiwoDrop").toString()=='"'+QDir::toNativeSeparators(QCoreApplication::applicationFilePath())+'"',
+              "startup launches the quoted executable");
+        check(!ui.find("closeAsk") && ui.item("closeTray")->property("selected").toBool(),
+              "settings only offer exit and tray");
+        ui.scrollSettings(true);
+        ui.click("closeQuit");
+        check(c.closeAction()=="quit","change close action");
+        c.setCloseAction("ask");
+        check(c.closeAction()=="quit","cannot reset close choice to ask");
+        ui.click("closeTray");
+        c.downloads.setDefaultFolder(preferred);
+        check(c.downloads.folder()==preferred,"new default applied");
+        c.downloads.chooseFolder(last);
+        check(c.downloads.folder()==last && c.downloads.defaultFolder()==preferred,"separate last folder");
+        c.setDuration(120);
+        ui.click("back");
+        QTest::qWait(animationWait);
+        check(!ui.find("phoneUpload"),"no separate phone upload action");
+        ui.click("lan");
+        QTest::qWait(animationWait);
+        ui.click("address0");
+        check(QTest::qWaitFor([&] {
+            return ui.link().startsWith("http://127.0.0.2:") && c.session()["uploads"].toBool();
+        }) && !ui.find("confirm"),"selecting one interface starts sharing without a prompt");
+        ui.settle("qml-phone-ready");
+        check(ui.item("lanIcon")->property("name")=="Network","unknown adapter has a neutral icon");
+        check(ui.item("shareImage")->property("qr").toBool() &&
+              ui.window->property("tab").toInt()==0,"LAN QR without leaving the share list");
+        const auto phoneLink = ui.link();
+        ui.click("shareImage");
+        ui.settle("qml-phone-code");
+        check(ui.item("largeQr")->width()>=300 &&
+              ui.item("largeQr")->property("source")==ui.item("shareImage")->property("source"),
+              "enlarge the active QR code");
+        ui.click("closeQr");
+        QTest::qWait(animationWait);
+        QNetworkAccessManager client;
+        client.setProxy(QNetworkProxy::NoProxy);
+        auto get = [&](const QString& path) {
+            auto reply = client.get(QNetworkRequest(QUrl(phoneLink+path)));
+            check(QTest::qWaitFor([&] { return reply->isFinished(); }) &&
+                  reply->error()==QNetworkReply::NoError,"phone page request");
+            reply->deleteLater();
+            return reply->readAll();
+        };
+        check(get("").contains("本机分享") && QJsonDocument::fromJson(get("/files")).object()["uploads"].toBool(),
+              "scanned page allows uploads immediately");
+        c.addFiles({QUrl::fromLocalFile(file.fileName())});
+        check(QTest::qWaitFor([&] { return c.shared().size()==1; }),"share phone download");
+        const auto path = "/get/"+c.shared().first().toMap()["id"].toString();
+        check(get("/files").contains("fixture.txt") && get(path)=="test","download from same QR");
+        QNetworkRequest photo(QUrl(phoneLink+"/upload?name=%E7%85%A7%E7%89%87%20%2B%201.jpg"));
+        photo.setRawHeader("X-Riwo-Client",QByteArray(32,'a'));
+        photo.setRawHeader("Origin",phoneLink.section('/',0,2).toUtf8());
+        photo.setHeader(QNetworkRequest::ContentTypeHeader,"image/jpeg");
+        client.post(photo,QByteArray("photo"));
+        check(QTest::qWaitFor([&] { return c.downloads.files().size()==1; }) &&
+              c.downloads.files().first().toMap()["name"]=="照片 + 1.jpg" && get("/files").contains("照片 + 1.jpg"),
+              "browser publishes share");
+        c.allowUploads(false);
+        check(QTest::qWaitFor([&] { return !c.session()["uploads"].toBool(); }) && get(path)=="test",
+              "download remains available after disabling uploads");
+        ui.click("renew");
+        check(QTest::qWaitFor([&] { return !ui.link().isEmpty() && ui.link()!=phoneLink; }) &&
+              !c.session()["uploads"].toBool(),"renew respects download-only choice");
+        const auto renewed = ui.link();
+        c.allowUploads(true);
+        check(QTest::qWaitFor([&] { return c.session()["uploads"].toBool(); }) &&
+              ui.link()==renewed,"allow uploads without invalidating the new link");
+        check(c.downloads.files().isEmpty(),"link rotation retires browser shares");
+        c.setHttp2(false);
+        check(QTest::qWaitFor([&]{ return !ui.link().isEmpty() && ui.link()!=renewed; }) &&
+              ui.link().startsWith("http://"),"changing HTTP/2 renews the active sharing link");
+        const auto http1Link = ui.link();
+        c.setDuration(0);
+        check(QTest::qWaitFor([&] { return !ui.link().isEmpty() && ui.link()!=http1Link &&
+              c.remaining()==QStringLiteral("不会自动到期"); }),"permanent selection replaces finite link");
+        if (shots) {
+            ui.window->resize(1080,738);
+            QTest::mouseMove(ui.window,{14,14});
+            QTest::qWait(2100); // Let the link change notice fade.
+            ui.settle("qml-permanent");
+            const auto count = ui.item("connectionCount");
+            QTest::mouseMove(ui.window,count->mapToScene(count->boundingRect().center()).toPoint());
+            QTest::qWait(650);
+            ui.shot("qml-connection-tip");
+        }
+        check(QMetaObject::invokeMethod(other.window,"requestExit"),"tray menu exit");
+        other.waitHidden();
+        check(!other.warnings,"tray exit QML warnings");
+        ui.menuAction("exit");
+        ui.waitHidden();
+        check(ui.window->property("quitting").toBool(),"menu exit bypasses tray");
+        check(!ui.warnings,"settings QML warnings");
+    }
+    {
+        Desktop ui(simulatedLan(),true);
+        auto& c = ui.controller;
+        check(QTest::qWaitFor([&]{return ui.link().startsWith("http://127.0.0.2:");}) &&
+              c.session()["minutes"]==0 && c.remaining()==QStringLiteral("不会自动到期"),
+              "permanent duration survives restart");
+        const auto forever = ui.link();
+        c.setDuration(75);
+        check(QTest::qWaitFor([&]{return ui.link()!=forever && !ui.link().isEmpty() &&
+              c.remaining().contains("1:1");}),"custom duration replaces permanent link with countdown");
+        QSettings durationSettings(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+        check(durationSettings.value("share/minutes").toInt()==75,"custom minutes persisted");
+        check(c.shared().size()==1 && c.downloads.files().isEmpty(),"local share restored and excluded");
+        check(c.downloads.folder()==last && c.downloads.defaultFolder()==preferred,"folders restored");
+        check(c.autoStart(),"startup restored from login items");
+        ui.menuAction("preferences");
+        QTest::qWait(animationWait);
+        ui.item("autoStart")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(ui.window,Qt::Key_Space);
+        check(!c.autoStart() && !ui.item("autoStart")->property("checked").toBool() &&
+              !ui.loginItems.contains("RiwoDrop") && ui.loginItems.value("OtherApp")=="unrelated",
+              "disabling startup removes only our entry");
+    }
+    check(QDir().rmdir(last.toLocalFile()),"remove last folder");
+    {
+        // Simulate a fresh install for the other first-close choice.
+        QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+        prefs.remove("ui/closeAction");
+        prefs.sync();
+        Desktop ui(offline(),true);
+        check(!ui.controller.autoStart() && !ui.loginItems.contains("RiwoDrop"),"startup stays disabled");
+        check(ui.link().isEmpty() && ui.controller.downloads.folder()==preferred &&
+              ui.item("power")->property("text")=="停止分享","missing IP waits for saved interface");
+        ui.click("power");
+        check(QTest::qWaitFor([&]{ return !ui.controller.session()["running"].toBool(); }),
+              "cancel pending restore before the adapter returns");
+        check(QDir().mkdir(last.toLocalFile()),"recreate last folder");
+        ui.controller.downloads.chooseFolder(last);
+        check(QDir().rmdir(last.toLocalFile()),"remove directory before reopening list");
+        check(ui.controller.downloads.folder()==preferred,"folder checked on every new list");
+        ui.click("closeWindow");
+        QTest::qWait(animationWait);
+        ui.click("chooseQuit");
+        ui.checkMotion(QQuickItem::Center,"qml-first-quit");
+        ui.window->close();
+        check(ui.window->isVisible(),"repeated close does not bypass exit animation");
+        ui.waitHidden();
+        check(ui.controller.closeAction()=="quit","first close quit");
+    }
+    check(QDir().rmdir(preferred.toLocalFile()),"remove default folder");
+    Desktop ui(simulatedLan(),true);
+    check(ui.link().isEmpty() && !ui.controller.session()["running"].toBool(),
+          "manual stop while offline prevents restoring after restart");
+    check(ui.controller.downloads.folder()==drop::Downloads().folder(),"system folder fallback");
+    ui.click("closeWindow");
+    ui.checkMotion(QQuickItem::Center,"qml-repeat-quit");
+    ui.waitHidden();
+}
+
+void progressActions(const QString& folder)
+{
+    Desktop ui(offline());
+    if (shots) ui.controller.setTheme("Aurora");
+    QTcpServer sender;
+    check(sender.listen(QHostAddress::LocalHost),"slow sender");
+    int requests = 0;
+    QObject::connect(&sender,&QTcpServer::newConnection,&sender,[&] {
+        while (auto socket=sender.nextPendingConnection()) {
+            QObject::connect(socket,&QTcpSocket::readyRead,socket,[socket,&requests] {
+                if (!socket->peek(8192).contains("\r\n\r\n")) return;
+                const auto request = socket->readAll().toLower();
+                if (request.contains("range: bytes=200-"))
+                    socket->write("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 200-599/600\r\nContent-Length: 400\r\n\r\n");
+                else if (request.contains("range: bytes=100-"))
+                    socket->write("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 100-599/600\r\nContent-Length: 500\r\n\r\n");
+                else
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Length: 600\r\n\r\n");
+                socket->write(QByteArray(100,'a'));
+                ++requests;
+            });
+        }
+    });
+    auto& downloads = ui.controller.downloads;
+    downloads.setDefaultFolder(QUrl::fromLocalFile(folder));
+    drop::Item item{QString(24,'s'),"slow.txt",QString(64,'a'),600,{},"Workstation"};
+    item.textFile = true;
+    drop::Remote remote{item,QUrl("http://127.0.0.1:"+QString::number(sender.serverPort())),"host"};
+    downloads.setAvailable({remote});
+    ui.click("tab1");
+    QTest::qWait(animationWait);
+    ui.click("quickDownload0");
+    check(QTest::qWaitFor([&]{return downloads.progress()["current"].toLongLong()==100;}),"shortcut starts download");
+    ui.click("tab2");
+    auto speed = [&](const QString& name) { return ui.item(name)->property("text").toString(); };
+    auto rate = [&](const QString& name) { return speed(name).section(' ',1,1).toInt(); };
+    QTest::qWait(animationWait);
+    check(QTest::qWaitFor([&] { return rate("fileSpeed2_0")>0; }) &&
+          speed("fileSpeed2_0")==speed("totalDownloadSpeed") && ui.item("totalDownloadSpeed")->isVisible(),
+          "download rate below the tab and beside the active file");
+    ui.shot("qml-progress");
+    check(QTest::qWaitFor([&] { return speed("fileSpeed2_0")=="↓ 0 B/s"; }) &&
+          speed("totalDownloadSpeed")=="↓ 0 B/s","a stalled download returns to zero");
+    auto state = [&] { return ui.item("fileState2_0")->property("text").toString(); };
+    check(state().contains("16.7%"),"one decimal percent");
+    auto doubleClick = [&] {
+        auto pos = ui.item("fileRow2_0")->mapToScene({85,30}).toPoint();
+        QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,pos);
+    };
+    doubleClick();
+    check(QTest::qWaitFor([&]{return downloads.progress()["paused"].toBool();}),"double-click pause");
+    ui.settle("qml-paused");
+    check(!ui.item("fileSpeed2_0")->isVisible() && !ui.item("totalDownloadSpeed")->isVisible(),
+          "paused file leaves the rate total");
+    check(state().contains("16.7%") && ui.item("togglePause2_0")->property("glyph")=="Start" &&
+          ui.item("togglePause2_0")->property("tip")=="继续下载","paused progress");
+    ui.click("togglePause2_0");
+    check(QTest::qWaitFor([&]{return requests==2 && state().contains("33.3%");}),"resume at offset");
+    check(QTest::qWaitFor([&]{ return rate("fileSpeed2_0")>0; }) && rate("fileSpeed2_0")<=223,
+          "resume measures the new 100 bytes only");
+    ui.click("togglePause2_0");
+    check(QTest::qWaitFor([&]{return downloads.progress()["paused"].toBool();}),"pause button");
+    QTest::qWait(animationWait);
+    doubleClick();
+    check(QTest::qWaitFor([&]{return requests==3 && state().contains("50.0%");}),"double-click resume");
+    check(ui.item("togglePause2_0")->property("glyph")=="Pause","pause glyph");
+    QSignalSpy failures(&downloads,&drop::Downloads::failed);
+    ui.click("more2_0");
+    ui.settle("qml-cancel-menu");
+    ui.click("cancelDownload");
+    check(QTest::qWaitFor([&]{return downloads.active().isEmpty();}) && failures.empty() && !ui.warnings,
+          "user cancellation is silent");
+    check(!downloads.files().first().toMap()["failed"].toBool(),"cancel returns to not downloaded");
+
+    QList<drop::Remote> batch;
+    for (int i=0; i<51; ++i) {
+        auto entry = remote;
+        entry.file.id = QString::number(i).rightJustified(24,'0');
+        entry.file.sha = QString::number(i,16).rightJustified(64,'0');
+        entry.file.name = "file-"+QString::number(i)+".txt";
+        batch.append(entry);
+    }
+    downloads.setMaxTransfers(2);
+    downloads.setAvailable(batch);
+    ui.click("tab1");
+    QTest::qWait(animationWait);
+    ui.click("downloadAll");
+    check(QTest::qWaitFor([&] { return requests==5 && downloads.active().size()==51; }),
+          "all pages enqueued, two downloads started");
+    check(QTest::qWaitFor([&] { return rate("fileSpeed1_0")>0 && rate("fileSpeed1_1")>0; }) &&
+          rate("totalDownloadSpeed")==rate("fileSpeed1_0")+rate("fileSpeed1_1") &&
+          !ui.item("fileSpeed1_2")->isVisible() && ui.item("totalDownloadSpeed")->isVisible(),
+          "external list shows per-file rates and the tab sums only active transfers");
+    ui.shot("qml-queue");
+    check(!ui.item("downloadAll")->isEnabled() &&
+          ui.item("fileState1_0")->property("text").toString().contains("16.7%") &&
+          ui.item("fileState1_1")->property("text").toString().contains("16.7%") &&
+          ui.item("fileState1_2")->property("text").toString().contains("排队中 · 1"),
+          "independent live progress and queue position");
+    downloads.setAvailable({});
+    check(QTest::qWaitFor([&] { return downloads.active().isEmpty(); }),"clear revoked batch");
+    check(!ui.item("totalDownloadSpeed")->isVisible() && !ui.warnings,"clear revoked download rates");
+}
+
+void filePreview(const QString& folder)
+{
+    Desktop ui(simulatedLan());
+    auto& c = ui.controller;
+    auto sheet = ui.window->findChild<QObject*>("previewSheet");
+    check(sheet,"preview sheet registered");
+    auto opened = [&](const QString& kind) {
+        check(QTest::qWaitFor([&] {
+            return sheet->property("opened").toBool() && sheet->property("kind")==kind;
+        },2500),"preview loaded");
+    };
+    auto close = [&] {
+        ui.click("closePreview");
+        check(QTest::qWaitFor([&]{return !sheet->property("visible").toBool();}),"preview closed");
+    };
+    auto doubleClick = [&](const QString& row) {
+        const auto pos = ui.item(row)->mapToScene({85,30}).toPoint();
+        QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,pos);
+    };
+    auto share = [&](const QString& path) {
+        auto before = c.shared().size();
+        c.addFiles({QUrl::fromLocalFile(path)});
+        check(QTest::qWaitFor([&]{return c.shared().size()==before+1;}),"preview fixture");
+        QTest::qWait(animationWait);
+        return c.shared().first().toMap();
+    };
+
+    const auto text = QStringLiteral("Riwo 文件预览\n<b>plain text</b>\n第二行");
+    QFile file(folder+"/sample.md");
+    check(file.open(QIODevice::WriteOnly) && file.write(text.toUtf8())>0,"write preview text");
+    file.close();
+    share(file.fileName());
+    check(file.remove(),"remove original after sharing");
+    ui.click("more0_0");
+    ui.settle("qml-preview-menu");
+    ui.click("previewFile");
+    opened("text");
+    auto body = ui.item("previewText");
+    check(body->isVisible() && body->property("readOnly").toBool() && body->property("text")==text,
+          "immutable snapshot displayed as selectable plain text");
+    ui.shot("qml-preview-text");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    check(QTest::qWaitFor([&]{return !sheet->property("visible").toBool();}),"escape closes preview");
+
+    const auto path = folder+"/image.png";
+    QImage png(480,320,QImage::Format_RGB32);
+    png.fill(QColor("#3c83c8"));
+    check(png.save(path),"write preview image");
+    const auto row = share(path);
+    doubleClick("fileRow0_0");
+    opened("image");
+    auto picture = ui.item("previewImage");
+    check(picture->isVisible() && picture->property("sourceSize").toSize()==png.size(),"decoded PNG");
+    ui.shot("qml-preview-image");
+    auto canvas = ui.item("imageCanvas");
+    auto hBar = ui.item("imageHBar");
+    auto vBar = ui.item("imageVBar");
+    auto offset = [&] { return QPointF(canvas->property("contentX").toReal(),canvas->property("contentY").toReal()); };
+    const auto point = canvas->mapToScene({canvas->width()*.4,canvas->height()*.4}).toPoint();
+    const auto underPointer = [&] {
+        const auto p = picture->mapFromScene(point);
+        return QPointF(p.x()/picture->width(),p.y()/picture->height());
+    };
+    auto wheel = [&](int angle, Qt::KeyboardModifiers modifiers) {
+        ui.wheel(point,angle,modifiers);
+        QTest::qWait(60);
+    };
+    const auto fit = picture->size();
+    check(!hBar->isVisible() && !vBar->isVisible(),"fit has no scrollbars");
+    wheel(120,Qt::NoModifier);
+    check(picture->size()==fit,"ordinary wheel does not zoom");
+    const auto anchor = underPointer();
+    wheel(480,Qt::ControlModifier);
+    check(picture->width()>fit.width() && picture->height()>fit.height(),"Ctrl+wheel enlarges image");
+    check(QLineF(anchor,underPointer()).length()<.004,"zoom preserves point under cursor");
+    check(hBar->isVisible() && vBar->isVisible(),"overflow shows both scrollbars");
+    const auto enlarged = picture->width();
+    wheel(-120,Qt::ControlModifier);
+    check(picture->width()<enlarged && QLineF(anchor,underPointer()).length()<.004,
+          "Ctrl+wheel zooms out without drifting");
+    ui.shot("qml-zoomed-image");
+    check(!canvas->property("interactive").toBool(),"mouse panning uses no kinetic gestures");
+    ui.checkWheel(canvas);
+    const auto unshifted = offset();
+    ui.wheel(point,-120,Qt::ShiftModifier);
+    check(offset().x()>unshifted.x() && offset().y()==unshifted.y(),"Shift+wheel pans horizontally");
+    ui.wheel(point,120,Qt::AltModifier);
+    check(offset()==unshifted,"Alt+wheel reverses horizontal image movement");
+    const auto before = offset();
+    QTest::mousePress(ui.window,Qt::LeftButton,Qt::NoModifier,point);
+    for (int i=1;i<=6;++i) QTest::mouseMove(ui.window,point-QPoint(i*14,i*12),18);
+    QTest::mouseRelease(ui.window,Qt::LeftButton,Qt::NoModifier,point-QPoint(84,72));
+    check(offset().x()>before.x() && offset().y()>before.y(),"mouse pans the image on both axes");
+    const auto afterMouse = offset();
+    QTest::qWait(180);
+    check(offset()==afterMouse && !canvas->property("moving").toBool(),"releasing the mouse stops panning");
+    auto screen = QTest::createTouchDevice(QInputDevice::DeviceType::TouchScreen);
+    QTest::touchEvent(ui.window,screen).press(0,point,ui.window);
+    for (int i=1;i<=7;++i) {
+        QTest::qWait(20);
+        QTest::touchEvent(ui.window,screen).move(0,point+QPoint(i*16,i*12),ui.window);
+    }
+    QTest::touchEvent(ui.window,screen).release(0,point+QPoint(112,84),ui.window);
+    check(offset().x()<afterMouse.x() && offset().y()<afterMouse.y(),"touch pans the image on both axes");
+    ui.click("previewZoom");
+    check(picture->size()==fit && offset().isNull() && !hBar->isVisible() && !vBar->isVisible(),"fit resets pan");
+    ui.click("previewZoom");
+    check(picture->width()==png.width() && picture->height()==png.height(),"view at 1:1 scale");
+    ui.click("zoomIn");
+    check(picture->width()>png.width(),"zoom in without keyboard");
+    ui.click("zoomOut");
+    check(picture->width()==png.width(),"zoom out without keyboard");
+    close();
+
+    check(ui.link().isEmpty(),"local preview needs no server");
+    ui.startLan();
+    auto& downloads = c.downloads;
+    drop::Item item{row["id"].toString(),"picture.bin",row["sha"].toString(),QFileInfo(path).size()};
+    item.imageFile = row["imageFile"].toBool();
+    drop::Remote remote{item,QUrl(ui.link()),"peer"};
+    downloads.setAvailable({remote});
+    ui.click("tab1");
+    QTest::qWait(animationWait);
+    doubleClick("fileRow1_0");
+    opened("image");
+    check(picture->size()==fit && offset().isNull(),"new image starts fitted");
+    check(downloads.finished().isEmpty() && downloads.active().isEmpty() &&
+          ui.item("quickDownload0")->isVisible(),"remote image preview without saving");
+    close();
+    remote.file.sha = QString(64,'0');
+    downloads.setAvailable({remote});
+    QTest::qWait(animationWait);
+    doubleClick("fileRow1_0");
+    opened("failed");
+    check(!ui.item("previewImage")->isVisible(),"bad digest does not show previous image");
+    close();
+    remote.file.bytes = 33*1024*1024;
+    downloads.setAvailable({remote});
+    QTest::qWait(animationWait);
+    doubleClick("fileRow1_0");
+    opened("large");
+    close();
+
+    QTcpServer slow;
+    check(slow.listen(QHostAddress::LocalHost),"slow preview sender");
+    remote.file = item;
+    remote.base = QUrl("http://127.0.0.1:"+QString::number(slow.serverPort()));
+    downloads.setAvailable({remote});
+    QTest::qWait(animationWait);
+    doubleClick("fileRow1_0");
+    opened("loading");
+    check(QTest::qWaitFor([&]{return slow.hasPendingConnections();}),"preview starts GET");
+    auto socket = slow.nextPendingConnection();
+    close();
+    check(QTest::qWaitFor([&]{return socket->state()==QAbstractSocket::UnconnectedState;},2000),
+          "closing preview aborts a stalled GET");
+
+    file.setFileName(folder+"/binary.txt");
+    check(file.open(QIODevice::WriteOnly) && file.write("a\0b",3)==3,"binary fixture");
+    file.close();
+    share(file.fileName());
+    doubleClick("fileRow0_0");
+    QTest::qWait(animationWait);
+    check(!sheet->property("visible").toBool(),"binary row ignores double-click even with a text extension");
+    ui.click("more0_0");
+    QTest::qWait(animationWait);
+    check(!ui.item("previewFile")->isVisible() && ui.item("removeFile")->isVisible(),"no binary preview action");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+
+    // Two looping 1x1 frames, red and green, with a 100 ms delay.
+    const auto gif = QByteArray::fromHex("47494638396101000100800000ff000000ff00"
+        "21ff0b4e45545343415045322e300301000000"
+        "21f904000a0000002c0000000001000100000202440100"
+        "21f904000a0000002c00000000010001000002024c01003b");
+    file.setFileName(folder+"/animation.bin");
+    check(file.open(QIODevice::WriteOnly) && file.write(gif)==gif.size(),"animated GIF fixture");
+    file.close();
+    check(share(file.fileName())["imageFile"].toBool(),"image identified by content");
+    doubleClick("fileRow0_0");
+    opened("image");
+    auto provider = static_cast<QQuickImageProvider*>(ui.engine.imageProvider("preview"));
+    auto frame = [&](int index, QColor color) {
+        return QTest::qWaitFor([&] {
+            return picture->property("source").toUrl().path()=="/"+QString::number(index) &&
+                   provider->requestImage({},nullptr,{}).pixelColor(0,0)==color;
+        },1500);
+    };
+    check(frame(0,Qt::red) && frame(1,Qt::green) && frame(0,Qt::red),"GIF plays and loops in preview");
+    close();
+    QTest::qWait(200);
+    check(provider->requestImage({},nullptr,{}).isNull(),"GIF stops when closed");
+
+    file.setFileName(folder+"/empty.txt");
+    check(file.open(QIODevice::WriteOnly),"empty fixture");
+    file.close();
+    share(file.fileName());
+    doubleClick("fileRow0_0");
+    opened("text");
+    check(ui.item("previewMessage")->property("text")=="空文件","empty file indication");
+    close();
+
+    file.setFileName(folder+"/paged.txt");
+    const auto prefix = QString(359,'W')+"\n"+QString("line\n").repeated(13035);
+    const auto suffix = QStringLiteral("🌿尾页");
+    const auto all = (prefix+suffix).toUtf8();
+    check(file.open(QIODevice::WriteOnly) && file.write(all)==all.size(),"paged text fixture");
+    file.close();
+    share(file.fileName());
+    doubleClick("fileRow0_0");
+    opened("text");
+    check(body->property("text")==prefix,"first page ends before surrogate pair");
+    auto textView = ui.item("previewScroll")->property("contentItem").value<QQuickItem*>();
+    auto horizontal = ui.item("previewScrollHBar");
+    auto x = [&]{return textView->property("contentX").toReal();};
+    auto y = [&]{return textView->property("contentY").toReal();};
+    check(body->property("lineCount").toInt()==13037 && textView->property("contentWidth").toReal()>textView->width()
+          && horizontal->isVisible() && horizontal->opacity()==0,"long lines overflow without wrapping or a permanent bar");
+    const auto middle = textView->mapToScene(textView->boundingRect().center()).toPoint();
+    ui.wheel(middle,-120,Qt::AltModifier);
+    check(x()>0 && y()==0,"Alt+wheel moves only the horizontal text offset");
+    check(QTest::qWaitFor([&]{return horizontal->opacity()>0 && horizontal->opacity()<1;},350),
+          "horizontal scrollbar fades in");
+    QTest::qWait(300);
+    check(horizontal->opacity()==1,"scrollbar remains visible after a wheel event");
+    check(QTest::qWaitFor([&]{return horizontal->opacity()<1 && horizontal->opacity()>0;},1200),
+          "horizontal scrollbar fades out");
+    check(QTest::qWaitFor([&]{return horizontal->opacity()==0;},500),"idle text scrollbar hidden");
+    auto handle = horizontal->property("contentItem").value<QQuickItem*>();
+    const auto start = handle->mapToScene(handle->boundingRect().center()).toPoint();
+    QTest::mouseMove(ui.window,start);
+    check(QTest::qWaitFor([&]{return horizontal->opacity()==1;},500),"hover reveals invisible scrollbar");
+    const auto left = x();
+    QTest::mousePress(ui.window,Qt::LeftButton,Qt::NoModifier,start);
+    QTest::mouseMove(ui.window,start+QPoint(80,-12),30);
+    QTest::qWait(1050);
+    check(x()>left && y()==0 && horizontal->opacity()==1,"horizontal thumb remains visible during drag");
+    QTest::mouseRelease(ui.window,Qt::LeftButton,Qt::NoModifier,start+QPoint(80,-12));
+    QTest::mouseMove(ui.window,middle);
+    textView->setProperty("contentX",0);
+    ui.checkTextWheel("previewScroll");
+    const auto firstLine = body->mapToScene({6,12}).toPoint();
+    QTest::mousePress(ui.window,Qt::LeftButton,Qt::NoModifier,firstLine);
+    QTest::mouseMove(ui.window,firstLine+QPoint(60,0),30);
+    QTest::mouseRelease(ui.window,Qt::LeftButton,Qt::NoModifier,firstLine+QPoint(60,0));
+    check(!body->property("selectedText").toString().isEmpty(),"mouse drag selects preview text");
+    ui.shot("qml-preview-selection");
+    auto textBar = ui.item("previewScrollBar");
+    auto thumb = textBar->property("contentItem").value<QQuickItem*>();
+    check(thumb && thumb->height()>=23,"long documents retain a draggable thumb");
+    const auto grip = thumb->mapToScene(thumb->boundingRect().center()).toPoint();
+    const auto thumbPosition = [&] { return textBar->property("position").toReal(); };
+    QTest::mousePress(ui.window,Qt::LeftButton,Qt::NoModifier,grip);
+    QTest::mouseMove(ui.window,grip+QPoint(0,120),30);
+    QTest::mouseRelease(ui.window,Qt::LeftButton,Qt::NoModifier,grip+QPoint(0,120));
+    const auto stopped = thumbPosition();
+    QTest::qWait(150);
+    check(stopped>0 && thumbPosition()==stopped,"dragging a long text scrollbar stops at release");
+    ui.click("previewNext");
+    check(body->property("text")==suffix,"final page keeps complete Unicode characters");
+    check(x()==0 && y()==0 && !horizontal->isVisible(),"a short page resets scrolling and hides the track");
+    ui.click("previewPrevious");
+    check(body->property("text")==prefix,"read previous page");
+    close();
+    check(ui.item("fileTitle0_0")->property("text")=="paged.txt" &&
+          ui.item("noteAction0_0")->isVisible(),"ordinary text files keep their filename and support copy");
+    const bool isolated = QGuiApplication::platformName()=="offscreen";
+    if (isolated) {
+        ui.click("noteAction0_0");
+        check(QTest::qWaitFor([&]{return QGuiApplication::clipboard()->text()==prefix+suffix;}) &&
+              !sheet->property("visible").toBool(),"one-click copy for ordinary text without preview");
+    }
+    auto addNote = [&](const QString& value) {
+        const auto count = c.shared().size();
+        c.note(value);
+        check(QTest::qWaitFor([&]{ return c.shared().size()==count+1; }),"note prepared");
+        QTest::qWait(animationWait);
+    };
+    const QString shortText = "复制  这段\n文字";
+    addNote(shortText);
+    check(ui.item("fileTitle0_0")->property("text")=="复制 这段 文字","note content in list");
+    if (isolated) {
+        ui.click("noteAction0_0");
+        check(QGuiApplication::clipboard()->text()==shortText,"list copies original whitespace");
+    }
+    addNote(prefix+suffix);
+    check(ui.item("fileTitle0_0")->property("text").toString().endsWith("…") &&
+          !c.shared().first().toMap()["completeNote"].toBool(),"long note has an ellipsis");
+    ui.shot("qml-notes");
+    if (isolated) {
+        ui.click("noteAction0_0");
+        check(QTest::qWaitFor([&]{return QGuiApplication::clipboard()->text()==prefix+suffix;}) &&
+              !sheet->property("visible").toBool(),"one-click copy of complete long note");
+    }
+    doubleClick("fileRow0_0");
+    opened("text");
+    check(!body->property("readOnly").toBool() && body->property("text")==prefix+suffix &&
+          ui.item("saveNote")->isVisible(),"edit full note without page boundaries");
+    const auto previous = c.shared().first().toMap();
+    const QString edited = "修改后的便签\n保留空格  🌿";
+    body->setProperty("text",edited);
+    ui.settle("qml-edit-note");
+    if (isolated) {
+        ui.click("copyPreview");
+        check(QGuiApplication::clipboard()->text()==edited,"copy edited note");
+    }
+    ui.click("closePreview");
+    QTest::qWait(animationWait);
+    ui.click("keepEditing");
+    QTest::qWait(animationWait);
+    check(body->property("text")==edited,"cancelling a close retains edits");
+    ui.click("saveNote");
+    check(QTest::qWaitFor([&]{return !sheet->property("visible").toBool() &&
+          c.shared().first().toMap()["note"]==edited;}),"save note updates excerpt");
+    const auto revised = c.shared().first().toMap();
+    check(previous["id"]==revised["id"] && previous["sha"]!=revised["sha"],"revision preserves identity");
+    QFile backing(revised["path"].toString());
+    check(backing.open(QIODevice::ReadOnly) && backing.readAll()==edited.toUtf8(),"persist note changes");
+    backing.close();
+    ui.click("more0_0");
+    ui.settle("qml-note-menu");
+    check(ui.item("saveCopy")->isVisible() && !ui.item("revealFile")->isVisible(),
+          "unsaved note offers Save As without exposing the internal notes directory");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    auto saveAs = [&](const QString& path,bool success) {
+        QSignalSpy saved(&c,&drop::Controller::noteSaved);
+        c.saveNote(revised["id"].toString(),revised["sha"].toString(),{},QUrl::fromLocalFile(path));
+        check(saved.wait() && saved.first().at(1).toBool()==success,"save as completion");
+    };
+    saveAs(folder+"/missing/note.txt",false);
+    check(c.shared().first().toMap()==revised,"failed Save As keeps original note");
+    QFile exported(folder+"/export.txt");
+    saveAs(exported.fileName(),true);
+    check(exported.open(QIODevice::ReadOnly) && exported.readAll()==edited.toUtf8(),"export full note as UTF-8");
+    check(c.shared().first().toMap()==revised,"Save As preserves the original note and backing path");
+    ui.click("more0_0");
+    ui.settle("qml-exported-menu");
+    check(!ui.item("revealFile")->isVisible() && ui.item("saveCopy")->isVisible(),
+          "exported note keeps its actions");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    doubleClick("fileRow0_0");
+    opened("text");
+    check(!body->property("readOnly").toBool() && body->property("text")==edited,"original note stays editable");
+    close();
+    if (isolated) {
+        const QString huge(32*1024*1024+1,'n');
+        addNote(huge);
+        ui.click("noteAction0_0");
+        check(QTest::qWaitFor([&]{return QGuiApplication::clipboard()->text()==huge;},8000) &&
+              !sheet->property("visible").toBool(),"note copy bypasses ordinary preview size limit");
+        QGuiApplication::clipboard()->clear();
+        const auto fixture = c.shared().first().toMap();
+        c.remove(fixture["id"].toString());
+        check(QFile::remove(fixture["path"].toString()),"remove large note fixture");
+    }
+    check(!ui.warnings,"file preview QML warnings");
+}
+
+void videoPreview(const QString& folder, const QString& fixture)
+{
+    Desktop ui(simulatedLan());
+    auto& c = ui.controller;
+    const auto path = folder+"/colors.mp4";
+    // Six seconds of silent H.264, switching from red to blue halfway.
+    // Pad with a valid MP4 free box beyond the text/image preview limit.
+    check(QFile::copy(fixture,path),"copy video fixture");
+    QFile clip(path);
+    check(clip.open(QIODevice::Append) && clip.write("\0\0\0\0free",8)==8 &&
+          clip.resize(drop::previewLimit+1024),"large video fixture");
+    clip.close();
+    c.addFiles({QUrl::fromLocalFile(path)});
+    check(QTest::qWaitFor([&]{return c.shared().size()==1;}),"video snapshot");
+    const auto row = c.shared().first().toMap();
+    check(row["videoType"]=="video/mp4" && !row["textFile"].toBool(),"video classification");
+    const auto bytes = clip.size();
+    check(clip.remove(),"remove original video");
+    QTest::qWait(animationWait);
+    auto open = [&]() -> QPointer<QMediaPlayer> {
+        check(QTest::qWaitFor([&]{ return ui.find("videoPreview")!=nullptr; }),"video component loaded");
+        auto player = ui.item("videoPreview")->findChild<QMediaPlayer*>("videoPlayer");
+        check(player,"video player");
+        const bool started = QTest::qWaitFor([&]{
+            return player->error()!=QMediaPlayer::NoError ||
+                   (player->isPlaying() && player->position()>0 && player->videoSink() &&
+                    player->videoSink()->videoFrame().isValid());
+        },8000);
+        if (!started || player->error()!=QMediaPlayer::NoError)
+            std::cerr << "media status " << player->mediaStatus() << " error " <<
+                player->errorString().toStdString() << " position " << player->position() << '\n';
+        check(started && player->error()==QMediaPlayer::NoError,"video autoplays and decodes frames");
+        QTest::qWait(animationWait);
+        return player;
+    };
+    auto close = [&](QPointer<QMediaPlayer> player) {
+        ui.click("closePreview");
+        check(QTest::qWaitFor([&]{return player.isNull();}),"closing releases player");
+        QTest::qWait(animationWait);
+    };
+    QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
+                       ui.item("fileRow0_0")->mapToScene({85,30}).toPoint());
+    auto player = open();
+    check(player->source().isLocalFile() && ui.link().isEmpty(),"play snapshot offline");
+    ui.click("videoToggle");
+    check(QTest::qWaitFor([&]{return player->playbackState()==QMediaPlayer::PausedState;}),"pause video");
+    auto seek = ui.item("videoSeek");
+    check(seek->isEnabled(),"seek available");
+    QTest::mouseClick(ui.window,Qt::LeftButton,Qt::NoModifier,
+                      seek->mapToScene({seek->width()*.7,seek->height()/2}).toPoint());
+    check(QTest::qWaitFor([&]{ return player->position()>3000; }),"seek through controls");
+    ui.click("videoToggle");
+    check(QTest::qWaitFor([&]{return player->isPlaying();}),"resume video");
+    close(player);
+
+    ui.startLan();
+    drop::Item item{row["id"].toString(),"colors.mp4",row["sha"].toString(),bytes};
+    item.videoType = row["videoType"].toString();
+    drop::Remote remote{item,QUrl(ui.link()),"peer"};
+    c.downloads.setAvailable({remote});
+    ui.click("tab1");
+    QTest::qWait(animationWait);
+    ui.click("more1_0");
+    QTest::qWait(animationWait);
+    ui.click("previewFile");
+    player = open();
+    check(player->source().scheme()=="http" && c.downloads.finished().isEmpty() &&
+          c.downloads.active().isEmpty(),"stream without saving a download");
+    close(player);
+    c.downloads.setDefaultFolder(QUrl::fromLocalFile(folder));
+    c.downloads.start(remote.key());
+    check(QTest::qWaitFor([&]{return c.downloads.finished().size()==1;},8000),"download video");
+    c.power();
+    c.downloads.setAvailable({});
+    ui.click("tab3");
+    QTest::qWait(animationWait);
+    QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
+                       ui.item("fileRow3_0")->mapToScene({85,30}).toPoint());
+    player = open();
+    check(player->source().toLocalFile()==path && ui.link().isEmpty(),"play downloaded video offline");
+    close(player);
+    check(!ui.warnings,"video QML warnings");
+}
+
+void nearby(const QString& folder)
+{
+    Desktop ui(simulatedLan());
+    ui.startLan();
+    auto& c = ui.controller;
+    c.downloads.setDefaultFolder(QUrl::fromLocalFile(folder));
+    check(c.session()["uploads"].toBool(),"allow browser");
+    QNetworkAccessManager client;
+    client.setProxy(QNetworkProxy::NoProxy);
+    auto connectTab = [&](QWebSocket& tab,char owner) {
+        QUrl url(ui.link()+"/live");
+        url.setScheme("ws");
+        tab.setProxy(QNetworkProxy::NoProxy);
+        tab.open(url);
+        check(QTest::qWaitFor([&] { return tab.isValid(); }),"open browser tab");
+        tab.sendTextMessage(QString(32,owner));
+    };
+    QWebSocket first, second, other;
+    connectTab(first,'b');
+    connectTab(second,'b');
+    connectTab(other,'a');
+    auto publish = [&](char owner) {
+        QNetworkRequest request(QUrl(ui.link()+"/upload?name=report.txt"));
+        request.setRawHeader("X-Riwo-Client",QByteArray(32,owner));
+        if (owner=='b') request.setRawHeader("X-Riwo-Note","1");
+        request.setHeader(QNetworkRequest::ContentTypeHeader,"text/plain");
+        auto reply = client.post(request,"same machine");
+        check(QTest::qWaitFor([&] { return reply->isFinished(); }),"browser upload");
+        return QString::fromLatin1(reply->readAll());
+    };
+    publish('a');
+    const auto id = publish('b');
+    check(QTest::qWaitFor([&] { return c.downloads.files().size()==2; }),"browser shares listed");
+    first.close();
+    const auto files = c.downloads.files();
+    check(files.first().toMap()["source"]!=files.last().toMap()["source"],"distinct sources");
+    ui.click("tab1");
+    ui.settle("qml-external");
+    check(ui.item("fileTitle1_0")->property("text")=="same machine" &&
+          ui.item("fileTitle1_1")->property("text")=="report.txt","only marked browser notes show contents");
+    auto rightClick = [&](const QString& item) {
+        const auto point = ui.item(item)->mapToScene({90,25}).toPoint();
+        QTest::mouseClick(ui.window,Qt::RightButton,Qt::NoModifier,point);
+        ui.settle("qml-context");
+    };
+    check(!ui.item("fileState1_0")->isVisible() && ui.item("quickDownload0")->isVisible() &&
+          ui.item("fileState1_1")->isVisible() && ui.item("fileState1_1")->property("text")=="未下载",
+          "only ordinary files show the not-downloaded label");
+    rightClick("fileRow1_0");
+    check(ui.item("previewFile")->isVisible() && ui.item("downloadTo")->isVisible() &&
+          !ui.item("saveCopy")->isVisible() && !ui.item("removeFile")->isVisible() &&
+          !ui.item("revealFile")->isVisible(),"preview and download actions");
+    const auto compact = ui.item("downloadTo")->width();
+    check(compact>=ui.item("downloadTo")->implicitWidth() && compact<120,"compact download menu");
+    ui.shot("qml-download-options");
+    ui.click("previewFile");
+    ui.settle("qml-web-preview");
+    check(QTest::qWaitFor([&]{return ui.item("previewText")->property("text")=="same machine";}) &&
+          c.downloads.finished().isEmpty() && ui.item("previewText")->property("readOnly").toBool() &&
+          !ui.item("saveNote")->isVisible() && ui.item("copyPreview")->isVisible(),
+          "external notes are read-only and copyable");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    c.setLanguage("en");
+    ui.click("more1_0");
+    ui.settle("qml-download-english");
+    check(ui.item("downloadTo")->width()>compact &&
+          ui.item("downloadTo")->width()>=ui.item("downloadTo")->implicitWidth(),"translated download actions fit");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    c.setLanguage("zh_CN");
+    ui.click("more1_0");
+    ui.settle("qml-download-compact");
+    check(ui.item("downloadTo")->width()==compact,"menu shrinks after translation");
+    ui.click("download");
+    check(QTest::qWaitFor([&] { return c.downloads.finished().size()==1; }),"download from menu");
+    QFile copy(folder+"/report.txt");
+    check(copy.open(QIODevice::ReadOnly) && copy.readAll()=="same machine","content");
+    copy.close();
+    check(ui.item("tab3")->property("total").toInt()==1 && ui.item("quickDownload0")->isVisible() &&
+          !ui.item("fileState1_0")->isVisible(),"saved notes keep the download shortcut without a status label");
+    const auto savedPath = QDir::toNativeSeparators(copy.fileName());
+    check(ui.item("savedPath1_0")->isVisible() && ui.item("savedPath1_0")->property("text")==savedPath,
+          "external share shows downloaded path");
+    auto decide = [&](const char* action,bool batch = false,bool apply = false) {
+        auto dialog = ui.window->findChild<QObject*>("downloadConflict");
+        check(dialog && QTest::qWaitFor([&]{ return dialog->property("opened").toBool(); }),
+              "open conflict dialog");
+        check(ui.item("conflictPath")->property("text")==savedPath &&
+              ui.item("overwriteConflict")->property("text")=="覆盖" &&
+              ui.item("applyToBatch")->isVisible()==batch && !ui.item("applyToBatch")->property("checked").toBool(),
+              "destination and unchecked batch choice");
+        if (apply) ui.click("applyToBatch");
+        ui.shot(batch ? "qml-batch-conflict" : "qml-download-conflict");
+        ui.click(action);
+        check(QTest::qWaitFor([&] { return !dialog->property("visible").toBool(); }),"close conflict dialog");
+    };
+    ui.click("quickDownload0");
+    decide("cancelConflict");
+    check(c.downloads.active().isEmpty() && c.downloads.finished().size()==1 && copy.exists(),
+          "cancel leaves existing copy alone");
+    const auto previousId = c.downloads.finished().first().toMap()["recordId"];
+    ui.click("quickDownload0");
+    decide("overwriteConflict");
+    check(QTest::qWaitFor([&]{ return c.downloads.active().isEmpty(); }) && c.downloads.finished().size()==1 &&
+          c.downloads.finished().first().toMap()["recordId"]!=previousId && copy.exists(),
+          "overwrite replaces the record at the same path");
+    ui.click("quickDownload0");
+    decide("numberConflict");
+    QFile duplicate(folder+"/report (1).txt");
+    check(QTest::qWaitFor([&] { return c.downloads.finished().size()==2; }) && copy.exists() &&
+          duplicate.open(QIODevice::ReadOnly) && duplicate.readAll()=="same machine",
+          "repeat download saves a numbered copy and keeps the original");
+    duplicate.close();
+    QTest::mouseClick(ui.window,Qt::LeftButton,Qt::ControlModifier,
+                      ui.item("fileRow1_0")->mapToScene({90,25}).toPoint());
+    ui.click("downloadAll");
+    decide("numberConflict");
+    check(QTest::qWaitFor([&] { return c.downloads.finished().size()==3; }) &&
+          QFile::exists(folder+"/report (2).txt"),"explicit selection can download a saved note again");
+    ui.click("downloadAll");
+    decide("numberConflict");
+    check(QTest::qWaitFor([&] { return c.downloads.active().isEmpty(); }) && c.downloads.finished().size()==4 &&
+          !ui.item("downloadAll")->isEnabled() && !ui.item("quickDownload1")->isVisible() &&
+          ui.item("fileState1_1")->property("text")=="已下载","download all skips saved notes and saves the ordinary file");
+    check(duplicate.remove() && QFile::remove(folder+"/report (2).txt") && QFile::remove(folder+"/report (3).txt") &&
+          QTest::qWaitFor([&] { return c.downloads.finished().size()==1; },1200) &&
+          ui.item("savedPath1_0")->property("text")==savedPath,"removing newer copies restores the original path");
+    ui.click("multiSelect1");
+    ui.click("selectAll1");
+    ui.click("downloadAll");
+    decide("cancelConflict",true,true);
+    check(QTest::qWaitFor([&]{ return c.downloads.active().isEmpty(); }) && c.downloads.finished().size()==1 &&
+          copy.exists(),"apply cancel to both name conflicts in this batch");
+    ui.click("more1_0");
+    ui.settle("qml-before-external-delete");
+    check(ui.item("download")->isVisible() && ui.item("downloadTo")->isVisible() &&
+          !ui.item("saveCopy")->isVisible() && ui.item("revealFile")->isVisible(),
+          "saved external notes offer both download actions and access to the saved copy");
+    check(copy.remove(),"delete download outside the app");
+    check(QTest::qWaitFor([&] {
+        const auto button = ui.find("quickDownload0");
+        const auto reveal = ui.find("revealFile");
+        return ui.item("tab3")->property("total").toInt()==0 && button && button->isVisible() &&
+               (!reveal || !reveal->isVisible()) && !ui.item("fileState1_0")->isVisible() &&
+               !ui.item("savedPath1_0")->isVisible();
+    },1200),"external deletion clears note history and leaves the download action available");
+    ui.click("quickDownload0");
+    check(QTest::qWaitFor([&] { return c.downloads.finished().size()==1; }) && copy.exists(),
+          "download again after external deletion");
+    check(c.downloads.files().size()==2,"another tab keeps the same browser's shares live");
+    second.close();
+    check(QTest::qWaitFor([&]{ return c.downloads.files().size()==1; },4500),"last tab retires only its shares");
+    auto gone = client.get(QNetworkRequest(QUrl(ui.link()+"/get/"+id)));
+    check(QTest::qWaitFor([&]{ return gone->isFinished(); }) &&
+          gone->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()==404,"expired browser file no longer served");
+    check(c.downloads.finished().size()==1 && c.downloads.files().first().toMap()["path"].toString().isEmpty(),
+          "same content from other source is not marked downloaded");
+    ui.click("tab3");
+    ui.settle("qml-downloaded");
+    check(ui.find("more3_0") && !ui.item("fileState3_0")->isVisible(),"history omits redundant state");
+    check(ui.item("savedPath3_0")->isVisible() && ui.item("savedPath3_0")->property("text")==savedPath,
+          "history shows downloaded path after browser exit");
+    QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
+                       ui.item("fileRow3_0")->mapToScene({85,30}).toPoint());
+    ui.settle("qml-offline-preview");
+    check(QTest::qWaitFor([&]{return ui.item("previewText")->property("text")=="same machine";}),
+          "read saved copy after browser exit");
+    ui.click("closePreview");
+    QTest::qWait(animationWait);
+    ui.click("more3_0");
+    ui.settle("qml-downloaded-menu");
+    check(!ui.item("saveCopy")->isVisible() && ui.item("forgetFile")->isVisible() &&
+          !ui.item("download")->isVisible(),"local copy actions");
+    check(ui.item("revealFile")->width()>compact &&
+          ui.item("revealFile")->width()>=ui.item("revealFile")->implicitWidth(),"menu grows for longer actions");
+    ui.click("forgetFile");
+    check(c.downloads.finished().isEmpty() && QFile::exists(copy.fileName()),"forget history only");
+    ui.settle("qml-history-empty");
+    check(!ui.warnings,"download history");
+    c.note("local");
+    check(QTest::qWaitFor([&]{return c.shared().size()==1;}),"local shortcut fixture");
+    QTest::qWait(animationWait);
+    ui.click("quickUnshare0");
+    check(QTest::qWaitFor([&]{return c.shared().isEmpty();}),"unshare via close shortcut");
+    c.power();
+    check(QTest::qWaitFor([&]{return ui.link().isEmpty();}),"stop browser session");
+}
+
+} // namespace
+
+int main(int argc,char** argv)
+try {
+    QApplication app(argc,argv);
+    QQuickStyle::setStyle("Basic");
+    QStandardPaths::setTestModeEnabled(true);
+    if (app.arguments().contains("--about")) app.setApplicationName("window_test-about");
+    else if (app.arguments().contains("--mobile-themes")) app.setApplicationName("window_test-mobile");
+    else if (app.arguments().contains("--preferences") || app.arguments().contains("--lan-sender"))
+        app.setApplicationName("window_test-preferences");
+    else if (shots) app.setApplicationName("window_test-shots");
+    if (app.arguments().contains("--restore")) {
+        QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,app.arguments().last());
+        Desktop restored(simulatedLan());
+        check(restored.controller.theme()=="Light" && restored.controller.language()=="en","stored preferences");
+        check(restored.window->title().contains("File sharing"),"restored QML translation");
+        check(restored.controller.shared().size()==1 &&
+              restored.controller.shared().first().toMap()["note"]=="文字内容","note excerpt restored");
+        check(QTest::qWaitFor([&]{return restored.link().startsWith("http://127.0.0.2:");}) &&
+              restored.controller.session()["uploads"].toBool(),"LAN policy restored");
+        return 0;
+    }
+    QTemporaryDir config;
+    check(config.isValid(),"temporary settings");
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,config.path());
+    if (app.arguments().contains("--languages")) {
+        languages();
+        return 0;
+    }
+    if (app.arguments().contains("--preview")) {
+        filePreview(config.path());
+        return 0;
+    }
+    if (app.arguments().contains("--video")) {
+        videoPreview(config.path(),app.arguments().last());
+        return 0;
+    }
+    if (app.arguments().contains("--menu")) {
+        titleMenu();
+        return 0;
+    }
+    if (app.arguments().contains("--mobile-themes")) {
+        mobileThemes();
+        return 0;
+    }
+    if (app.arguments().contains("--themes")) {
+        themes();
+        return 0;
+    }
+    if (app.arguments().contains("--downloads")) {
+        nearby(config.path());
+        return 0;
+    }
+    if (app.arguments().contains("--progress")) {
+        progressActions(config.path());
+        return 0;
+    }
+    if (app.arguments().contains("--sharing")) {
+        exercise();
+        return 0;
+    }
+    if (app.arguments().contains("--selection")) {
+        selection(config.path());
+        return 0;
+    }
+    if (app.arguments().contains("--scrolling")) {
+        scrolling();
+        return 0;
+    }
+    if (app.arguments().contains("--rows")) {
+        listMotion();
+        return 0;
+    }
+    if (app.arguments().contains("--motion")) {
+        Desktop ui(offline());
+        titleButtons(ui);
+        check(!ui.warnings,"window animation QML warnings");
+        return 0;
+    }
+    if (app.arguments().contains("--about")) {
+        about();
+        return 0;
+    }
+    if (app.arguments().contains("--preferences")) {
+        preferences(config.path());
+        return 0;
+    }
+    restoration(config.path());
+    progressActions(config.path());
+    exercise();
+    check(QProcess::execute(app.applicationFilePath(),{"-platform",app.platformName(),"--restore",config.path()})==0,"relaunch");
+    QSettings invalid(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    check(!invalid.value("share/files").toByteArray().contains("/s/"),"no sharing key persisted");
+    invalid.setValue("ui/theme","unknown");
+    invalid.setValue("ui/language","xx");
+    invalid.setValue("ui/closeAction","unknown");
+    invalid.setValue("share/minutes",-1);
+    invalid.setValue("network/maxTransfers",drop::maxTransferLimit()+1);
+    invalid.sync();
+    drop::Controller defaults;
+    check(defaults.downloads.maxTransfers()==drop::maxTransferLimit(),"limit saved on a larger machine is capped");
+    check(defaults.theme()=="Dark" && defaults.language()=="zh_CN" && defaults.closeAction().isEmpty() &&
+          defaults.session()["minutes"]==30,"invalid settings fallback");
+    return 0;
+} catch(const std::exception& e) {
+    std::cerr << e.what() << '\n';
+    return 1;
+}

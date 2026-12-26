@@ -1,0 +1,1121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="ru_RU" sourcelanguage="zh_CN">
+<context>
+    <name>AboutSheet</name>
+    <message>
+        <source>桌面界面与网络通信，动态链接</source>
+        <translation>Интерфейс и сеть, динамическая компоновка</translation>
+    </message>
+    <message>
+        <source>文件传输、实时通知与 SHA-256 校验</source>
+        <translation>Передача файлов, уведомления и проверка SHA-256</translation>
+    </message>
+    <message>
+        <source>为 Riwo 提供异步网络通信</source>
+        <translation>Асинхронная работа с сетью в Riwo</translation>
+    </message>
+    <message>
+        <source>由 Project Nayuki 提供，用于生成分享二维码</source>
+        <translation>Генерация QR-кодов с помощью Project Nayuki</translation>
+    </message>
+    <message>
+        <source>返回</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>关于</source>
+        <translation>О приложении</translation>
+    </message>
+    <message>
+        <source>项目源码</source>
+        <translation>Исходный код</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>在同一网络内直接分享文件和文字便签。
+电脑可选择文件并断点续传，手机可扫码上传和下载。</source>
+        <translation>Передавайте файлы и заметки по локальной сети. На компьютере можно выбрать файлы и продолжить загрузку, на телефоне — отправить или скачать файлы по QR-коду.</translation>
+    </message>
+    <message>
+        <source>开源组件与许可</source>
+        <translation>Компоненты с открытым кодом и лицензии</translation>
+    </message>
+    <message>
+        <source>本应用按 LGPLv3 动态链接 Qt。你可以替换兼容的 Qt 库，并为调试修改后的库进行逆向工程。</source>
+        <translation>Приложение динамически связано с Qt по LGPLv3. Можно заменить Qt совместимыми библиотеками и выполнять обратное проектирование для отладки изменений в них.</translation>
+    </message>
+    <message>
+        <source>Qt 第三方声明</source>
+        <translation>Сторонние компоненты Qt</translation>
+    </message>
+</context>
+<context>
+    <name>AppSwitch</name>
+    <message>
+        <source>已开启</source>
+        <translation>Вкл.</translation>
+    </message>
+    <message>
+        <source>已关闭</source>
+        <translation>Выкл.</translation>
+    </message>
+</context>
+<context>
+    <name>FilePane</name>
+    <message>
+        <source>等待确认</source>
+        <translation>Ожидание подтверждения</translation>
+    </message>
+    <message>
+        <source>取消全选</source>
+        <translation>Снять выделение</translation>
+    </message>
+    <message>
+        <source>全选</source>
+        <translation>Выбрать всё</translation>
+    </message>
+    <message>
+        <source>已选 %1</source>
+        <translation>Выбрано %1</translation>
+    </message>
+    <message>
+        <source>多选</source>
+        <translation>Выбрать</translation>
+    </message>
+    <message>
+        <source>全部下载至</source>
+        <translation>Скачать всё в…</translation>
+    </message>
+    <message>
+        <source>复制</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>全部删除</source>
+        <translation>Удалить всё</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>全部下载</source>
+        <translation>Скачать всё</translation>
+    </message>
+    <message>
+        <source>将所有页面中未下载的文件加入队列</source>
+        <translation>Добавить в очередь незагруженные файлы со всех страниц</translation>
+    </message>
+    <message>
+        <source>传输中 %1 / %2</source>
+        <translation>Передача %1 / %2</translation>
+    </message>
+    <message>
+        <source>排队中 · %1</source>
+        <translation>В очереди · %1</translation>
+    </message>
+    <message>
+        <source>等待重连</source>
+        <translation>Переподключение</translation>
+    </message>
+    <message>
+        <source>传输记录</source>
+        <translation>Журнал</translation>
+    </message>
+    <message>
+        <source>正在处理文件…</source>
+        <translation>Обработка файлов…</translation>
+    </message>
+    <message>
+        <source>选择文件或新建文字便签，开始第一次分享</source>
+        <translation>Выберите файлы или создайте заметку для обмена</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>本机分享</source>
+        <translation>Мои файлы</translation>
+    </message>
+    <message>
+        <source>外部分享</source>
+        <translation>В сети</translation>
+    </message>
+    <message>
+        <source>正在下载</source>
+        <translation>Загрузка</translation>
+    </message>
+    <message>
+        <source>已下载</source>
+        <translation>Скачано</translation>
+    </message>
+    <message>
+        <source>暂无本机分享</source>
+        <translation>Нет общих файлов</translation>
+    </message>
+    <message>
+        <source>暂无外部分享</source>
+        <translation>В сети пока нет файлов</translation>
+    </message>
+    <message>
+        <source>没有正在下载的文件</source>
+        <translation>Нет активных загрузок</translation>
+    </message>
+    <message>
+        <source>暂无下载记录</source>
+        <translation>Нет завершённых загрузок</translation>
+    </message>
+    <message>
+        <source>同一局域网内的分享会自动出现在这里</source>
+        <translation>Здесь автоматически появятся файлы из локальной сети</translation>
+    </message>
+    <message>
+        <source>已暂停</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>校验中</source>
+        <translation>Проверка</translation>
+    </message>
+    <message>
+        <source>下载失败</source>
+        <translation>Ошибка загрузки</translation>
+    </message>
+    <message>
+        <source>未下载</source>
+        <translation>Не загружено</translation>
+    </message>
+    <message>
+        <source>暂停</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>更多操作</source>
+        <translation>Другие действия</translation>
+    </message>
+    <message>
+        <source>下载</source>
+        <translation>Скачать</translation>
+    </message>
+    <message>
+        <source>下载至</source>
+        <translation>Скачать в…</translation>
+    </message>
+    <message>
+        <source>在资源管理器中打开</source>
+        <translation>Показать в папке</translation>
+    </message>
+    <message>
+        <source>取消分享</source>
+        <translation>Закрыть доступ</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>删除记录</source>
+        <translation>Удалить запись</translation>
+    </message>
+    <message>
+        <source>继续下载</source>
+        <translation>Продолжить загрузку</translation>
+    </message>
+    <message>
+        <source>取消下载</source>
+        <translation>Отменить загрузку</translation>
+    </message>
+    <message>
+        <source>共 %1 项</source>
+        <translation>Всего: %1</translation>
+    </message>
+    <message>
+        <source>上一页</source>
+        <translation>Предыдущая страница</translation>
+    </message>
+    <message>
+        <source>下一页</source>
+        <translation>Следующая страница</translation>
+    </message>
+    <message>
+        <source>在线查看</source>
+        <translation>Просмотр</translation>
+    </message>
+    <message>
+        <source>复制便签</source>
+        <translation>Копировать заметку</translation>
+    </message>
+    <message>
+        <source>复制文本</source>
+        <translation>Копировать текст</translation>
+    </message>
+</context>
+<context>
+    <name>Hero</name>
+    <message>
+        <source>网络恢复后，对方即可下载</source>
+        <translation>После подключения файлы можно будет скачать</translation>
+    </message>
+    <message>
+        <source>拖放文件到这里</source>
+        <translation>Перетащите файлы</translation>
+    </message>
+    <message>
+        <source>添加后，对方即可通过链接下载</source>
+        <translation>Файлы можно скачать по ссылке</translation>
+    </message>
+    <message>
+        <source>选择文件</source>
+        <translation>Выбрать файлы</translation>
+    </message>
+    <message>
+        <source>文字便签</source>
+        <translation>Заметка</translation>
+    </message>
+    <message>
+        <source>开启局域网分享后，对方即可下载</source>
+        <translation>Для скачивания включите доступ по локальной сети</translation>
+    </message>
+    <message>
+        <source>其他 App 仍可下载文件</source>
+        <translation>В других приложениях доступно скачивание</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>对本批次后续所有重名文件执行相同操作</source>
+        <translation>Применить ко всем остальным совпадениям имён в этой группе</translation>
+    </message>
+    <message>
+        <source>存在同名文件</source>
+        <translation>Файл с таким именем уже существует</translation>
+    </message>
+    <message>
+        <source>覆盖</source>
+        <translation>Заменить</translation>
+    </message>
+    <message>
+        <source>自动编号</source>
+        <translation>Добавить номер</translation>
+    </message>
+    <message>
+        <source>全部删除</source>
+        <translation>Удалить всё</translation>
+    </message>
+    <message>
+        <source>将所有页面中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>Переместить все локальные копии со всех страниц (%1) в корзину и удалить записи о загрузках? Исходные файлы на устройстве отправителя сохранятся.</translation>
+    </message>
+    <message>
+        <source>将选中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>Переместить выбранные локальные копии (%1) в корзину и удалить записи о загрузках? Исходные файлы на устройстве отправителя сохранятся.</translation>
+    </message>
+    <message>
+        <source>全部下载至</source>
+        <translation>Скачать всё в…</translation>
+    </message>
+    <message>
+        <source>文件中转站</source>
+        <translation>Обмен файлами</translation>
+    </message>
+    <message>
+        <source>使用 Riwo Drop</source>
+        <translation>Как пользоваться Riwo Drop</translation>
+    </message>
+    <message>
+        <source>由 Riwo Core、System、Crypto、HTTP 和 WebSocket 驱动。</source>
+        <translation>На базе Riwo Core, System, Crypto, HTTP и WebSocket.</translation>
+    </message>
+    <message>
+        <source>确定</source>
+        <translation>ОК</translation>
+    </message>
+    <message>
+        <source>退出 Riwo Drop</source>
+        <translation>Выйти из Riwo Drop</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>新建文字便签</source>
+        <translation>Новая заметка</translation>
+    </message>
+    <message>
+        <source>输入或粘贴文字，将作为 UTF-8 文本文件分享</source>
+        <translation>Введите или вставьте текст для отправки в файле UTF-8</translation>
+    </message>
+    <message>
+        <source>添加到列表</source>
+        <translation>Добавить</translation>
+    </message>
+    <message>
+        <source>未完成的下载将暂停。重新选择相同的文件和目录即可续传。</source>
+        <translation>Загрузки будут приостановлены. Для продолжения выберите те же файлы и папку.</translation>
+    </message>
+    <message>
+        <source>确定退出吗？</source>
+        <translation>Выйти из приложения?</translation>
+    </message>
+    <message>
+        <source>关于 Riwo Drop</source>
+        <translation>О Riwo Drop</translation>
+    </message>
+    <message>
+        <source>关闭窗口时</source>
+        <translation>При закрытии окна</translation>
+    </message>
+    <message>
+        <source>最小化到托盘后，分享和下载会在后台继续。应用会记住你的选择，可随时在设置中更改。</source>
+        <translation>Если свернуть окно в трей, общий доступ и загрузки продолжатся в фоновом режиме. Приложение запомнит ваш выбор. Его можно изменить в настройках.</translation>
+    </message>
+    <message>
+        <source>直接退出</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>最小化到托盘</source>
+        <translation>Свернуть в трей</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>拖入文件或按 Ctrl+O 选择文件，按 Ctrl+N 新建文字便签。本机分享会在重启后恢复，取消分享保留原文件。</source>
+        <translation>Перетащите файлы или выберите их через Ctrl+O. Ctrl+N создаёт заметку. После перезапуска доступ восстановится. При закрытии доступа оригинал сохранится.</translation>
+    </message>
+    <message>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
+        <translation>В режиме локальной сети устройства в подсети могут просматривать и скачивать файлы. Для веб-клиента отсканируйте QR-код. Передача без шифрования. Используйте доверенную сеть.</translation>
+    </message>
+    <message>
+        <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
+        <translation>Нажмите … у файла во вкладке «В сети» для скачивания. Во вкладке «Загрузка» можно приостановить и продолжить передачу. Загруженные копии останутся после закрытия доступа.</translation>
+    </message>
+    <message>
+        <source>仍有文件正在处理，退出会中断操作。确定退出吗？</source>
+        <translation>При выходе обработка файлов прервётся. Выйти?</translation>
+    </message>
+    <message>
+        <source>删除本地副本</source>
+        <translation>Удалить локальную копию</translation>
+    </message>
+    <message>
+        <source>将 %1 移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>Переместить %1 в корзину и удалить запись о загрузке? Оригинал останется у отправителя.</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>添加到本机分享</source>
+        <translation>Открыть доступ к файлам</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>下载至</source>
+        <translation>Скачать в…</translation>
+    </message>
+    <message>
+        <source>已另存到 %1</source>
+        <translation>Копия сохранена в %1</translation>
+    </message>
+    <message>
+        <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
+        <translation>Чтобы открыть текст, изображение или видео, дважды щёлкните по файлу или выберите «Просмотр». Видео начнёт воспроизводиться автоматически. Во вкладке «Загрузка» двойной щелчок приостанавливает или возобновляет загрузку таких файлов.</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewSheet</name>
+    <message>
+        <source>适应窗口</source>
+        <translation>По размеру окна</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>正在加载…</source>
+        <translation>Загрузка…</translation>
+    </message>
+    <message>
+        <source>文件或图片尺寸过大，无法预览</source>
+        <translation>Файл или изображение слишком велико для просмотра.</translation>
+    </message>
+    <message>
+        <source>无法读取文件，文件可能已更改或分享已失效</source>
+        <translation>Не удалось прочитать файл. Возможно, он изменился или срок доступа истёк.</translation>
+    </message>
+    <message>
+        <source>空文件</source>
+        <translation>Пустой файл</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>Копировать всё</translation>
+    </message>
+    <message>
+        <source>缩小</source>
+        <translation>Уменьшить</translation>
+    </message>
+    <message>
+        <source>放大</source>
+        <translation>Увеличить</translation>
+    </message>
+    <message>
+        <source>放弃未保存的修改？</source>
+        <translation>Отменить несохранённые изменения?</translation>
+    </message>
+    <message>
+        <source>继续编辑</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>放弃修改</source>
+        <translation>Отменить правки</translation>
+    </message>
+    <message>
+        <source>保存</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>文件损坏或格式不受支持</source>
+        <translation>Файл повреждён или формат не поддерживается.</translation>
+    </message>
+    <message>
+        <source>无法加载视频播放器</source>
+        <translation>Не удалось загрузить видеоплеер.</translation>
+    </message>
+</context>
+<context>
+    <name>Relay</name>
+    <message>
+        <source>链接已到期，分享已停止</source>
+        <translation>Срок ссылки истёк. Обмен остановлен.</translation>
+    </message>
+    <message>
+        <source>已开启分享</source>
+        <translation>Обмен запущен</translation>
+    </message>
+    <message>
+        <source>开启分享失败</source>
+        <translation>Не удалось начать обмен</translation>
+    </message>
+    <message>
+        <source>接收页已连接</source>
+        <translation>Получатель подключился</translation>
+    </message>
+    <message>
+        <source>接收页已断开</source>
+        <translation>Получатель отключился</translation>
+    </message>
+    <message>
+        <source>已发送片段</source>
+        <translation>Фрагмент отправлен</translation>
+    </message>
+    <message>
+        <source>已发送</source>
+        <translation>Отправлено</translation>
+    </message>
+    <message>
+        <source>已达到 256 个文件的上限</source>
+        <translation>Достигнут лимит в 256 файлов</translation>
+    </message>
+    <message>
+        <source>无法读取文件</source>
+        <translation>Не удалось прочитать файл</translation>
+    </message>
+    <message>
+        <source>读取中断</source>
+        <translation>Чтение прервано</translation>
+    </message>
+    <message>
+        <source>临时磁盘空间不足或无法写入</source>
+        <translation>Мало места или ошибка записи временного файла</translation>
+    </message>
+    <message>
+        <source>已添加</source>
+        <translation>Добавлено</translation>
+    </message>
+    <message>
+        <source>保存失败</source>
+        <translation>Ошибка сохранения</translation>
+    </message>
+    <message>
+        <source>分享已停止</source>
+        <translation>Обмен остановлен</translation>
+    </message>
+    <message>
+        <source>已允许对方上传文件</source>
+        <translation>Загрузка разрешена</translation>
+    </message>
+    <message>
+        <source>已关闭接收</source>
+        <translation>Приём отключён</translation>
+    </message>
+    <message>
+        <source>已移除</source>
+        <translation>Удалено</translation>
+    </message>
+    <message>
+        <source>已下载</source>
+        <translation>Скачано</translation>
+    </message>
+    <message>
+        <source>网页分享</source>
+        <translation>Веб-клиент</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Сохранено</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPage</name>
+    <message>
+        <source>文件传输</source>
+        <translation>Передача файлов</translation>
+    </message>
+    <message>
+        <source>最大同时下载数</source>
+        <translation>Максимум одновременных загрузок</translation>
+    </message>
+    <message>
+        <source>减少并发数</source>
+        <translation>Уменьшить лимит</translation>
+    </message>
+    <message>
+        <source>增加并发数</source>
+        <translation>Увеличить лимит</translation>
+    </message>
+    <message>
+        <source>每个客户端可同时下载 1–%1 个文件，上限根据本机逻辑核心数计算。</source>
+        <translation>Каждый клиент скачивает от 1 до %1 файлов одновременно. Лимит зависит от числа логических ядер этого компьютера.</translation>
+    </message>
+    <message>
+        <source>网络</source>
+        <translation>Сеть</translation>
+    </message>
+    <message>
+        <source>传输限速</source>
+        <translation>Ограничение скорости</translation>
+    </message>
+    <message>
+        <source>上传和下载各自共享此上限，0 表示不限速。</source>
+        <translation>Общий лимит для каждого направления. 0 — без ограничений.</translation>
+    </message>
+    <message>
+        <source>分享链接</source>
+        <translation>Ссылка</translation>
+    </message>
+    <message>
+        <source>切换协议会生成新的分享链接</source>
+        <translation>При смене протокола создаётся новая ссылка</translation>
+    </message>
+    <message>
+        <source>启用 HTTPS</source>
+        <translation>Включить HTTPS</translation>
+    </message>
+    <message>
+        <source>启用 HTTP/2</source>
+        <translation>Включить HTTP/2</translation>
+    </message>
+    <message>
+        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
+        <translation>Браузер может выдать предупреждение о самоподписанном сертификате.</translation>
+    </message>
+    <message>
+        <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
+        <translation>HTTP/1.1 остаётся доступным. Для HTTP/2 в браузере обычно нужен HTTPS.</translation>
+    </message>
+    <message>
+        <source>代理</source>
+        <translation>Прокси</translation>
+    </message>
+    <message>
+        <source>跟随系统</source>
+        <translation>Системный</translation>
+    </message>
+    <message>
+        <source>不使用代理</source>
+        <translation>Без прокси</translation>
+    </message>
+    <message>
+        <source>代理主机</source>
+        <translation>Адрес прокси</translation>
+    </message>
+    <message>
+        <source>端口</source>
+        <translation>Порт</translation>
+    </message>
+    <message>
+        <source>请填写主机和端口，当前代理设置暂时保持不变。</source>
+        <translation>Укажите адрес и порт для применения настроек.</translation>
+    </message>
+    <message>
+        <source>应用于桌面端新建的清单和文件请求。</source>
+        <translation>Применяется к новым запросам списка и файлов в приложении.</translation>
+    </message>
+    <message>
+        <source>返回</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>设置</source>
+        <translation>Настройки</translation>
+    </message>
+    <message>
+        <source>设置自动保存</source>
+        <translation>Изменения сохраняются автоматически</translation>
+    </message>
+    <message>
+        <source>设置保存失败</source>
+        <translation>Не удалось сохранить настройки</translation>
+    </message>
+    <message>
+        <source>常规</source>
+        <translation>Общие</translation>
+    </message>
+    <message>
+        <source>风格</source>
+        <translation>Стиль</translation>
+    </message>
+    <message>
+        <source>白天</source>
+        <translation>День</translation>
+    </message>
+    <message>
+        <source>晴空雪峰</source>
+        <translation>Снежные пики</translation>
+    </message>
+    <message>
+        <source>青野风车</source>
+        <translation>Ветряная мельница</translation>
+    </message>
+    <message>
+        <source>樱花小镇</source>
+        <translation>Город сакуры</translation>
+    </message>
+    <message>
+        <source>碧海白帆</source>
+        <translation>Белые паруса</translation>
+    </message>
+    <message>
+        <source>黄昏</source>
+        <translation>Сумерки</translation>
+    </message>
+    <message>
+        <source>赤沙落日</source>
+        <translation>Алые дюны</translation>
+    </message>
+    <message>
+        <source>紫岚山寺</source>
+        <translation>Горный храм</translation>
+    </message>
+    <message>
+        <source>暮色长桥</source>
+        <translation>Вечерний мост</translation>
+    </message>
+    <message>
+        <source>金穗田园</source>
+        <translation>Золотые поля</translation>
+    </message>
+    <message>
+        <source>夜晚</source>
+        <translation>Ночь</translation>
+    </message>
+    <message>
+        <source>银河星台</source>
+        <translation>Обсерватория</translation>
+    </message>
+    <message>
+        <source>深海灯塔</source>
+        <translation>Маяк</translation>
+    </message>
+    <message>
+        <source>霓虹都市</source>
+        <translation>Неоновый город</translation>
+    </message>
+    <message>
+        <source>极光松林</source>
+        <translation>Северное сияние</translation>
+    </message>
+    <message>
+        <source>开机自启</source>
+        <translation>Запускать при входе в Windows</translation>
+    </message>
+    <message>
+        <source>语言</source>
+        <translation>Язык</translation>
+    </message>
+    <message>
+        <source>默认下载路径</source>
+        <translation>Папка для загрузок</translation>
+    </message>
+    <message>
+        <source>关闭窗口时</source>
+        <translation>При закрытии окна</translation>
+    </message>
+    <message>
+        <source>直接退出</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>最小化到托盘</source>
+        <translation>Свернуть в трей</translation>
+    </message>
+    <message>
+        <source>更改目录</source>
+        <translation>Изменить папку</translation>
+    </message>
+</context>
+<context>
+    <name>SharePanel</name>
+    <message>
+        <source>等待网络恢复，或重新选择地址</source>
+        <translation>Дождитесь подключения или выберите другой адрес</translation>
+    </message>
+    <message>
+        <source>停止分享</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>开始分享</source>
+        <translation>Начать</translation>
+    </message>
+    <message>
+        <source>%1 分钟</source>
+        <translation>%1 мин</translation>
+    </message>
+    <message>
+        <source>%1 小时</source>
+        <translation>%1 ч</translation>
+    </message>
+    <message>
+        <source>重新生成链接，旧链接将失效</source>
+        <translation>Создать новую ссылку и отключить старую</translation>
+    </message>
+    <message>
+        <source>暂无可用链接</source>
+        <translation>Нет активной ссылки</translation>
+    </message>
+    <message>
+        <source>复制完整链接</source>
+        <translation>Копировать ссылку</translation>
+    </message>
+    <message>
+        <source>链接有效期</source>
+        <translation>Срок ссылки</translation>
+    </message>
+    <message>
+        <source>更改有效期会生成新链接</source>
+        <translation>При изменении срока создаётся новая ссылка</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>手机连接同一网络，扫码收发文件</source>
+        <translation>Сканируйте код в той же сети для обмена файлами</translation>
+    </message>
+    <message>
+        <source>手机扫码下载，上传已关闭</source>
+        <translation>Сканируйте код для скачивания. Отправка отключена.</translation>
+    </message>
+    <message>
+        <source>打开网页版</source>
+        <translation>Открыть веб-клиент</translation>
+    </message>
+    <message>
+        <source>永久</source>
+        <translation>Бессрочно</translation>
+    </message>
+    <message>
+        <source>%1 天</source>
+        <translation>%1 дн.</translation>
+    </message>
+    <message>
+        <source>自定义有效期</source>
+        <translation>Задать срок действия</translation>
+    </message>
+    <message>
+        <source>分钟</source>
+        <translation>Мин</translation>
+    </message>
+    <message>
+        <source>小时</source>
+        <translation>Часы</translation>
+    </message>
+    <message>
+        <source>天</source>
+        <translation>Дни</translation>
+    </message>
+    <message>
+        <source>应用</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>网页链接</source>
+        <translation>Веб-ссылка</translation>
+    </message>
+    <message>
+        <source>选择网页地址</source>
+        <translation>Выбрать веб-адрес</translation>
+    </message>
+    <message>
+        <source>只选择网页地址，App 在所有直连局域网分享</source>
+        <translation>Выбор касается только веб-страницы. Приложение раздаёт файлы во всех подключённых локальных сетях.</translation>
+    </message>
+    <message>
+        <source>开启后，所有直连局域网的 App 均可下载</source>
+        <translation>Файлы будут доступны приложениям во всех подключённых локальных сетях.</translation>
+    </message>
+</context>
+<context>
+    <name>TopBar</name>
+    <message>
+        <source>以太网</source>
+        <translation>Ethernet</translation>
+    </message>
+    <message>
+        <source>移动网络</source>
+        <translation>Мобильная сеть</translation>
+    </message>
+    <message>
+        <source>局域网</source>
+        <translation>Локальная сеть</translation>
+    </message>
+    <message>
+        <source>%1 个可用地址</source>
+        <translation>Доступно адресов %1</translation>
+    </message>
+    <message>
+        <source>暂无可用网络</source>
+        <translation>Нет доступной сети</translation>
+    </message>
+    <message>
+        <source>自动发现不可用</source>
+        <translation>Обнаружение недоступно</translation>
+    </message>
+    <message>
+        <source>分享网络已断开</source>
+        <translation>Сеть отключена</translation>
+    </message>
+    <message>
+        <source>分享已停止</source>
+        <translation>Общий доступ отключён</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>Подключений: %1</translation>
+    </message>
+    <message>
+        <source>菜单</source>
+        <translation>Меню</translation>
+    </message>
+    <message>
+        <source>首选项</source>
+        <translation>Настройки</translation>
+    </message>
+    <message>
+        <source>帮助</source>
+        <translation>Справка</translation>
+    </message>
+    <message>
+        <source>关于</source>
+        <translation>О программе</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>网页连接已断开</source>
+        <translation>Веб-ссылка недоступна</translation>
+    </message>
+    <message>
+        <source>App 分享中 · %1 个地址</source>
+        <translation>Раздача в приложении · %1 IP</translation>
+    </message>
+</context>
+<context>
+    <name>Tray</name>
+    <message>
+        <source>显示主窗口</source>
+        <translation>Показать главное окно</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>Выйти</translation>
+    </message>
+</context>
+<context>
+    <name>VideoPreview</name>
+    <message>
+        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>Не удалось воспроизвести видео. Проверьте доступ к файлу и поддержку формата на устройстве.</translation>
+    </message>
+    <message>
+        <source>正在缓冲…</source>
+        <translation>Буферизация…</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Воспроизвести</translation>
+    </message>
+    <message>
+        <source>播放进度</source>
+        <translation>Позиция воспроизведения</translation>
+    </message>
+    <message>
+        <source>取消静音</source>
+        <translation>Включить звук</translation>
+    </message>
+    <message>
+        <source>静音</source>
+        <translation>Без звука</translation>
+    </message>
+    <message>
+        <source>音量</source>
+        <translation>Громкость</translation>
+    </message>
+</context>
+<context>
+    <name>WindowControls</name>
+    <message>
+        <source>最小化</source>
+        <translation>Свернуть</translation>
+    </message>
+    <message>
+        <source>还原</source>
+        <translation>Восстановить</translation>
+    </message>
+    <message>
+        <source>最大化</source>
+        <translation>Развернуть</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Закрыть</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Controller</name>
+    <message>
+        <source>未开始</source>
+        <translation>Не запущено</translation>
+    </message>
+    <message>
+        <source>剩余 %1:%2</source>
+        <translation>Осталось %1:%2</translation>
+    </message>
+    <message>
+        <source>已请求更新链接，原链接将失效</source>
+        <translation>Создаётся новая ссылка. Старая перестанет работать.</translation>
+    </message>
+    <message>
+        <source>有效期已更改，请使用新链接</source>
+        <translation>Срок изменён. Используйте новую ссылку.</translation>
+    </message>
+    <message>
+        <source>便签</source>
+        <translation>Заметка</translation>
+    </message>
+    <message>
+        <source>链接已复制</source>
+        <translation>Ссылка скопирована</translation>
+    </message>
+    <message>
+        <source>无法更改开机自启设置</source>
+        <translation>Не удалось изменить настройку автозапуска</translation>
+    </message>
+    <message>
+        <source>无法打开文件位置</source>
+        <translation>Не удалось открыть папку файла</translation>
+    </message>
+    <message>
+        <source>网页</source>
+        <translation>Браузер</translation>
+    </message>
+    <message>
+        <source>文本已复制</source>
+        <translation>Текст скопирован</translation>
+    </message>
+    <message>
+        <source>不会自动到期</source>
+        <translation>Без ограничения</translation>
+    </message>
+    <message>
+        <source>剩余 %1 天 %2 小时</source>
+        <translation>Ещё %1 дн. %2 ч</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查便签和目标路径</source>
+        <translation>Не удалось сохранить. Проверьте заметку и путь.</translation>
+    </message>
+    <message>
+        <source>便签已保存</source>
+        <translation>Заметка сохранена</translation>
+    </message>
+    <message>
+        <source>已另存到 %1</source>
+        <translation>Сохранено в %1</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Downloads</name>
+    <message>
+        <source>无法保存，请检查磁盘空间和目录权限</source>
+        <translation>Проверьте свободное место и права на запись.</translation>
+    </message>
+    <message>
+        <source>校验失败，请重新下载</source>
+        <translation>Ошибка проверки. Скачайте файл заново.</translation>
+    </message>
+    <message>
+        <source>另一个窗口正在下载该文件</source>
+        <translation>Файл загружается в другом окне.</translation>
+    </message>
+    <message>
+        <source>下载失败，分享已取消</source>
+        <translation>Ошибка загрузки. Доступ закрыт.</translation>
+    </message>
+    <message>
+        <source>无法打开文件位置</source>
+        <translation>Не удалось открыть папку файла</translation>
+    </message>
+    <message>
+        <source>文件已更改或无法移入回收站</source>
+        <translation>Файл изменён или его не удалось переместить в корзину</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Preview</name>
+    <message>
+        <source>文件过大，无法复制</source>
+        <translation>Файл слишком большой для копирования</translation>
+    </message>
+    <message>
+        <source>无法读取或复制文本</source>
+        <translation>Не удалось прочитать или скопировать текст</translation>
+    </message>
+</context>
+</TS>

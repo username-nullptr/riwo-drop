@@ -1,0 +1,1121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="ja_JP" sourcelanguage="zh_CN">
+<context>
+    <name>AboutSheet</name>
+    <message>
+        <source>桌面界面与网络通信，动态链接</source>
+        <translation>画面表示とネットワーク通信に動的リンク</translation>
+    </message>
+    <message>
+        <source>文件传输、实时通知与 SHA-256 校验</source>
+        <translation>ファイル転送、リアルタイム通知、SHA-256 検証</translation>
+    </message>
+    <message>
+        <source>为 Riwo 提供异步网络通信</source>
+        <translation>Riwo の非同期ネットワーク通信</translation>
+    </message>
+    <message>
+        <source>由 Project Nayuki 提供，用于生成分享二维码</source>
+        <translation>共有用 QR コードの生成（Project Nayuki 提供）</translation>
+    </message>
+    <message>
+        <source>返回</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>关于</source>
+        <translation>このアプリについて</translation>
+    </message>
+    <message>
+        <source>项目源码</source>
+        <translation>ソースコード</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>在同一网络内直接分享文件和文字便签。
+电脑可选择文件并断点续传，手机可扫码上传和下载。</source>
+        <translation>同じネットワークでファイルやメモを直接共有できます。パソコンではファイルの選択やダウンロードの再開ができ、スマートフォンでは QR コードからファイルを送受信できます。</translation>
+    </message>
+    <message>
+        <source>开源组件与许可</source>
+        <translation>オープンソースとライセンス</translation>
+    </message>
+    <message>
+        <source>本应用按 LGPLv3 动态链接 Qt。你可以替换兼容的 Qt 库，并为调试修改后的库进行逆向工程。</source>
+        <translation>このアプリは LGPLv3 に基づき Qt に動的リンクしています。互換性のある Qt ライブラリへの置き換えと、変更したライブラリのデバッグを目的とするリバースエンジニアリングが可能です。</translation>
+    </message>
+    <message>
+        <source>Qt 第三方声明</source>
+        <translation>Qt のサードパーティ通知</translation>
+    </message>
+</context>
+<context>
+    <name>AppSwitch</name>
+    <message>
+        <source>已开启</source>
+        <translation>オン</translation>
+    </message>
+    <message>
+        <source>已关闭</source>
+        <translation>オフ</translation>
+    </message>
+</context>
+<context>
+    <name>FilePane</name>
+    <message>
+        <source>等待确认</source>
+        <translation>確認待ち</translation>
+    </message>
+    <message>
+        <source>取消全选</source>
+        <translation>全選択を解除</translation>
+    </message>
+    <message>
+        <source>全选</source>
+        <translation>すべて選択</translation>
+    </message>
+    <message>
+        <source>已选 %1</source>
+        <translation>%1 件選択中</translation>
+    </message>
+    <message>
+        <source>多选</source>
+        <translation>複数選択</translation>
+    </message>
+    <message>
+        <source>全部下载至</source>
+        <translation>保存先を指定してすべてダウンロード</translation>
+    </message>
+    <message>
+        <source>复制</source>
+        <translation>コピー</translation>
+    </message>
+    <message>
+        <source>全部删除</source>
+        <translation>すべて削除</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>全部下载</source>
+        <translation>すべてダウンロード</translation>
+    </message>
+    <message>
+        <source>将所有页面中未下载的文件加入队列</source>
+        <translation>全ページの未ダウンロードのファイルをキューに追加</translation>
+    </message>
+    <message>
+        <source>传输中 %1 / %2</source>
+        <translation>転送中 %1 / %2</translation>
+    </message>
+    <message>
+        <source>排队中 · %1</source>
+        <translation>待機中 · %1</translation>
+    </message>
+    <message>
+        <source>等待重连</source>
+        <translation>再接続待ち</translation>
+    </message>
+    <message>
+        <source>传输记录</source>
+        <translation>転送履歴</translation>
+    </message>
+    <message>
+        <source>正在处理文件…</source>
+        <translation>ファイルを処理中…</translation>
+    </message>
+    <message>
+        <source>选择文件或新建文字便签，开始第一次分享</source>
+        <translation>ファイルを選ぶか、メモを作成して共有しましょう</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>名前を付けて保存</translation>
+    </message>
+    <message>
+        <source>本机分享</source>
+        <translation>この端末</translation>
+    </message>
+    <message>
+        <source>外部分享</source>
+        <translation>他の端末</translation>
+    </message>
+    <message>
+        <source>正在下载</source>
+        <translation>ダウンロード中</translation>
+    </message>
+    <message>
+        <source>已下载</source>
+        <translation>ダウンロード済み</translation>
+    </message>
+    <message>
+        <source>暂无本机分享</source>
+        <translation>共有中のファイルはありません</translation>
+    </message>
+    <message>
+        <source>暂无外部分享</source>
+        <translation>他の端末の共有はありません</translation>
+    </message>
+    <message>
+        <source>没有正在下载的文件</source>
+        <translation>ダウンロード中のファイルはありません</translation>
+    </message>
+    <message>
+        <source>暂无下载记录</source>
+        <translation>ダウンロード履歴はありません</translation>
+    </message>
+    <message>
+        <source>同一局域网内的分享会自动出现在这里</source>
+        <translation>同じネットワークの共有が自動的に表示されます</translation>
+    </message>
+    <message>
+        <source>已暂停</source>
+        <translation>一時停止中</translation>
+    </message>
+    <message>
+        <source>校验中</source>
+        <translation>検証中</translation>
+    </message>
+    <message>
+        <source>下载失败</source>
+        <translation>ダウンロード失敗</translation>
+    </message>
+    <message>
+        <source>未下载</source>
+        <translation>未取得</translation>
+    </message>
+    <message>
+        <source>暂停</source>
+        <translation>一時停止</translation>
+    </message>
+    <message>
+        <source>更多操作</source>
+        <translation>その他の操作</translation>
+    </message>
+    <message>
+        <source>下载</source>
+        <translation>ダウンロード</translation>
+    </message>
+    <message>
+        <source>下载至</source>
+        <translation>保存先を選択</translation>
+    </message>
+    <message>
+        <source>在资源管理器中打开</source>
+        <translation>ファイルの場所を開く</translation>
+    </message>
+    <message>
+        <source>取消分享</source>
+        <translation>共有を停止</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>删除记录</source>
+        <translation>履歴から削除</translation>
+    </message>
+    <message>
+        <source>继续下载</source>
+        <translation>ダウンロードを再開</translation>
+    </message>
+    <message>
+        <source>取消下载</source>
+        <translation>ダウンロードをキャンセル</translation>
+    </message>
+    <message>
+        <source>共 %1 项</source>
+        <translation>全 %1 件</translation>
+    </message>
+    <message>
+        <source>上一页</source>
+        <translation>前のページ</translation>
+    </message>
+    <message>
+        <source>下一页</source>
+        <translation>次のページ</translation>
+    </message>
+    <message>
+        <source>在线查看</source>
+        <translation>プレビュー</translation>
+    </message>
+    <message>
+        <source>复制便签</source>
+        <translation>メモをコピー</translation>
+    </message>
+    <message>
+        <source>复制文本</source>
+        <translation>テキストをコピー</translation>
+    </message>
+</context>
+<context>
+    <name>Hero</name>
+    <message>
+        <source>网络恢复后，对方即可下载</source>
+        <translation>接続が戻るとダウンロードできます</translation>
+    </message>
+    <message>
+        <source>拖放文件到这里</source>
+        <translation>ファイルをドロップ</translation>
+    </message>
+    <message>
+        <source>添加后，对方即可通过链接下载</source>
+        <translation>リンクからダウンロードできます</translation>
+    </message>
+    <message>
+        <source>选择文件</source>
+        <translation>ファイル選択</translation>
+    </message>
+    <message>
+        <source>文字便签</source>
+        <translation>メモ</translation>
+    </message>
+    <message>
+        <source>开启局域网分享后，对方即可下载</source>
+        <translation>LAN 共有を開始すると相手がダウンロードできます</translation>
+    </message>
+    <message>
+        <source>其他 App 仍可下载文件</source>
+        <translation>他のアプリからも引き続きダウンロードできます</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>对本批次后续所有重名文件执行相同操作</source>
+        <translation>今回のダウンロードで残りの同名ファイルにも同じ操作を適用する</translation>
+    </message>
+    <message>
+        <source>存在同名文件</source>
+        <translation>同名のファイルがあります</translation>
+    </message>
+    <message>
+        <source>覆盖</source>
+        <translation>上書き</translation>
+    </message>
+    <message>
+        <source>自动编号</source>
+        <translation>自動で連番を付ける</translation>
+    </message>
+    <message>
+        <source>全部删除</source>
+        <translation>すべて削除</translation>
+    </message>
+    <message>
+        <source>将所有页面中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>全ページのローカルコピー %1 件をゴミ箱に移動し、ダウンロード履歴から削除しますか？ 共有元のファイルは残ります。</translation>
+    </message>
+    <message>
+        <source>将选中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>選択したローカルコピー %1 件をゴミ箱に移動し、ダウンロード履歴から削除しますか？ 共有元のファイルは残ります。</translation>
+    </message>
+    <message>
+        <source>全部下载至</source>
+        <translation>保存先を指定してすべてダウンロード</translation>
+    </message>
+    <message>
+        <source>文件中转站</source>
+        <translation>ファイル共有</translation>
+    </message>
+    <message>
+        <source>使用 Riwo Drop</source>
+        <translation>Riwo Drop の使い方</translation>
+    </message>
+    <message>
+        <source>由 Riwo Core、System、Crypto、HTTP 和 WebSocket 驱动。</source>
+        <translation>Riwo Core、System、Crypto、HTTP、WebSocket を使用しています。</translation>
+    </message>
+    <message>
+        <source>确定</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>退出 Riwo Drop</source>
+        <translation>Riwo Drop を終了</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>終了</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>新建文字便签</source>
+        <translation>新しいメモ</translation>
+    </message>
+    <message>
+        <source>输入或粘贴文字，将作为 UTF-8 文本文件分享</source>
+        <translation>UTF-8 ファイルとして共有するテキストを入力または貼り付け</translation>
+    </message>
+    <message>
+        <source>添加到列表</source>
+        <translation>リストに追加</translation>
+    </message>
+    <message>
+        <source>未完成的下载将暂停。重新选择相同的文件和目录即可续传。</source>
+        <translation>未完了のダウンロードを一時停止します。同じファイルとフォルダーを選ぶと再開できます。</translation>
+    </message>
+    <message>
+        <source>确定退出吗？</source>
+        <translation>終了しますか？</translation>
+    </message>
+    <message>
+        <source>关于 Riwo Drop</source>
+        <translation>Riwo Drop について</translation>
+    </message>
+    <message>
+        <source>关闭窗口时</source>
+        <translation>ウィンドウを閉じるとき</translation>
+    </message>
+    <message>
+        <source>最小化到托盘后，分享和下载会在后台继续。应用会记住你的选择，可随时在设置中更改。</source>
+        <translation>トレイに最小化すると、共有とダウンロードはバックグラウンドで続行されます。選択した動作は保存され、設定でいつでも変更できます。</translation>
+    </message>
+    <message>
+        <source>直接退出</source>
+        <translation>終了する</translation>
+    </message>
+    <message>
+        <source>最小化到托盘</source>
+        <translation>トレイに最小化</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>拖入文件或按 Ctrl+O 选择文件，按 Ctrl+N 新建文字便签。本机分享会在重启后恢复，取消分享保留原文件。</source>
+        <translation>ファイルをドロップするか Ctrl+O で選択し、Ctrl+N でメモを作成します。再起動後も共有は復元されます。共有を停止しても元のファイルは残ります。</translation>
+    </message>
+    <message>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
+        <translation>LAN 共有では同じサブネットから直接閲覧・ダウンロードできます。スマートフォンで QR コードを読み取りウェブ版を開きます。通信は暗号化されないため、信頼できるネットワークでのみ使用してください。</translation>
+    </message>
+    <message>
+        <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
+        <translation>「他の端末」でファイルの右の … からダウンロードします。「ダウンロード中」で一時停止や再開ができます。共有停止後もダウンロード済みのコピーは残ります。</translation>
+    </message>
+    <message>
+        <source>仍有文件正在处理，退出会中断操作。确定退出吗？</source>
+        <translation>処理中のファイルがあります。中断して終了しますか？</translation>
+    </message>
+    <message>
+        <source>删除本地副本</source>
+        <translation>ローカルコピーを削除</translation>
+    </message>
+    <message>
+        <source>将 %1 移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>%1 をゴミ箱に移動して履歴を削除しますか？共有元のファイルは残ります。</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>添加到本机分享</source>
+        <translation>この端末から共有</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>名前を付けて保存</translation>
+    </message>
+    <message>
+        <source>下载至</source>
+        <translation>保存先を選択</translation>
+    </message>
+    <message>
+        <source>已另存到 %1</source>
+        <translation>%1 にコピーを保存しました</translation>
+    </message>
+    <message>
+        <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
+        <translation>テキスト、画像、動画をダブルクリックするか、「プレビュー」を選択して開きます。動画は自動的に再生されます。「ダウンロード中」でこれらのファイルをダブルクリックすると、ダウンロードを一時停止または再開できます。</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewSheet</name>
+    <message>
+        <source>适应窗口</source>
+        <translation>ウィンドウに合わせる</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>正在加载…</source>
+        <translation>読み込み中…</translation>
+    </message>
+    <message>
+        <source>文件或图片尺寸过大，无法预览</source>
+        <translation>ファイルまたは画像が大きすぎるためプレビューできません</translation>
+    </message>
+    <message>
+        <source>无法读取文件，文件可能已更改或分享已失效</source>
+        <translation>ファイルを読み込めません。ファイルが変更されたか、共有が終了した可能性があります。</translation>
+    </message>
+    <message>
+        <source>空文件</source>
+        <translation>空のファイル</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>全文をコピー</translation>
+    </message>
+    <message>
+        <source>缩小</source>
+        <translation>縮小</translation>
+    </message>
+    <message>
+        <source>放大</source>
+        <translation>拡大</translation>
+    </message>
+    <message>
+        <source>放弃未保存的修改？</source>
+        <translation>未保存の変更を破棄しますか？</translation>
+    </message>
+    <message>
+        <source>继续编辑</source>
+        <translation>編集を続ける</translation>
+    </message>
+    <message>
+        <source>放弃修改</source>
+        <translation>破棄</translation>
+    </message>
+    <message>
+        <source>保存</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>文件损坏或格式不受支持</source>
+        <translation>ファイルが破損しているか、形式がサポートされていません</translation>
+    </message>
+    <message>
+        <source>无法加载视频播放器</source>
+        <translation>動画プレーヤーを読み込めません</translation>
+    </message>
+</context>
+<context>
+    <name>Relay</name>
+    <message>
+        <source>链接已到期，分享已停止</source>
+        <translation>期限切れのため共有を停止しました</translation>
+    </message>
+    <message>
+        <source>已开启分享</source>
+        <translation>共有を開始しました</translation>
+    </message>
+    <message>
+        <source>开启分享失败</source>
+        <translation>共有を開始できませんでした</translation>
+    </message>
+    <message>
+        <source>接收页已连接</source>
+        <translation>受信ページが接続されました</translation>
+    </message>
+    <message>
+        <source>接收页已断开</source>
+        <translation>受信ページが切断されました</translation>
+    </message>
+    <message>
+        <source>已发送片段</source>
+        <translation>ファイルの一部を送信しました</translation>
+    </message>
+    <message>
+        <source>已发送</source>
+        <translation>送信しました</translation>
+    </message>
+    <message>
+        <source>已达到 256 个文件的上限</source>
+        <translation>ファイル数が上限の 256 件に達しました</translation>
+    </message>
+    <message>
+        <source>无法读取文件</source>
+        <translation>ファイルを読み取れません</translation>
+    </message>
+    <message>
+        <source>读取中断</source>
+        <translation>読み取りが中断されました</translation>
+    </message>
+    <message>
+        <source>临时磁盘空间不足或无法写入</source>
+        <translation>空き容量不足または一時ファイルの書き込みエラー</translation>
+    </message>
+    <message>
+        <source>已添加</source>
+        <translation>追加しました</translation>
+    </message>
+    <message>
+        <source>保存失败</source>
+        <translation>保存に失敗しました</translation>
+    </message>
+    <message>
+        <source>分享已停止</source>
+        <translation>共有を停止しました</translation>
+    </message>
+    <message>
+        <source>已允许对方上传文件</source>
+        <translation>アップロードを許可しました</translation>
+    </message>
+    <message>
+        <source>已关闭接收</source>
+        <translation>アップロードを無効にしました</translation>
+    </message>
+    <message>
+        <source>已移除</source>
+        <translation>削除しました</translation>
+    </message>
+    <message>
+        <source>已下载</source>
+        <translation>ダウンロード済み</translation>
+    </message>
+    <message>
+        <source>网页分享</source>
+        <translation>ウェブ共有</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>保存しました</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPage</name>
+    <message>
+        <source>文件传输</source>
+        <translation>ファイル転送</translation>
+    </message>
+    <message>
+        <source>最大同时下载数</source>
+        <translation>最大同時ダウンロード数</translation>
+    </message>
+    <message>
+        <source>减少并发数</source>
+        <translation>同時転送数を減らす</translation>
+    </message>
+    <message>
+        <source>增加并发数</source>
+        <translation>同時転送数を増やす</translation>
+    </message>
+    <message>
+        <source>每个客户端可同时下载 1–%1 个文件，上限根据本机逻辑核心数计算。</source>
+        <translation>クライアントごとに同時に 1～%1 件ダウンロードできます。上限はこの PC の論理コア数で決まります。</translation>
+    </message>
+    <message>
+        <source>网络</source>
+        <translation>ネットワーク</translation>
+    </message>
+    <message>
+        <source>传输限速</source>
+        <translation>転送速度の制限</translation>
+    </message>
+    <message>
+        <source>上传和下载各自共享此上限，0 表示不限速。</source>
+        <translation>アップロードとダウンロードの各方向で共有します。0 で無制限になります。</translation>
+    </message>
+    <message>
+        <source>分享链接</source>
+        <translation>共有リンク</translation>
+    </message>
+    <message>
+        <source>切换协议会生成新的分享链接</source>
+        <translation>プロトコルを切り替えると新しい共有リンクが生成されます</translation>
+    </message>
+    <message>
+        <source>启用 HTTPS</source>
+        <translation>HTTPS を有効にする</translation>
+    </message>
+    <message>
+        <source>启用 HTTP/2</source>
+        <translation>HTTP/2 を有効にする</translation>
+    </message>
+    <message>
+        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
+        <translation>自己署名証明書のためブラウザーに警告が表示される場合があります。</translation>
+    </message>
+    <message>
+        <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
+        <translation>HTTP/1.1 も利用できます。ブラウザーでは通常 HTTPS も有効にしてください。</translation>
+    </message>
+    <message>
+        <source>代理</source>
+        <translation>プロキシ</translation>
+    </message>
+    <message>
+        <source>跟随系统</source>
+        <translation>システム設定</translation>
+    </message>
+    <message>
+        <source>不使用代理</source>
+        <translation>使用しない</translation>
+    </message>
+    <message>
+        <source>代理主机</source>
+        <translation>プロキシホスト</translation>
+    </message>
+    <message>
+        <source>端口</source>
+        <translation>ポート</translation>
+    </message>
+    <message>
+        <source>请填写主机和端口，当前代理设置暂时保持不变。</source>
+        <translation>ホストとポートを入力すると新しい設定が適用されます。</translation>
+    </message>
+    <message>
+        <source>应用于桌面端新建的清单和文件请求。</source>
+        <translation>デスクトップ版で新たに取得する一覧とファイルに適用されます。</translation>
+    </message>
+    <message>
+        <source>返回</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>设置</source>
+        <translation>設定</translation>
+    </message>
+    <message>
+        <source>设置自动保存</source>
+        <translation>設定は自動的に保存されます</translation>
+    </message>
+    <message>
+        <source>设置保存失败</source>
+        <translation>設定を保存できませんでした</translation>
+    </message>
+    <message>
+        <source>常规</source>
+        <translation>一般</translation>
+    </message>
+    <message>
+        <source>风格</source>
+        <translation>スタイル</translation>
+    </message>
+    <message>
+        <source>白天</source>
+        <translation>昼</translation>
+    </message>
+    <message>
+        <source>晴空雪峰</source>
+        <translation>青空と雪山</translation>
+    </message>
+    <message>
+        <source>青野风车</source>
+        <translation>草原の風車</translation>
+    </message>
+    <message>
+        <source>樱花小镇</source>
+        <translation>桜の街</translation>
+    </message>
+    <message>
+        <source>碧海白帆</source>
+        <translation>白い帆</translation>
+    </message>
+    <message>
+        <source>黄昏</source>
+        <translation>夕暮れ</translation>
+    </message>
+    <message>
+        <source>赤沙落日</source>
+        <translation>砂丘の夕日</translation>
+    </message>
+    <message>
+        <source>紫岚山寺</source>
+        <translation>紫霞の山寺</translation>
+    </message>
+    <message>
+        <source>暮色长桥</source>
+        <translation>夕暮れの橋</translation>
+    </message>
+    <message>
+        <source>金穗田园</source>
+        <translation>黄金の麦畑</translation>
+    </message>
+    <message>
+        <source>夜晚</source>
+        <translation>夜</translation>
+    </message>
+    <message>
+        <source>银河星台</source>
+        <translation>銀河の天文台</translation>
+    </message>
+    <message>
+        <source>深海灯塔</source>
+        <translation>夜の灯台</translation>
+    </message>
+    <message>
+        <source>霓虹都市</source>
+        <translation>ネオン街</translation>
+    </message>
+    <message>
+        <source>极光松林</source>
+        <translation>オーロラの森</translation>
+    </message>
+    <message>
+        <source>开机自启</source>
+        <translation>Windows ログイン時に自動起動</translation>
+    </message>
+    <message>
+        <source>语言</source>
+        <translation>言語</translation>
+    </message>
+    <message>
+        <source>默认下载路径</source>
+        <translation>既定の保存先</translation>
+    </message>
+    <message>
+        <source>关闭窗口时</source>
+        <translation>ウィンドウを閉じるとき</translation>
+    </message>
+    <message>
+        <source>直接退出</source>
+        <translation>終了する</translation>
+    </message>
+    <message>
+        <source>最小化到托盘</source>
+        <translation>トレイに最小化</translation>
+    </message>
+    <message>
+        <source>更改目录</source>
+        <translation>フォルダー変更</translation>
+    </message>
+</context>
+<context>
+    <name>SharePanel</name>
+    <message>
+        <source>等待网络恢复，或重新选择地址</source>
+        <translation>ネットワークの復旧を待つか、アドレスを選び直してください</translation>
+    </message>
+    <message>
+        <source>停止分享</source>
+        <translation>共有を停止</translation>
+    </message>
+    <message>
+        <source>开始分享</source>
+        <translation>共有を開始</translation>
+    </message>
+    <message>
+        <source>%1 分钟</source>
+        <translation>%1 分</translation>
+    </message>
+    <message>
+        <source>%1 小时</source>
+        <translation>%1 時間</translation>
+    </message>
+    <message>
+        <source>重新生成链接，旧链接将失效</source>
+        <translation>リンクを再発行し、古いリンクを無効にします</translation>
+    </message>
+    <message>
+        <source>暂无可用链接</source>
+        <translation>有効なリンクはありません</translation>
+    </message>
+    <message>
+        <source>复制完整链接</source>
+        <translation>リンク全体をコピー</translation>
+    </message>
+    <message>
+        <source>链接有效期</source>
+        <translation>リンクの有効期限</translation>
+    </message>
+    <message>
+        <source>更改有效期会生成新链接</source>
+        <translation>有効期限を変更すると新しいリンクが作成されます</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>手机连接同一网络，扫码收发文件</source>
+        <translation>同じネットワークのスマホで読み取り、送受信</translation>
+    </message>
+    <message>
+        <source>手机扫码下载，上传已关闭</source>
+        <translation>読み取ってダウンロード（アップロード不可）</translation>
+    </message>
+    <message>
+        <source>打开网页版</source>
+        <translation>ウェブ版を開く</translation>
+    </message>
+    <message>
+        <source>永久</source>
+        <translation>無期限</translation>
+    </message>
+    <message>
+        <source>%1 天</source>
+        <translation>%1 日</translation>
+    </message>
+    <message>
+        <source>自定义有效期</source>
+        <translation>有効期間を指定</translation>
+    </message>
+    <message>
+        <source>分钟</source>
+        <translation>分</translation>
+    </message>
+    <message>
+        <source>小时</source>
+        <translation>時間</translation>
+    </message>
+    <message>
+        <source>天</source>
+        <translation>日</translation>
+    </message>
+    <message>
+        <source>应用</source>
+        <translation>適用</translation>
+    </message>
+    <message>
+        <source>网页链接</source>
+        <translation>ウェブリンク</translation>
+    </message>
+    <message>
+        <source>选择网页地址</source>
+        <translation>ウェブ用のアドレスを選択</translation>
+    </message>
+    <message>
+        <source>只选择网页地址，App 在所有直连局域网分享</source>
+        <translation>選択するのはウェブ用のアドレスです。アプリは直接接続されたすべての LAN で共有します。</translation>
+    </message>
+    <message>
+        <source>开启后，所有直连局域网的 App 均可下载</source>
+        <translation>共有を開始すると、接続中のすべての LAN のアプリからダウンロードできます。</translation>
+    </message>
+</context>
+<context>
+    <name>TopBar</name>
+    <message>
+        <source>以太网</source>
+        <translation>イーサネット</translation>
+    </message>
+    <message>
+        <source>移动网络</source>
+        <translation>モバイル回線</translation>
+    </message>
+    <message>
+        <source>局域网</source>
+        <translation>LAN</translation>
+    </message>
+    <message>
+        <source>%1 个可用地址</source>
+        <translation>利用可能なアドレス %1 件</translation>
+    </message>
+    <message>
+        <source>暂无可用网络</source>
+        <translation>利用可能なネットワークなし</translation>
+    </message>
+    <message>
+        <source>自动发现不可用</source>
+        <translation>自動検出不可</translation>
+    </message>
+    <message>
+        <source>分享网络已断开</source>
+        <translation>共有ネットワーク切断</translation>
+    </message>
+    <message>
+        <source>分享已停止</source>
+        <translation>共有停止中</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>接続数 %1</translation>
+    </message>
+    <message>
+        <source>菜单</source>
+        <translation>メニュー</translation>
+    </message>
+    <message>
+        <source>首选项</source>
+        <translation>環境設定</translation>
+    </message>
+    <message>
+        <source>帮助</source>
+        <translation>ヘルプ</translation>
+    </message>
+    <message>
+        <source>关于</source>
+        <translation>このアプリについて</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>終了</translation>
+    </message>
+    <message>
+        <source>网页连接已断开</source>
+        <translation>ウェブ接続が切れました</translation>
+    </message>
+    <message>
+        <source>App 分享中 · %1 个地址</source>
+        <translation>アプリで共有中 · %1 アドレス</translation>
+    </message>
+</context>
+<context>
+    <name>Tray</name>
+    <message>
+        <source>显示主窗口</source>
+        <translation>メインウィンドウを表示</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>終了</translation>
+    </message>
+</context>
+<context>
+    <name>VideoPreview</name>
+    <message>
+        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>動画を再生できません。共有が有効か、デバイスがこの形式に対応しているか確認してください。</translation>
+    </message>
+    <message>
+        <source>正在缓冲…</source>
+        <translation>バッファリング中…</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>再生</translation>
+    </message>
+    <message>
+        <source>播放进度</source>
+        <translation>再生位置</translation>
+    </message>
+    <message>
+        <source>取消静音</source>
+        <translation>ミュート解除</translation>
+    </message>
+    <message>
+        <source>静音</source>
+        <translation>ミュート</translation>
+    </message>
+    <message>
+        <source>音量</source>
+        <translation>音量</translation>
+    </message>
+</context>
+<context>
+    <name>WindowControls</name>
+    <message>
+        <source>最小化</source>
+        <translation>最小化</translation>
+    </message>
+    <message>
+        <source>还原</source>
+        <translation>元に戻す</translation>
+    </message>
+    <message>
+        <source>最大化</source>
+        <translation>最大化</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>閉じる</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Controller</name>
+    <message>
+        <source>未开始</source>
+        <translation>未開始</translation>
+    </message>
+    <message>
+        <source>剩余 %1:%2</source>
+        <translation>残り %1:%2</translation>
+    </message>
+    <message>
+        <source>已请求更新链接，原链接将失效</source>
+        <translation>リンクを再発行中です。古いリンクは無効になります</translation>
+    </message>
+    <message>
+        <source>有效期已更改，请使用新链接</source>
+        <translation>有効期限を変更しました。新しいリンクを使ってください</translation>
+    </message>
+    <message>
+        <source>便签</source>
+        <translation>メモ</translation>
+    </message>
+    <message>
+        <source>链接已复制</source>
+        <translation>リンクをコピーしました</translation>
+    </message>
+    <message>
+        <source>无法更改开机自启设置</source>
+        <translation>自動起動の設定を変更できませんでした</translation>
+    </message>
+    <message>
+        <source>无法打开文件位置</source>
+        <translation>保存場所を開けません</translation>
+    </message>
+    <message>
+        <source>网页</source>
+        <translation>ウェブ</translation>
+    </message>
+    <message>
+        <source>文本已复制</source>
+        <translation>テキストをコピーしました</translation>
+    </message>
+    <message>
+        <source>不会自动到期</source>
+        <translation>有効期限なし</translation>
+    </message>
+    <message>
+        <source>剩余 %1 天 %2 小时</source>
+        <translation>残り %1 日 %2 時間</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查便签和目标路径</source>
+        <translation>保存できません。メモと保存先を確認してください。</translation>
+    </message>
+    <message>
+        <source>便签已保存</source>
+        <translation>メモを保存しました</translation>
+    </message>
+    <message>
+        <source>已另存到 %1</source>
+        <translation>%1 に保存しました</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Downloads</name>
+    <message>
+        <source>无法保存，请检查磁盘空间和目录权限</source>
+        <translation>空き容量と保存先の権限を確認してください</translation>
+    </message>
+    <message>
+        <source>校验失败，请重新下载</source>
+        <translation>検証に失敗しました。再ダウンロードしてください</translation>
+    </message>
+    <message>
+        <source>另一个窗口正在下载该文件</source>
+        <translation>別のウィンドウでダウンロード中です</translation>
+    </message>
+    <message>
+        <source>下载失败，分享已取消</source>
+        <translation>共有が停止されたためダウンロードできません</translation>
+    </message>
+    <message>
+        <source>无法打开文件位置</source>
+        <translation>保存場所を開けません</translation>
+    </message>
+    <message>
+        <source>文件已更改或无法移入回收站</source>
+        <translation>ファイルが変更されたかゴミ箱に移動できません</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Preview</name>
+    <message>
+        <source>文件过大，无法复制</source>
+        <translation>ファイルが大きすぎてコピーできません</translation>
+    </message>
+    <message>
+        <source>无法读取或复制文本</source>
+        <translation>テキストの読み込みまたはコピーができません</translation>
+    </message>
+</context>
+</TS>

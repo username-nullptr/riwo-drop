@@ -1,0 +1,1122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="fr_FR" sourcelanguage="zh_CN">
+<context>
+    <name>AboutSheet</name>
+    <message>
+        <source>桌面界面与网络通信，动态链接</source>
+        <translation>Liaison dynamique pour l’interface et le réseau</translation>
+    </message>
+    <message>
+        <source>文件传输、实时通知与 SHA-256 校验</source>
+        <translation>Transferts, notifications en temps réel et vérification SHA-256</translation>
+    </message>
+    <message>
+        <source>为 Riwo 提供异步网络通信</source>
+        <translation>Communication réseau asynchrone pour Riwo</translation>
+    </message>
+    <message>
+        <source>由 Project Nayuki 提供，用于生成分享二维码</source>
+        <translation>Création des codes QR par Project Nayuki</translation>
+    </message>
+    <message>
+        <source>返回</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>关于</source>
+        <translation>À propos</translation>
+    </message>
+    <message>
+        <source>项目源码</source>
+        <translation>Code source</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <source>在同一网络内直接分享文件和文字便签。
+电脑可选择文件并断点续传，手机可扫码上传和下载。</source>
+        <translation>Partagez des fichiers et des notes sur le réseau local.
+Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur mobile, scannez le code QR pour envoyer ou recevoir des fichiers.</translation>
+    </message>
+    <message>
+        <source>开源组件与许可</source>
+        <translation>Composants libres et licences</translation>
+    </message>
+    <message>
+        <source>本应用按 LGPLv3 动态链接 Qt。你可以替换兼容的 Qt 库，并为调试修改后的库进行逆向工程。</source>
+        <translation>Cette application utilise Qt par liaison dynamique sous LGPLv3. Vous pouvez remplacer les bibliothèques Qt par des versions compatibles et procéder à l’ingénierie inverse pour déboguer les bibliothèques modifiées.</translation>
+    </message>
+    <message>
+        <source>Qt 第三方声明</source>
+        <translation>Mentions des tiers de Qt</translation>
+    </message>
+</context>
+<context>
+    <name>AppSwitch</name>
+    <message>
+        <source>已开启</source>
+        <translation>Activé</translation>
+    </message>
+    <message>
+        <source>已关闭</source>
+        <translation>Désactivé</translation>
+    </message>
+</context>
+<context>
+    <name>FilePane</name>
+    <message>
+        <source>等待确认</source>
+        <translation>En attente de confirmation</translation>
+    </message>
+    <message>
+        <source>取消全选</source>
+        <translation>Tout désélectionner</translation>
+    </message>
+    <message>
+        <source>全选</source>
+        <translation>Tout sélectionner</translation>
+    </message>
+    <message>
+        <source>已选 %1</source>
+        <translation>Sélection : %1</translation>
+    </message>
+    <message>
+        <source>多选</source>
+        <translation>Sélectionner</translation>
+    </message>
+    <message>
+        <source>全部下载至</source>
+        <translation>Tout télécharger dans…</translation>
+    </message>
+    <message>
+        <source>复制</source>
+        <translation>Copier</translation>
+    </message>
+    <message>
+        <source>全部删除</source>
+        <translation>Tout supprimer</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>全部下载</source>
+        <translation>Tout télécharger</translation>
+    </message>
+    <message>
+        <source>将所有页面中未下载的文件加入队列</source>
+        <translation>Mettre en attente les fichiers non téléchargés de toutes les pages</translation>
+    </message>
+    <message>
+        <source>传输中 %1 / %2</source>
+        <translation>En cours %1 / %2</translation>
+    </message>
+    <message>
+        <source>排队中 · %1</source>
+        <translation>En attente · %1</translation>
+    </message>
+    <message>
+        <source>等待重连</source>
+        <translation>En attente de reconnexion</translation>
+    </message>
+    <message>
+        <source>传输记录</source>
+        <translation>Historique des transferts</translation>
+    </message>
+    <message>
+        <source>正在处理文件…</source>
+        <translation>Traitement des fichiers…</translation>
+    </message>
+    <message>
+        <source>选择文件或新建文字便签，开始第一次分享</source>
+        <translation>Choisissez des fichiers ou créez une note à partager</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Enregistrer sous</translation>
+    </message>
+    <message>
+        <source>本机分享</source>
+        <translation>Local</translation>
+    </message>
+    <message>
+        <source>外部分享</source>
+        <translation>Réseau</translation>
+    </message>
+    <message>
+        <source>正在下载</source>
+        <translation>En cours</translation>
+    </message>
+    <message>
+        <source>已下载</source>
+        <translation>Terminés</translation>
+    </message>
+    <message>
+        <source>暂无本机分享</source>
+        <translation>Aucun partage local</translation>
+    </message>
+    <message>
+        <source>暂无外部分享</source>
+        <translation>Aucun partage sur le réseau</translation>
+    </message>
+    <message>
+        <source>没有正在下载的文件</source>
+        <translation>Aucun téléchargement en cours</translation>
+    </message>
+    <message>
+        <source>暂无下载记录</source>
+        <translation>Aucun téléchargement terminé</translation>
+    </message>
+    <message>
+        <source>同一局域网内的分享会自动出现在这里</source>
+        <translation>Les partages du réseau local s’affichent ici automatiquement</translation>
+    </message>
+    <message>
+        <source>已暂停</source>
+        <translation>En pause</translation>
+    </message>
+    <message>
+        <source>校验中</source>
+        <translation>Vérification</translation>
+    </message>
+    <message>
+        <source>下载失败</source>
+        <translation>Échec du téléchargement</translation>
+    </message>
+    <message>
+        <source>未下载</source>
+        <translation>Non téléchargé</translation>
+    </message>
+    <message>
+        <source>暂停</source>
+        <translation>Suspendre</translation>
+    </message>
+    <message>
+        <source>更多操作</source>
+        <translation>Autres actions</translation>
+    </message>
+    <message>
+        <source>下载</source>
+        <translation>Télécharger</translation>
+    </message>
+    <message>
+        <source>下载至</source>
+        <translation>Télécharger dans…</translation>
+    </message>
+    <message>
+        <source>在资源管理器中打开</source>
+        <translation>Ouvrir dans l’Explorateur</translation>
+    </message>
+    <message>
+        <source>取消分享</source>
+        <translation>Arrêter le partage</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>Supprimer</translation>
+    </message>
+    <message>
+        <source>删除记录</source>
+        <translation>Retirer de l’historique</translation>
+    </message>
+    <message>
+        <source>继续下载</source>
+        <translation>Reprendre</translation>
+    </message>
+    <message>
+        <source>取消下载</source>
+        <translation>Annuler le téléchargement</translation>
+    </message>
+    <message>
+        <source>共 %1 项</source>
+        <translation>Total : %1</translation>
+    </message>
+    <message>
+        <source>上一页</source>
+        <translation>Page précédente</translation>
+    </message>
+    <message>
+        <source>下一页</source>
+        <translation>Page suivante</translation>
+    </message>
+    <message>
+        <source>在线查看</source>
+        <translation>Aperçu en ligne</translation>
+    </message>
+    <message>
+        <source>复制便签</source>
+        <translation>Copier la note</translation>
+    </message>
+    <message>
+        <source>复制文本</source>
+        <translation>Copier le texte</translation>
+    </message>
+</context>
+<context>
+    <name>Hero</name>
+    <message>
+        <source>网络恢复后，对方即可下载</source>
+        <translation>Téléchargement possible dès le retour du réseau</translation>
+    </message>
+    <message>
+        <source>拖放文件到这里</source>
+        <translation>Déposez vos fichiers</translation>
+    </message>
+    <message>
+        <source>添加后，对方即可通过链接下载</source>
+        <translation>Partage par lien</translation>
+    </message>
+    <message>
+        <source>选择文件</source>
+        <translation>Choisir les fichiers</translation>
+    </message>
+    <message>
+        <source>文字便签</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>开启局域网分享后，对方即可下载</source>
+        <translation>Activez le partage en réseau</translation>
+    </message>
+    <message>
+        <source>其他 App 仍可下载文件</source>
+        <translation>Les autres applis peuvent encore télécharger</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>对本批次后续所有重名文件执行相同操作</source>
+        <translation>Appliquer à tous les autres conflits de noms de ce lot</translation>
+    </message>
+    <message>
+        <source>存在同名文件</source>
+        <translation>Un fichier du même nom existe déjà</translation>
+    </message>
+    <message>
+        <source>覆盖</source>
+        <translation>Remplacer</translation>
+    </message>
+    <message>
+        <source>自动编号</source>
+        <translation>Numéroter automatiquement</translation>
+    </message>
+    <message>
+        <source>全部删除</source>
+        <translation>Tout supprimer</translation>
+    </message>
+    <message>
+        <source>将所有页面中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>Mettre à la corbeille les %1 copies locales de toutes les pages et les retirer de l’historique ? Les originaux seront conservés.</translation>
+    </message>
+    <message>
+        <source>将选中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>Mettre à la corbeille les %1 copies locales sélectionnées et les retirer de l’historique ? Les originaux seront conservés.</translation>
+    </message>
+    <message>
+        <source>全部下载至</source>
+        <translation>Tout télécharger dans…</translation>
+    </message>
+    <message>
+        <source>文件中转站</source>
+        <translation>Partage de fichiers</translation>
+    </message>
+    <message>
+        <source>使用 Riwo Drop</source>
+        <translation>Utiliser Riwo Drop</translation>
+    </message>
+    <message>
+        <source>由 Riwo Core、System、Crypto、HTTP 和 WebSocket 驱动。</source>
+        <translation>Avec Riwo Core, System, Crypto, HTTP et WebSocket.</translation>
+    </message>
+    <message>
+        <source>确定</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>退出 Riwo Drop</source>
+        <translation>Quitter Riwo Drop</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>Quitter</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>新建文字便签</source>
+        <translation>Nouvelle note</translation>
+    </message>
+    <message>
+        <source>输入或粘贴文字，将作为 UTF-8 文本文件分享</source>
+        <translation>Saisissez ou collez le texte à partager dans un fichier UTF-8</translation>
+    </message>
+    <message>
+        <source>添加到列表</source>
+        <translation>Ajouter à la liste</translation>
+    </message>
+    <message>
+        <source>未完成的下载将暂停。重新选择相同的文件和目录即可续传。</source>
+        <translation>Les téléchargements en cours seront suspendus. Sélectionnez les mêmes fichiers et dossiers pour les reprendre.</translation>
+    </message>
+    <message>
+        <source>确定退出吗？</source>
+        <translation>Voulez-vous quitter l’application ?</translation>
+    </message>
+    <message>
+        <source>关于 Riwo Drop</source>
+        <translation>À propos de Riwo Drop</translation>
+    </message>
+    <message>
+        <source>关闭窗口时</source>
+        <translation>À la fermeture de la fenêtre</translation>
+    </message>
+    <message>
+        <source>最小化到托盘后，分享和下载会在后台继续。应用会记住你的选择，可随时在设置中更改。</source>
+        <translation>Le partage et les téléchargements continuent en arrière-plan si vous réduisez l’application dans la zone de notification. Votre choix sera enregistré et pourra être modifié dans les paramètres.</translation>
+    </message>
+    <message>
+        <source>直接退出</source>
+        <translation>Quitter</translation>
+    </message>
+    <message>
+        <source>最小化到托盘</source>
+        <translation>Réduire dans la zone de notification</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <source>拖入文件或按 Ctrl+O 选择文件，按 Ctrl+N 新建文字便签。本机分享会在重启后恢复，取消分享保留原文件。</source>
+        <translation>Déposez des fichiers ou utilisez Ctrl+O pour les choisir et Ctrl+N pour créer une note. Les partages locaux sont restaurés au redémarrage. Arrêter le partage conserve les originaux.</translation>
+    </message>
+    <message>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
+        <translation>Une fois le partage activé, les appareils du même sous-réseau peuvent voir et télécharger les fichiers. Scannez le code QR sur mobile pour ouvrir le client web. Les transferts ne sont pas chiffrés, utilisez uniquement un réseau de confiance.</translation>
+    </message>
+    <message>
+        <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
+        <translation>Dans « Réseau », cliquez sur … à côté du fichier pour le télécharger. Utilisez « En cours » pour suspendre ou reprendre. Les copies locales restent dans « Terminés » après la fin du partage.</translation>
+    </message>
+    <message>
+        <source>仍有文件正在处理，退出会中断操作。确定退出吗？</source>
+        <translation>Quitter interrompra le traitement des fichiers en cours. Voulez-vous quitter ?</translation>
+    </message>
+    <message>
+        <source>删除本地副本</source>
+        <translation>Supprimer la copie locale</translation>
+    </message>
+    <message>
+        <source>将 %1 移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>Mettre %1 à la corbeille et le retirer de l’historique ? L’original sera conservé.</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>Supprimer</translation>
+    </message>
+    <message>
+        <source>添加到本机分享</source>
+        <translation>Partager localement</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Enregistrer sous</translation>
+    </message>
+    <message>
+        <source>下载至</source>
+        <translation>Télécharger dans…</translation>
+    </message>
+    <message>
+        <source>已另存到 %1</source>
+        <translation>Enregistré dans %1</translation>
+    </message>
+    <message>
+        <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
+        <translation>Double-cliquez sur un texte, une image ou une vidéo ou choisissez « Aperçu en ligne ». Les vidéos démarrent automatiquement. Dans « En cours », un double clic suspend ou reprend le téléchargement.</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewSheet</name>
+    <message>
+        <source>适应窗口</source>
+        <translation>Adapter à la fenêtre</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <source>正在加载…</source>
+        <translation>Chargement…</translation>
+    </message>
+    <message>
+        <source>文件或图片尺寸过大，无法预览</source>
+        <translation>Fichier ou image trop volumineux pour l’aperçu</translation>
+    </message>
+    <message>
+        <source>无法读取文件，文件可能已更改或分享已失效</source>
+        <translation>Lecture impossible. Le fichier a peut-être changé ou le partage a expiré.</translation>
+    </message>
+    <message>
+        <source>空文件</source>
+        <translation>Fichier vide</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>Copier tout le texte</translation>
+    </message>
+    <message>
+        <source>缩小</source>
+        <translation>Réduire</translation>
+    </message>
+    <message>
+        <source>放大</source>
+        <translation>Agrandir</translation>
+    </message>
+    <message>
+        <source>放弃未保存的修改？</source>
+        <translation>Ignorer les modifications non enregistrées ?</translation>
+    </message>
+    <message>
+        <source>继续编辑</source>
+        <translation>Continuer à modifier</translation>
+    </message>
+    <message>
+        <source>放弃修改</source>
+        <translation>Ignorer</translation>
+    </message>
+    <message>
+        <source>保存</source>
+        <translation>Enregistrer</translation>
+    </message>
+    <message>
+        <source>文件损坏或格式不受支持</source>
+        <translation>Fichier endommagé ou format non pris en charge</translation>
+    </message>
+    <message>
+        <source>无法加载视频播放器</source>
+        <translation>Impossible de charger le lecteur vidéo</translation>
+    </message>
+</context>
+<context>
+    <name>Relay</name>
+    <message>
+        <source>链接已到期，分享已停止</source>
+        <translation>Lien expiré, partage arrêté</translation>
+    </message>
+    <message>
+        <source>已开启分享</source>
+        <translation>Partage démarré</translation>
+    </message>
+    <message>
+        <source>开启分享失败</source>
+        <translation>Impossible de lancer le partage</translation>
+    </message>
+    <message>
+        <source>接收页已连接</source>
+        <translation>Client web connecté</translation>
+    </message>
+    <message>
+        <source>接收页已断开</source>
+        <translation>Client web déconnecté</translation>
+    </message>
+    <message>
+        <source>已发送片段</source>
+        <translation>Fragment envoyé</translation>
+    </message>
+    <message>
+        <source>已发送</source>
+        <translation>Envoyé</translation>
+    </message>
+    <message>
+        <source>已达到 256 个文件的上限</source>
+        <translation>Limite de 256 fichiers atteinte</translation>
+    </message>
+    <message>
+        <source>无法读取文件</source>
+        <translation>Impossible de lire le fichier</translation>
+    </message>
+    <message>
+        <source>读取中断</source>
+        <translation>Lecture interrompue</translation>
+    </message>
+    <message>
+        <source>临时磁盘空间不足或无法写入</source>
+        <translation>Espace temporaire insuffisant ou écriture impossible</translation>
+    </message>
+    <message>
+        <source>已添加</source>
+        <translation>Ajouté</translation>
+    </message>
+    <message>
+        <source>保存失败</source>
+        <translation>Échec de l’enregistrement</translation>
+    </message>
+    <message>
+        <source>分享已停止</source>
+        <translation>Partage arrêté</translation>
+    </message>
+    <message>
+        <source>已允许对方上传文件</source>
+        <translation>Envois autorisés</translation>
+    </message>
+    <message>
+        <source>已关闭接收</source>
+        <translation>Réception désactivée</translation>
+    </message>
+    <message>
+        <source>已移除</source>
+        <translation>Retiré</translation>
+    </message>
+    <message>
+        <source>已下载</source>
+        <translation>Terminés</translation>
+    </message>
+    <message>
+        <source>网页分享</source>
+        <translation>Partage web</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Enregistré</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPage</name>
+    <message>
+        <source>文件传输</source>
+        <translation>Transfert de fichiers</translation>
+    </message>
+    <message>
+        <source>最大同时下载数</source>
+        <translation>Téléchargements simultanés</translation>
+    </message>
+    <message>
+        <source>减少并发数</source>
+        <translation>Réduire le nombre de téléchargements</translation>
+    </message>
+    <message>
+        <source>增加并发数</source>
+        <translation>Augmenter le nombre de téléchargements</translation>
+    </message>
+    <message>
+        <source>每个客户端可同时下载 1–%1 个文件，上限根据本机逻辑核心数计算。</source>
+        <translation>Chaque client peut télécharger de 1 à %1 fichiers à la fois. La limite dépend du nombre de cœurs logiques de cet appareil.</translation>
+    </message>
+    <message>
+        <source>网络</source>
+        <translation>Réseau</translation>
+    </message>
+    <message>
+        <source>传输限速</source>
+        <translation>Débit maximal</translation>
+    </message>
+    <message>
+        <source>上传和下载各自共享此上限，0 表示不限速。</source>
+        <translation>Limite commune à tous les envois et, séparément, à tous les téléchargements. 0 pour un débit illimité.</translation>
+    </message>
+    <message>
+        <source>分享链接</source>
+        <translation>Lien de partage</translation>
+    </message>
+    <message>
+        <source>切换协议会生成新的分享链接</source>
+        <translation>Changer de protocole crée un nouveau lien</translation>
+    </message>
+    <message>
+        <source>启用 HTTPS</source>
+        <translation>Activer HTTPS</translation>
+    </message>
+    <message>
+        <source>启用 HTTP/2</source>
+        <translation>Activer HTTP/2</translation>
+    </message>
+    <message>
+        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
+        <translation>Le certificat autosigné peut déclencher un avertissement dans le navigateur.</translation>
+    </message>
+    <message>
+        <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
+        <translation>Compatible HTTP/1.1. La plupart des navigateurs exigent aussi HTTPS.</translation>
+    </message>
+    <message>
+        <source>代理</source>
+        <translation>Proxy</translation>
+    </message>
+    <message>
+        <source>跟随系统</source>
+        <translation>Du système</translation>
+    </message>
+    <message>
+        <source>不使用代理</source>
+        <translation>Sans proxy</translation>
+    </message>
+    <message>
+        <source>代理主机</source>
+        <translation>Hôte du proxy</translation>
+    </message>
+    <message>
+        <source>端口</source>
+        <translation>Port</translation>
+    </message>
+    <message>
+        <source>请填写主机和端口，当前代理设置暂时保持不变。</source>
+        <translation>Indiquez l’hôte et le port. Le proxy actuel reste actif en attendant.</translation>
+    </message>
+    <message>
+        <source>应用于桌面端新建的清单和文件请求。</source>
+        <translation>S’applique aux nouvelles demandes de listes et de fichiers du client de bureau.</translation>
+    </message>
+    <message>
+        <source>返回</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>设置</source>
+        <translation>Paramètres</translation>
+    </message>
+    <message>
+        <source>设置自动保存</source>
+        <translation>Enregistrement automatique</translation>
+    </message>
+    <message>
+        <source>设置保存失败</source>
+        <translation>Échec de l’enregistrement</translation>
+    </message>
+    <message>
+        <source>常规</source>
+        <translation>Général</translation>
+    </message>
+    <message>
+        <source>风格</source>
+        <translation>Style</translation>
+    </message>
+    <message>
+        <source>白天</source>
+        <translation>Jour</translation>
+    </message>
+    <message>
+        <source>晴空雪峰</source>
+        <translation>Sommets enneigés</translation>
+    </message>
+    <message>
+        <source>青野风车</source>
+        <translation>Moulins des prés</translation>
+    </message>
+    <message>
+        <source>樱花小镇</source>
+        <translation>Cerisiers en fleurs</translation>
+    </message>
+    <message>
+        <source>碧海白帆</source>
+        <translation>Voiles blanches</translation>
+    </message>
+    <message>
+        <source>黄昏</source>
+        <translation>Crépuscule</translation>
+    </message>
+    <message>
+        <source>赤沙落日</source>
+        <translation>Dunes rouges</translation>
+    </message>
+    <message>
+        <source>紫岚山寺</source>
+        <translation>Temple brumeux</translation>
+    </message>
+    <message>
+        <source>暮色长桥</source>
+        <translation>Pont au couchant</translation>
+    </message>
+    <message>
+        <source>金穗田园</source>
+        <translation>Champs dorés</translation>
+    </message>
+    <message>
+        <source>夜晚</source>
+        <translation>Nuit</translation>
+    </message>
+    <message>
+        <source>银河星台</source>
+        <translation>Observatoire</translation>
+    </message>
+    <message>
+        <source>深海灯塔</source>
+        <translation>Phare du large</translation>
+    </message>
+    <message>
+        <source>霓虹都市</source>
+        <translation>Ville néon</translation>
+    </message>
+    <message>
+        <source>极光松林</source>
+        <translation>Aurore boréale</translation>
+    </message>
+    <message>
+        <source>开机自启</source>
+        <translation>Lancer au démarrage de Windows</translation>
+    </message>
+    <message>
+        <source>语言</source>
+        <translation>Langue</translation>
+    </message>
+    <message>
+        <source>默认下载路径</source>
+        <translation>Dossier de téléchargement par défaut</translation>
+    </message>
+    <message>
+        <source>关闭窗口时</source>
+        <translation>À la fermeture de la fenêtre</translation>
+    </message>
+    <message>
+        <source>直接退出</source>
+        <translation>Quitter</translation>
+    </message>
+    <message>
+        <source>最小化到托盘</source>
+        <translation>Réduire dans la zone de notification</translation>
+    </message>
+    <message>
+        <source>更改目录</source>
+        <translation>Changer de dossier</translation>
+    </message>
+</context>
+<context>
+    <name>SharePanel</name>
+    <message>
+        <source>等待网络恢复，或重新选择地址</source>
+        <translation>Attendez le retour du réseau ou changez d’adresse</translation>
+    </message>
+    <message>
+        <source>停止分享</source>
+        <translation>Arrêter</translation>
+    </message>
+    <message>
+        <source>开始分享</source>
+        <translation>Partager</translation>
+    </message>
+    <message>
+        <source>%1 分钟</source>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <source>%1 小时</source>
+        <translation>%1 h</translation>
+    </message>
+    <message>
+        <source>重新生成链接，旧链接将失效</source>
+        <translation>Créer un lien et désactiver l’ancien</translation>
+    </message>
+    <message>
+        <source>暂无可用链接</source>
+        <translation>Aucun lien disponible</translation>
+    </message>
+    <message>
+        <source>复制完整链接</source>
+        <translation>Copier le lien complet</translation>
+    </message>
+    <message>
+        <source>链接有效期</source>
+        <translation>Durée du lien</translation>
+    </message>
+    <message>
+        <source>更改有效期会生成新链接</source>
+        <translation>Modifier la durée crée un nouveau lien</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <source>手机连接同一网络，扫码收发文件</source>
+        <translation>Sur le même réseau, scannez pour échanger des fichiers</translation>
+    </message>
+    <message>
+        <source>手机扫码下载，上传已关闭</source>
+        <translation>Scannez pour télécharger. Envoi désactivé</translation>
+    </message>
+    <message>
+        <source>打开网页版</source>
+        <translation>Ouvrir le client web</translation>
+    </message>
+    <message>
+        <source>永久</source>
+        <translation>Sans limite</translation>
+    </message>
+    <message>
+        <source>%1 天</source>
+        <translation>%1 j</translation>
+    </message>
+    <message>
+        <source>自定义有效期</source>
+        <translation>Durée personnalisée</translation>
+    </message>
+    <message>
+        <source>分钟</source>
+        <translation>Minutes</translation>
+    </message>
+    <message>
+        <source>小时</source>
+        <translation>Heures</translation>
+    </message>
+    <message>
+        <source>天</source>
+        <translation>Jours</translation>
+    </message>
+    <message>
+        <source>应用</source>
+        <translation>Appliquer</translation>
+    </message>
+    <message>
+        <source>网页链接</source>
+        <translation>Lien web</translation>
+    </message>
+    <message>
+        <source>选择网页地址</source>
+        <translation>Choisir une adresse web</translation>
+    </message>
+    <message>
+        <source>只选择网页地址，App 在所有直连局域网分享</source>
+        <translation>Ce choix concerne le Web. L’appli partage sur tous les réseaux locaux connectés.</translation>
+    </message>
+    <message>
+        <source>开启后，所有直连局域网的 App 均可下载</source>
+        <translation>Une fois le partage activé, les applis de tous les réseaux locaux connectés peuvent télécharger les fichiers.</translation>
+    </message>
+</context>
+<context>
+    <name>TopBar</name>
+    <message>
+        <source>以太网</source>
+        <translation>Ethernet</translation>
+    </message>
+    <message>
+        <source>移动网络</source>
+        <translation>Réseau mobile</translation>
+    </message>
+    <message>
+        <source>局域网</source>
+        <translation>Réseau local</translation>
+    </message>
+    <message>
+        <source>%1 个可用地址</source>
+        <translation>%1 adresses disponibles</translation>
+    </message>
+    <message>
+        <source>暂无可用网络</source>
+        <translation>Aucun réseau disponible</translation>
+    </message>
+    <message>
+        <source>自动发现不可用</source>
+        <translation>Détection indisponible</translation>
+    </message>
+    <message>
+        <source>分享网络已断开</source>
+        <translation>Réseau déconnecté</translation>
+    </message>
+    <message>
+        <source>分享已停止</source>
+        <translation>Partage arrêté</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>Connexions : %1</translation>
+    </message>
+    <message>
+        <source>菜单</source>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <source>首选项</source>
+        <translation>Préférences</translation>
+    </message>
+    <message>
+        <source>帮助</source>
+        <translation>Aide</translation>
+    </message>
+    <message>
+        <source>关于</source>
+        <translation>À propos</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>Quitter</translation>
+    </message>
+    <message>
+        <source>网页连接已断开</source>
+        <translation>Lien web hors ligne</translation>
+    </message>
+    <message>
+        <source>App 分享中 · %1 个地址</source>
+        <translation>Partage dans l’appli · %1 IP</translation>
+    </message>
+</context>
+<context>
+    <name>Tray</name>
+    <message>
+        <source>显示主窗口</source>
+        <translation>Afficher la fenêtre principale</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>Quitter</translation>
+    </message>
+</context>
+<context>
+    <name>VideoPreview</name>
+    <message>
+        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>Lecture impossible. Vérifiez le partage et la prise en charge du format vidéo.</translation>
+    </message>
+    <message>
+        <source>正在缓冲…</source>
+        <translation>Mise en mémoire tampon…</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Lire</translation>
+    </message>
+    <message>
+        <source>播放进度</source>
+        <translation>Progression de la lecture</translation>
+    </message>
+    <message>
+        <source>取消静音</source>
+        <translation>Réactiver le son</translation>
+    </message>
+    <message>
+        <source>静音</source>
+        <translation>Couper le son</translation>
+    </message>
+    <message>
+        <source>音量</source>
+        <translation>Volume</translation>
+    </message>
+</context>
+<context>
+    <name>WindowControls</name>
+    <message>
+        <source>最小化</source>
+        <translation>Réduire</translation>
+    </message>
+    <message>
+        <source>还原</source>
+        <translation>Restaurer</translation>
+    </message>
+    <message>
+        <source>最大化</source>
+        <translation>Agrandir</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Fermer</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Controller</name>
+    <message>
+        <source>未开始</source>
+        <translation>Non démarré</translation>
+    </message>
+    <message>
+        <source>剩余 %1:%2</source>
+        <translation>Reste %1:%2</translation>
+    </message>
+    <message>
+        <source>已请求更新链接，原链接将失效</source>
+        <translation>Nouveau lien demandé. L’ancien sera désactivé.</translation>
+    </message>
+    <message>
+        <source>有效期已更改，请使用新链接</source>
+        <translation>Durée modifiée. Utilisez le nouveau lien.</translation>
+    </message>
+    <message>
+        <source>便签</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>链接已复制</source>
+        <translation>Lien copié</translation>
+    </message>
+    <message>
+        <source>无法更改开机自启设置</source>
+        <translation>Impossible de modifier le démarrage automatique</translation>
+    </message>
+    <message>
+        <source>无法打开文件位置</source>
+        <translation>Impossible d’ouvrir le dossier du fichier</translation>
+    </message>
+    <message>
+        <source>网页</source>
+        <translation>Web</translation>
+    </message>
+    <message>
+        <source>文本已复制</source>
+        <translation>Texte copié</translation>
+    </message>
+    <message>
+        <source>不会自动到期</source>
+        <translation>Sans expiration automatique</translation>
+    </message>
+    <message>
+        <source>剩余 %1 天 %2 小时</source>
+        <translation>Reste %1 j %2 h</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查便签和目标路径</source>
+        <translation>Enregistrement impossible. Vérifiez la note et le chemin de destination.</translation>
+    </message>
+    <message>
+        <source>便签已保存</source>
+        <translation>Note enregistrée</translation>
+    </message>
+    <message>
+        <source>已另存到 %1</source>
+        <translation>Enregistré dans %1</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Downloads</name>
+    <message>
+        <source>无法保存，请检查磁盘空间和目录权限</source>
+        <translation>Enregistrement impossible. Vérifiez l’espace disque et les droits du dossier.</translation>
+    </message>
+    <message>
+        <source>校验失败，请重新下载</source>
+        <translation>Échec de la vérification. Téléchargez à nouveau le fichier.</translation>
+    </message>
+    <message>
+        <source>另一个窗口正在下载该文件</source>
+        <translation>Ce fichier est en cours de téléchargement dans une autre fenêtre</translation>
+    </message>
+    <message>
+        <source>下载失败，分享已取消</source>
+        <translation>Échec du téléchargement. Le partage a été arrêté.</translation>
+    </message>
+    <message>
+        <source>无法打开文件位置</source>
+        <translation>Impossible d’ouvrir le dossier du fichier</translation>
+    </message>
+    <message>
+        <source>文件已更改或无法移入回收站</source>
+        <translation>Le fichier a changé ou ne peut pas être mis à la corbeille</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Preview</name>
+    <message>
+        <source>文件过大，无法复制</source>
+        <translation>Fichier trop volumineux pour la copie</translation>
+    </message>
+    <message>
+        <source>无法读取或复制文本</source>
+        <translation>Impossible de lire ou de copier le texte</translation>
+    </message>
+</context>
+</TS>

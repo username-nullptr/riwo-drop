@@ -1,0 +1,2116 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" id="theme-color">
+<link rel="icon" href="data:,">
+<title>Riwo Drop · 文件传输</title>
+<script>
+function applyTheme(theme) {
+  const root = document.documentElement;
+  if (!theme || !theme.name || root.dataset.theme === theme.name) return;
+  root.dataset.theme = theme.name;
+  root.dataset.dark = String(theme.dark);
+  root.style.colorScheme = theme.dark ? 'dark' : 'light';
+  for (const [key, value] of Object.entries(theme)) {
+    if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value))
+      root.style.setProperty('--'+key, value);
+  }
+  root.style.setProperty('--success', theme.dark ? '#77e4c0' : '#097053');
+  root.style.setProperty('--error', theme.dark ? '#ff9fae' : '#a12741');
+  document.getElementById('theme-color').content = theme.base;
+}
+applyTheme(/*initial-theme*/);
+</script>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--base);color:var(--ink);font:15px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{--gutter:clamp(12px,4vw,20px);max-width:760px;margin:auto;padding:24px var(--gutter) calc(24px + env(safe-area-inset-bottom,0px))}
+header,.row,.file,.send-title{display:flex;align-items:center;gap:10px}
+header{margin-bottom:20px;font-size:22px;font-weight:700;letter-spacing:-.5px;white-space:nowrap}
+.logo{width:36px;height:36px;flex:none}
+#status{margin-left:auto;color:var(--muted);font-size:13px;font-weight:500;letter-spacing:0;display:flex;align-items:center;gap:7px}
+#status::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}
+#status[data-online=true]::before{background:var(--success)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:18px;margin-bottom:16px}
+h1{font-size:17px;line-height:1.45;margin:0}
+p,footer{color:var(--muted);font-size:13px}
+footer{text-align:center;padding:2px 0;font-size:12px}
+a,button,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+a,button{appearance:none;-webkit-appearance:none;flex:none;border:0;border-radius:11px;background:var(--brand);
+  padding:0 16px;color:white;text-decoration:none;font:inherit;font-size:14px;font-weight:600;line-height:1.35;
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+button:disabled{opacity:.5;cursor:default;transition:none}
+.icon,#choices svg{flex:none;width:21px;height:21px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#refresh,#stop{background:var(--panel);border:1px solid var(--line);color:var(--accent);gap:7px}
+#stop{background:var(--tint)}
+#send{padding:18px 20px}
+#transfers:empty{display:none}
+#transfers .row{padding:14px 16px;gap:6px}
+#transfers .detail div{color:var(--muted);font-size:13px}
+.download-speed{display:block;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.download-speed:empty{display:none}
+#transfers button,#transfers a{padding:0 10px}
+#transfers button:last-child{color:var(--accent);background:var(--tint)}
+.send-title{flex-wrap:wrap;gap:4px 10px;justify-content:space-between}
+#send p{margin:0}
+#choices{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;margin-top:16px}
+#choices button{min-width:0;padding:10px;gap:10px;background:var(--field);color:var(--ink)}
+#choices svg{width:44px;height:44px;padding:10px;border-radius:14px;background:var(--tint);color:var(--accent)}
+[data-picker=album],.image-file{--tone:#3187e8}
+[data-picker=camera]{--tone:#119d86}
+#pick,.other-file{--tone:#db8a20}
+#note,.note-file{--tone:var(--brand)}
+.text-file{--tone:#388ec5}
+.video-file{--tone:#dc638b}
+@supports (color:color-mix(in srgb,red,blue)){
+  #choices button svg{color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,var(--panel))}
+  [data-dark=true] #choices svg{color:color-mix(in srgb,var(--tone) 62%,white);background:color-mix(in srgb,var(--tone) 20%,var(--panel))}
+}
+#current{margin-top:14px;flex-wrap:wrap}
+#current .detail{min-width:130px}
+#pauseUpload{background:var(--tint);color:var(--accent)}
+#info,#message{overflow-wrap:anywhere}
+#percent{font-size:13px;color:var(--muted)}
+progress{display:block;width:100%;height:7px;margin:8px 0;accent-color:var(--brand);border:0;border-radius:8px;overflow:hidden}
+progress::-webkit-progress-bar{background:var(--tint)}
+progress::-webkit-progress-value{background:var(--brand)}
+#send #message:not(:empty){margin-top:14px;font-weight:600;color:var(--accent)}
+#message:empty,#notice:empty{display:none}
+#results{max-height:12em;overflow:auto;list-style:none;padding:0;margin:0;font-size:13px;overflow-wrap:anywhere}
+#results li{padding-top:6px;color:var(--success)}
+#results .error{color:var(--error)}
+.scroll-frame{position:relative;min-height:0}
+html.overlay-bars,.overlay-bars :is(#previewBody,#noteEditor,#results){scrollbar-width:none}
+html.overlay-bars::-webkit-scrollbar,.overlay-bars :is(#previewBody,#noteEditor,#results)::-webkit-scrollbar{display:none}
+.scroll-rail{position:absolute;z-index:3;opacity:0;touch-action:none;user-select:none;transition:opacity .22s ease-out}
+body>.scroll-rail{position:fixed}
+.scroll-rail.x{bottom:0;left:0;height:14px}
+.scroll-rail.y{right:0;top:0;width:14px}
+.scroll-rail i{position:absolute;display:block;border-radius:4px;background:var(--muted);opacity:.72}
+.scroll-rail.x i{top:4px;left:0;height:6px}
+.scroll-rail.y i{top:0;left:4px;width:6px}
+.scroll-rail.shown,.scroll-rail.dragging{opacity:1;transition-duration:.14s}
+.scroll-rail.dragging i{opacity:1;background:var(--focus)}
+@media(hover:hover){
+  .scroll-rail:hover{opacity:1;transition-duration:.14s}
+  .scroll-rail:hover i{opacity:1;background:var(--accent)}
+}
+@media(any-hover:none){.scroll-rail:not(.shown):not(.dragging){pointer-events:none}}
+@media(prefers-reduced-motion:reduce){.scroll-rail{transition:none}}
+nav{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+nav button{position:relative;gap:7px;color:var(--muted);font-size:15px;flex:1;padding:0;min-height:54px;background:none}
+nav button.selected{color:var(--accent)}
+nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;height:3px;border-radius:4px;background:currentColor}
+.count{background:var(--field);color:var(--muted);font-size:12px;line-height:20px;min-width:20px;padding:0 6px;border-radius:12px;font-variant-numeric:tabular-nums}
+.selected .count{background:var(--tint);color:var(--accent)}
+#pager{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:6px 0;
+  background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+#pager span:first-child{margin-right:auto}
+#pager button{background:var(--tint);color:var(--accent);font-size:13px;padding:0 10px}
+#panel{padding:0 20px}
+#batch,#taskBar,#errorBar{gap:5px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+#taskBar{padding:8px 14px;background:var(--panel);border-radius:18px 18px 0 0}
+#taskBar:not([hidden])+#transfers{border-radius:0 0 18px 18px}
+#transferCount,.task-summary,#errorCount{margin-right:auto}
+#results .selectable{display:flex;align-items:center;gap:8px;padding:8px;user-select:none}
+#batch button,#taskBar button,#errorBar button,#downloadMenu summary{min-height:36px;min-width:32px;padding:0 9px;
+  font-size:13px;background:var(--tint);color:var(--accent)}
+#downloadGroup{display:flex}
+#batch #downloadAll{border-radius:10px 0 0 10px}
+#downloadGroup #downloadMenu summary{width:34px;height:36px;border-radius:0 10px 10px 0;border-left:1px solid var(--line)}
+#downloadMenu[aria-disabled=true] summary{opacity:.5;cursor:default}
+#downloadMenu #downloadTo{top:calc(100% + 5px);background:var(--panel);min-height:44px}
+#batch #multiSelect,#taskBar #multiTasks,#errorBar #multiErrors{
+  border:0;border-radius:9px;gap:5px;color:var(--ink);background:var(--hover);
+  background:color-mix(in srgb,var(--ink) 8%,var(--panel));transition:background-color .12s,color .12s}
+:is(#multiSelect,#multiTasks,#multiErrors) .icon{width:16px;height:16px}
+:is(#batch,#taskBar,#errorBar) :is(#multiSelect,#multiTasks,#multiErrors):enabled:is(:hover,:focus-visible){
+  background:var(--tint);color:var(--accent)}
+#batch #endSelection,#taskBar #endTasks{background:transparent}
+.selectable,.file,#transfers .row{user-select:none}
+.selectable{cursor:pointer}
+.selectable::before{content:"";flex:none;box-sizing:border-box;width:20px;height:20px;border-radius:6px;
+  display:grid;place-items:center;background:var(--field);border:2px solid var(--muted);color:white;font:bold 15px/1 sans-serif}
+.selectable.marked{background:var(--tint);border-radius:10px}
+.selectable.marked::before{content:"✓";background:var(--brand);border-color:var(--brand)}
+.file.selectable{padding-inline:8px}
+@media(max-width:600px){
+  #panel .file.selectable{display:flex;gap:8px;margin-right:0}
+  #panel .file.selectable .detail{display:grid;gap:3px 6px}
+  #taskBar button,#batch button{padding-inline:6px}
+}
+#transfers{max-height:40vh;overflow:auto}
+#notice{overflow-wrap:anywhere;color:var(--accent);margin:8px 0}
+#emptyArt{padding:34px 0 0;text-align:center}
+#emptyArt svg{display:block;width:136px;margin:auto}
+#files>p{text-align:center;margin:14px 0 0;padding:0 0 40px}
+.file{padding:15px 0;border-bottom:1px solid var(--line)}
+.file:last-child{border:0}
+.detail{min-width:0;flex:1;overflow-wrap:anywhere}
+.file .detail{display:grid;grid-template-columns:34px minmax(0,1fr);gap:3px 12px;align-items:center}
+.file-mark{grid-area:1/1/3/2;width:32px;height:38px;color:var(--tone)}
+.file strong{font-weight:600;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.file .excerpt{display:block;white-space:nowrap;text-overflow:ellipsis}
+.file p{margin:0;line-height:1.5;font-size:12px;font-variant-numeric:tabular-nums}
+.quick,#pager button{background:var(--tint);color:var(--accent);gap:6px}
+.quick{padding:0 14px}
+.quick.unshare,.actions summary,#previewClose{color:var(--muted);background:none;padding:0;width:44px;height:44px}
+.actions{position:relative;flex:none}
+.actions summary{display:flex;align-items:center;justify-content:center;list-style:none;border-radius:11px;letter-spacing:1px;font-size:14px}
+.actions summary::-webkit-details-marker{display:none}
+.actions[open] summary,.actions:where(:not([aria-disabled=true])) summary:active,
+.quick:where(:not(:disabled)):active,#refresh:enabled:active{background:var(--hover);color:var(--accent)}
+.actions button{position:absolute;right:0;top:100%;z-index:2;white-space:nowrap;min-width:124px;background:var(--panel);
+  color:var(--ink);border:1px solid var(--border);box-shadow:0 6px 18px #0002}
+.actions button:not(:last-child){border-bottom:0;border-radius:12px 12px 0 0}
+.actions button+button{top:calc(100% + 44px);border-radius:0 0 12px 12px}
+.actions[data-above=true] button{top:auto;bottom:100%}
+.actions[data-above=true] button:not(:last-child){bottom:calc(100% + 44px)}
+@media(hover:hover){
+  .actions:where(:not([aria-disabled=true])) summary:hover,.actions button:where(:enabled):hover,
+  .quick:where(:not(:disabled)):hover,#refresh:where(:enabled):hover,#choices button:where(:enabled):hover{background:var(--hover);color:var(--accent)}
+}
+#choices button:where(:enabled):active{background:var(--hover)}
+#preview{width:min(94vw,980px);max-width:calc(100% - 20px);max-height:92vh;max-height:92dvh;padding:16px;border:1px solid var(--border);
+  border-radius:18px;background:var(--panel);color:var(--ink)}
+#preview[open]{display:flex;flex-direction:column}
+#preview>.row{flex:none}
+#preview::backdrop,#nameConflict::backdrop{background:#08081999}
+#nameConflict{width:min(94vw,500px);padding:20px;border:1px solid var(--border);border-radius:18px;
+  background:var(--panel);color:var(--ink);font:inherit}
+#conflictPath{margin:16px 0;overflow-wrap:anywhere}
+#applyConflict{display:flex;align-items:center;gap:8px;margin-bottom:18px;font-size:14px;cursor:pointer}
+#applyToBatch{flex:none;accent-color:var(--brand);width:18px;height:18px;margin:0}
+#nameConflict .row{justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#nameConflict button{padding:0 12px}
+#nameConflict button:not(:last-child){color:var(--ink);border:1px solid var(--border);background:var(--field)}
+#previewTitle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+#previewSave{background:var(--brand);color:white}
+#previewFrame{display:flex;flex-direction:column;margin-top:12px;background:var(--field);border-radius:12px}
+#previewBody{background:var(--field);border-radius:12px;padding:12px;min-height:0;
+  max-height:68vh;overflow:auto;overscroll-behavior:contain;color:var(--text)}
+#previewBody pre,#noteEditor{white-space:pre;overflow-wrap:normal;word-break:normal}
+#previewBody pre{margin:0;width:max-content;font:14px/1.6 monospace}
+#previewBody:is(.text,.editing){margin:14px;padding:0;border-radius:0}
+#previewBody:is(.text,.editing)~.scroll-rail.x{left:14px}
+#previewBody:is(.text,.editing)~.scroll-rail.y{top:14px}
+#previewBody.editing{display:flex;overflow:hidden}
+#noteEditor{display:block;width:100%;min-width:0;height:55vh;max-height:100%;padding:0;resize:none;border:0;
+  background:transparent;outline-color:var(--focus);color:var(--ink);font:16px/1.6 system-ui;overflow:auto}
+#previewError{color:var(--accent);overflow-wrap:anywhere}
+#previewBody.image{display:flex;height:60vh;padding:0;overflow:auto;overflow-anchor:none}
+#previewBody.video{padding:0;background:black;overflow:hidden}
+#previewBody video{display:block;width:100%;height:min(60vh,65vw);height:min(60dvh,65vw);object-fit:contain}
+#previewBody img{flex:none;margin:auto;user-select:none}
+#previewBody img.pannable{cursor:grab}
+#previewBody img.pannable:active{cursor:grabbing}
+#imageTools,#previewPager{justify-content:center;margin-top:12px;flex-wrap:wrap}
+#imageScale{font-variant-numeric:tabular-nums;text-align:center;min-width:54px}
+#zoomIn,#zoomOut{font-size:20px;padding:0}
+@media(max-width:600px){
+  main{padding-top:14px}
+  header{gap:9px;font-size:21px;margin-bottom:14px}
+  #refresh{padding:0;background:none;border:none;color:var(--muted);margin-right:-8px}
+  #refresh span,.file .quick span{display:none}
+  #send{padding:16px 8px 14px}
+  .send-title{padding:0 8px}
+  #hint{font-size:12px}
+  #choices{gap:0;margin-top:12px}
+  #choices button{flex-direction:column;gap:7px;padding:4px 0;background:transparent;font-size:14px;font-weight:500}
+  #choices .wide{display:none}
+  #choices svg{width:48px;height:48px;padding:11px;border-radius:15px}
+  #choices button:enabled:active svg{transform:scale(.94)}
+  #current,#results,#send #message{padding-inline:8px}
+  #panel{padding:0 14px}
+  /* Keep the source line clear of the action buttons, including on small phones. */
+  .file{display:grid;grid-template-columns:42px minmax(0,1fr) auto 44px 44px;gap:0;padding:12px 0;margin-right:-8px}
+  .file .detail{display:contents}
+  .file strong{grid-area:1/2;min-width:0;padding-right:4px;overflow-wrap:anywhere}
+  .file p{grid-area:2/2/3/-1;min-width:0;overflow-wrap:anywhere;padding-right:8px}
+  .file>.quick,.file>.actions{grid-row:1;margin:-6px 0}
+  .file .copy{grid-column:3}
+  .file a,.file .unshare{grid-column:4}
+  .file .actions{grid-column:5}
+  .file .quick{width:44px;height:44px;padding:0;position:relative;background:none;color:var(--muted)}
+  .file a.quick{color:var(--accent)}
+  .file a.quick .icon{width:34px;height:34px;padding:7px;background:var(--tint);border-radius:11px}
+  .file a.quick:active .icon{background:var(--hover)}
+  .file .copy[data-feedback]:not([data-feedback=""])::after{
+    content:attr(data-feedback);position:absolute;bottom:100%;padding:6px 10px;border-radius:8px;
+    font-size:12px;white-space:nowrap;background:var(--ink);color:var(--panel);z-index:2}
+  #preview{padding:10px 12px 12px}
+  #preview>.row:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #previewTitle{grid-area:1/1/2/-1;margin-right:44px}
+  #previewClose{grid-area:1/2;justify-self:end;margin-right:-6px}
+  #previewCopy{grid-area:2/1/3/-1}
+  #previewSave{grid-area:2/2}
+  #previewSave:not([hidden])+#previewCopy{grid-column:1}
+  #previewFrame{margin-top:8px}
+  #previewBody{max-height:60vh;max-height:60dvh}
+  #imageTools,#previewPager{gap:6px}
+  #imageTools .quick,#previewPager .quick{padding-inline:8px}
+}
+@media(max-width:360px){
+  header{font-size:18px;gap:6px}
+  .logo{width:32px;height:32px}
+  #status{font-size:12px}
+  #send{padding-inline:4px}
+  #choices button{font-size:13px}
+  #panel{padding:0 10px}
+  .file{grid-template-columns:34px minmax(0,1fr) auto 44px 44px}
+  .file-mark{width:26px;height:32px}
+  #pager{gap:4px;font-size:12px}
+  #pager button{padding:0 6px}
+}
+@media (prefers-reduced-motion:no-preference){
+  body,section,.file,#status,a,button,footer,p,svg rect{transition:background-color .3s,color .3s,border-color .3s,fill .3s}
+  #choices svg{transition:transform .15s}
+}
+</style>
+<main>
+<header>
+<svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+<defs><linearGradient id="brand" x2="1" y2="1"><stop stop-color="var(--focus)"/><stop offset="1" stop-color="var(--brand)"/></linearGradient></defs>
+<rect width="40" height="40" rx="12" fill="url(#brand)"/>
+<path d="M6 18 33 7 24 33 17 23Z" fill="white"/><path d="m17 23 16-16-13 19-4 5Z" fill="white" opacity=".65"/></svg>
+Riwo Drop <span id="status" role="status">正在连接</span>
+<button id="refresh" aria-label="刷新" title="刷新">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6M20 10a8 8 0 1 0-.5 5"/></svg>
+  <span>刷新</span>
+</button>
+</header>
+<section id="send">
+<div class="send-title"><h1>添加分享</h1><p id="hint">正在检查分享权限…</p></div>
+<div id="choices" hidden>
+  <button data-picker="album" hidden title="选择照片或视频">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 4-4 3 3 5-6 5 5"/></svg>
+    相册
+  </button>
+  <button data-picker="camera" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+    拍照
+  </button>
+  <button data-picker="input" id="pick" aria-label="选择文件">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M3 10h18"/></svg>
+    <span><span class="wide">选择</span>文件</span>
+  </button>
+  <button id="note" aria-label="文字便签">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v13l-5 5H4z M15 21v-5h5 M8 8h8 M8 12h5"/></svg>
+    <span><span class="wide">文字</span>便签</span>
+  </button>
+</div>
+<input type="file" multiple accept="image/*,video/*" hidden id="album">
+<input type="file" accept="image/*" capture="environment" hidden id="camera">
+<input type="file" multiple hidden id="input">
+<div class="row" id="current" hidden>
+  <div class="detail">
+    <strong id="info"></strong>
+    <progress id="progress" aria-label="当前文件上传进度" max="100" value="0"></progress>
+    <span id="percent"></span>
+  </div>
+  <button id="pauseUpload">暂停</button>
+  <button id="stop">停止上传</button>
+</div>
+<p id="message" role="status"></p>
+<div id="errorBar" class="row" hidden>
+  <button id="selectErrors" hidden>全选</button><span id="errorCount"></span>
+  <button id="multiErrors">多选</button><button id="copyErrors" title="复制" hidden>复制</button>
+  <button id="dismissErrors" hidden>移除记录</button><button id="endErrors" hidden aria-label="退出多选">✕</button>
+</div>
+<div class="scroll-frame" id="resultsFrame"><ul id="results"></ul></div>
+</section>
+<div id="taskBar" class="row" hidden>
+  <button id="selectTasks" hidden>全选</button>
+  <div class="task-summary"><span id="taskCount">下载进度</span><span id="totalDownloadSpeed" class="download-speed"></span></div>
+  <button id="multiTasks">多选</button><button id="pauseTasks" hidden>暂停</button>
+  <button id="resumeTasks" hidden>继续</button><button id="cancelTasks" hidden>取消下载</button>
+  <button id="endTasks" hidden aria-label="退出多选">✕</button>
+</div>
+<section id="transfers" aria-label="下载进度"></section>
+<section id="panel">
+<nav id="tabs" aria-label="文件列表"></nav>
+<div id="batch" class="row" hidden>
+  <button id="selectAll" hidden>全选</button>
+  <span id="transferCount"></span><button id="multiSelect">多选</button>
+  <button id="unshareSelected" hidden>取消分享</button>
+  <div id="downloadGroup">
+    <button id="downloadAll">全部下载</button>
+    <details class="actions" id="downloadMenu">
+      <summary aria-label="选择下载目录"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <button id="downloadTo">全部下载至</button>
+    </details>
+  </div>
+  <button id="endSelection" hidden aria-label="退出多选">✕</button>
+</div>
+<p id="notice" role="status"></p>
+<div id="pager" hidden></div>
+<div id="emptyArt" hidden aria-hidden="true">
+  <svg viewBox="0 0 150 86">
+    <ellipse cx="76" cy="70" rx="48" ry="6" fill="var(--field)"/>
+    <path d="M7 56Q22 45 33 53T25 63Q19 58 38 53L71 39" fill="none" stroke="var(--accent)" stroke-width="1.7" stroke-dasharray="4 5" stroke-linecap="round"/>
+    <path d="M41 28L118 9 78 42Z" fill="var(--accent)"/>
+    <path d="M70 38L118 9 76 59Z" fill="var(--brand)"/>
+    <path d="M76 59L81 42 118 9Z" fill="var(--focus)"/>
+    <path d="M81 42L118 9 102 65Z" fill="var(--accent)"/>
+    <path d="M36 12l1.8 5.2L43 19l-5.2 1.8L36 26l-1.8-5.2L29 19l5.2-1.8zM129 32l1.4 4.6L135 38l-4.6 1.4L129 44l-1.4-4.6L123 38l4.6-1.4z" fill="var(--focus)"/>
+  </svg>
+</div>
+<div id="files"></div>
+</section>
+<footer>断网恢复后自动继续传输，保存位置由浏览器管理</footer>
+</main>
+<dialog id="nameConflict" aria-labelledby="conflictTitle" aria-describedby="conflictPath">
+  <h1 id="conflictTitle">存在同名文件</h1>
+  <div id="conflictPath"></div>
+  <label id="applyConflict"><input id="applyToBatch" type="checkbox">对本批次后续所有重名文件执行相同操作</label>
+  <div class="row">
+    <button id="cancelConflict">取消</button>
+    <button id="overwriteConflict">覆盖</button>
+    <button id="numberConflict" autofocus>自动编号</button>
+  </div>
+</dialog>
+<dialog id="preview" aria-labelledby="previewTitle">
+  <div class="row">
+    <strong id="previewTitle"></strong>
+    <button class="quick" id="previewSave" hidden>保存</button>
+    <button class="quick" id="previewCopy" hidden>复制全文</button>
+    <button class="quick" id="previewClose" aria-label="关闭">✕</button>
+  </div>
+  <div class="scroll-frame" id="previewFrame"><div id="previewBody" role="status"></div></div>
+  <div id="previewError" role="status"></div>
+  <div id="imageTools" class="row" hidden>
+    <button class="quick" id="zoomOut" aria-label="缩小">−</button>
+    <span id="imageScale"></span>
+    <button class="quick" id="zoomIn" aria-label="放大">+</button>
+    <button class="quick" id="zoomFit">适应窗口</button>
+  </div>
+  <div id="previewPager" class="row" hidden>
+    <button class="quick" id="previewPrevious">上一页</button>
+    <span id="previewPage"></span>
+    <button class="quick" id="previewNext">下一页</button>
+  </div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const base = location.pathname.replace(/\/$/, '');
+const size = n => n < 1024 ? n+' B' : n < 1048576 ? (n/1024).toFixed(1)+' KiB' : (n/1048576).toFixed(1)+' MiB';
+function node(tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+}
+
+function randomId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
+}
+// The client credential stays in this origin. Never send it to a discovered peer.
+const identity = (() => {
+  const id = randomId();
+  try {
+    const stored = localStorage.getItem('riwo-client');
+    if (stored && /^[0-9a-f]{32}$/.test(stored)) return stored;
+    localStorage.setItem('riwo-client',id);
+  } catch {}
+  return id;
+})();
+const headers = {'X-Riwo-Client':identity};
+const shares = new Map();
+let files = [], tab = 1, host, pending, fallback, restored = false;
+const notice = text => { $('notice').textContent = text; };
+const db = new Promise(resolve => {
+  if (!window.indexedDB) return resolve();
+  try {
+    const open = indexedDB.open('riwo-drop',2);
+    open.onupgradeneeded = () => {
+      if (!open.result.objectStoreNames.contains('shares')) open.result.createObjectStore('shares',{keyPath:'key'});
+      open.result.createObjectStore('chunks');
+    };
+    open.onsuccess = () => {
+      open.result.onversionchange = () => open.result.close();
+      resolve(open.result);
+    };
+    open.onerror = open.onblocked = () => resolve();
+  } catch { resolve(); }
+});
+async function storeShare(row, remove = false) {
+  const database = await db;
+  if (database) {
+    try {
+      await new Promise((resolve,reject) => {
+        const tx = database.transaction('shares','readwrite');
+        const table = tx.objectStore('shares');
+        if (remove) table.delete(row.key);
+        else table.put(row);
+        tx.oncomplete = resolve;
+        tx.onabort = tx.onerror = reject;
+      });
+      return;
+    } catch {}
+  }
+  if (!remove) row.memoryOnly = true;
+  notice('浏览器存储不可用，本机分享记录仅在此页面保留。');
+}
+async function loadShares() {
+  const database = await db;
+  if (!database) return;
+  await new Promise((resolve,reject) => {
+    const request = database.transaction('shares').objectStore('shares').getAll();
+    request.onsuccess = () => {
+      // Another tab may have edited or withdrawn a share while this page slept.
+      for (const [key,row] of shares) if (!row.memoryOnly) shares.delete(key);
+      for (const row of request.result) if (!shares.has(row.key)) shares.set(row.key,row);
+      resolve();
+    };
+    request.onerror = reject;
+  });
+}
+const loaded = loadShares().catch(() => notice('无法读取本机分享记录。'));
+
+const previewDialog = $('preview'), previewBody = $('previewBody');
+function hasTouchScreen() {
+  return navigator.maxTouchPoints == null ?
+    !!window.matchMedia?.('(any-pointer: coarse)').matches : navigator.maxTouchPoints>0;
+}
+
+// Keep scrolling native, including touch, keyboard navigation and selection.
+// The rails sit outside the scrolled content so fading never changes its size.
+function scrollRail(frame,horizontal) {
+  const rail = node('div','','scroll-rail '+(horizontal?'x':'y')), thumb = node('i');
+  const dimension = horizontal ? 'width' : 'height';
+  const offset = horizontal ? 'scrollLeft' : 'scrollTop';
+  const coordinate = horizontal ? 'clientX' : 'clientY';
+  let view, range, travel, timer, drag;
+  rail.setAttribute('aria-hidden','true');
+  rail.hidden = true;
+  rail.append(thumb);
+  frame.append(rail);
+  function reveal() {
+    if (rail.hidden) return;
+    rail.classList.add('shown');
+    clearTimeout(timer);
+    timer = setTimeout(() => rail.classList.remove('shown'),800);
+  }
+  function move(event) {
+    if (drag?.id!==event.pointerId || !travel) return;
+    view[offset] = drag.start + (event[coordinate]-drag.pointer)*range/travel;
+  }
+  rail.onpointerdown = event => {
+    if (event.button!==0 || drag || !travel) return;
+    event.preventDefault();
+    rail.setPointerCapture(event.pointerId);
+    rail.classList.add('dragging');
+    const rect = thumb.getBoundingClientRect();
+    const center = (horizontal ? rect.left : rect.top)+rect[dimension]/2;
+    drag = {id:event.pointerId,start:view[offset],pointer:event.target===thumb ? event[coordinate] : center};
+    move(event);
+  };
+  rail.onpointermove = move;
+  rail.onlostpointercapture = () => {
+    drag = null;
+    rail.classList.remove('dragging');
+    reveal();
+  };
+  rail.onpointerleave = event => { if (event.pointerType!=='touch') reveal(); };
+  return (target,extent,overflow,corner,scrolling) => {
+    view = target;
+    range = overflow;
+    rail.hidden = range<=0 || extent<=corner;
+    if (rail.hidden) {
+      clearTimeout(timer);
+      rail.classList.remove('shown');
+      return;
+    }
+    const track = extent-corner;
+    const size = Math.min(track,Math.max(24,track*extent/(extent+range)));
+    travel = track-size;
+    const position = Math.max(0,Math.min(travel,view[offset]*travel/range));
+    rail.style[dimension] = track+'px';
+    thumb.style[dimension] = size+'px';
+    thumb.style.transform = (horizontal?'translateX(':'translateY(')+position+'px)';
+    if (scrolling) reveal();
+  };
+}
+function overlayBars(frame,content) {
+  const page = frame===document.body;
+  const x = scrollRail(frame,true), y = scrollRail(frame,false);
+  function update(scrolling = false) {
+    const view = content===previewBody ? $('noteEditor') || content : content;
+    const w = view.clientWidth, h = view.clientHeight;
+    const dx = view.scrollWidth-w, dy = view.scrollHeight-h;
+    const corner = content===previewBody && content.matches('.text,.editing') ? 0 : 14;
+    x(view,w,dx,dy>0 ? corner : 0,scrolling);
+    y(view,h,dy,dx>0 ? corner : 0,scrolling);
+  }
+  const layout = () => update();
+  (page ? window : frame).addEventListener('scroll',() => update(true),{capture:!page,passive:true});
+  new ResizeObserver(layout).observe(frame);
+  if (page) window.addEventListener('resize',layout);
+  else {
+    frame.addEventListener('input',layout);
+    new MutationObserver(layout).observe(content,{subtree:true,childList:true,characterData:true,attributes:true});
+  }
+}
+if (window.ResizeObserver && window.MutationObserver && document.scrollingElement) {
+  overlayBars(document.body,document.scrollingElement);
+  overlayBars($('previewFrame'),previewBody);
+  overlayBars($('resultsFrame'),$('results'));
+  document.documentElement.classList.add('overlay-bars');
+}
+
+// Apply wheel deltas directly. Keep touch scrolling and browser zoom native.
+document.addEventListener('wheel',event => {
+  if (event.defaultPrevented || !event.cancelable || event.ctrlKey || event.metaKey) return;
+  let view = event.target.closest?.('#previewFrame,#preview,#resultsFrame') || document.scrollingElement;
+  if (view===$('previewFrame')) view = $('noteEditor') || previewBody;
+  if (view===$('resultsFrame')) view = $('results');
+  const mode = event.deltaMode;
+  let dx = event.deltaX, dy = event.deltaY;
+  if (view===$('results') && (dy<0 ? view.scrollTop<=0 : view.scrollTop+view.clientHeight>=view.scrollHeight))
+    view = document.scrollingElement;
+  if (!view) return;
+  if (event.altKey) {
+    dx = dy || dx;
+    dy = 0;
+  } else if (!dx && view.scrollWidth>view.clientWidth && (event.shiftKey || view.scrollHeight<=view.clientHeight)) {
+    dx = dy;
+    dy = 0;
+  }
+  const unit = mode===1 ? 24 : 1;
+  event.preventDefault();
+  if (dx) view.scrollLeft += dx*(mode===2 ? view.clientWidth : unit);
+  if (dy) view.scrollTop += dy*(mode===2 ? view.clientHeight : unit);
+},{passive:false});
+
+let previewRequest, imageURL, activeVideo, dirty = false, saving = false;
+function clearPreview() {
+  previewRequest?.abort();
+  previewRequest = null;
+  if (activeVideo) {
+    activeVideo.onerror = null;
+    activeVideo.pause();
+    activeVideo.removeAttribute('src');
+    activeVideo.load();
+    activeVideo = null;
+  }
+  previewBody.textContent = '';
+  previewBody.className = '';
+  dirty = false;
+  $('previewSave').hidden = true;
+  $('previewSave').onclick = null;
+  $('previewError').textContent = '';
+  $('imageTools').hidden = $('previewCopy').hidden = true;
+  $('previewCopy').onclick = null;
+  $('previewPager').hidden = true;
+  $('previewPrevious').onclick = $('previewNext').onclick = null;
+  if (imageURL) URL.revokeObjectURL(imageURL);
+  imageURL = null;
+}
+function canClose() { return !saving && (!dirty || confirm('放弃未保存的修改？')); }
+$('previewClose').onclick = () => { if (canClose()) previewDialog.close(); };
+previewDialog.oncancel = event => { if (!canClose()) event.preventDefault(); };
+previewDialog.onclose = () => { if (!previewDialog.open) clearPreview(); };
+
+function imageType(data) {
+  const header = String.fromCharCode(...data.subarray(0,12));
+  if (header.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
+  if (header.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+  if (/^GIF8[79]a/.test(header)) return 'image/gif';
+  if (header.startsWith('BM') && data.length>=26 && new DataView(data.buffer).getUint32(2,true)===data.length)
+    return 'image/bmp';
+  if (header.startsWith('RIFF') && header.endsWith('WEBP')) return 'image/webp';
+  if (header.startsWith('\0\0\x01\0')) return 'image/x-icon';
+  if (header.startsWith('II*\0') || header.startsWith('MM\0*')) return 'image/tiff';
+  return '';
+}
+
+async function copyText(button,text,label = button) {
+  button.disabled = true;
+  try {
+    if (typeof text!=='string' && navigator.clipboard?.write && window.ClipboardItem) {
+      // Begin clipboard access in the click handler, even while the file is loading.
+      await navigator.clipboard.write([new ClipboardItem({'text/plain':text.then(value =>
+        new Blob([value],{type:'text/plain'}))})]);
+    } else if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(await text);
+    else {
+      // LAN pages commonly use plain HTTP. Keep the selection inside the modal.
+      const field = node('textarea');
+      field.value = await text;
+      field.readOnly = true;
+      field.style.cssText = 'position:fixed;left:0;top:0;opacity:0';
+      (previewDialog.open ? previewDialog : document.body).append(field);
+      try {
+        field.select();
+        if (!document.execCommand('copy')) throw Error();
+      } finally { field.remove(); button.focus(); }
+    }
+    label.textContent = '已复制';
+  } catch { label.textContent = '复制失败'; }
+  button.setAttribute('data-feedback',label.textContent);
+  button.disabled = false;
+  setTimeout(() => {
+    label.textContent = button.title;
+    button.setAttribute('data-feedback','');
+  },1500);
+}
+
+function previewImage(picture,signal) {
+  const view = previewBody;
+  view.className = 'image';
+  $('imageTools').hidden = false;
+  const width = picture.naturalWidth, height = picture.naturalHeight;
+  let scale, drag, pannable;
+  function resize(next) {
+    scale = next;
+    picture.style.width = Math.max(1,Math.round(width*scale))+'px';
+    picture.style.height = Math.max(1,Math.round(height*scale))+'px';
+    pannable = Math.round(width*scale)>view.clientWidth || Math.round(height*scale)>view.clientHeight;
+    picture.className = pannable ? 'pannable' : '';
+    picture.style.touchAction = pannable && hasTouchScreen() ? 'none' : '';
+    $('imageScale').textContent = Math.round(scale*100)+'%';
+  }
+  function fit() {
+    resize(Math.min(view.offsetWidth/width,view.offsetHeight/height,1));
+    view.scrollLeft = view.scrollTop = 0;
+  }
+  function zoom(steps,x,y) {
+    const before = picture.getBoundingClientRect();
+    const u = (x-before.left)/before.width, v = (y-before.top)/before.height;
+    const minScale = Math.min(.1,view.offsetWidth/width,view.offsetHeight/height);
+    resize(Math.min(16,Math.max(minScale,scale*Math.pow(1.2,steps))));
+    const after = picture.getBoundingClientRect();
+    view.scrollLeft += after.left+u*after.width-x;
+    view.scrollTop += after.top+v*after.height-y;
+  }
+  function step(steps) {
+    const rect = view.getBoundingClientRect();
+    zoom(steps,rect.left+view.clientWidth/2,rect.top+view.clientHeight/2);
+  }
+  $('zoomIn').addEventListener('click',() => step(1),{signal});
+  $('zoomOut').addEventListener('click',() => step(-1),{signal});
+  $('zoomFit').addEventListener('click',fit,{signal});
+  view.addEventListener('wheel',event => {
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    const unit = event.deltaMode===1 ? 3 : event.deltaMode===2 ? 1 : 100;
+    zoom(-event.deltaY/unit,event.clientX,event.clientY);
+  },{passive:false,signal});
+  picture.draggable = false;
+  picture.onpointerdown = event => {
+    if (!pannable || drag || event.button!==0 || event.isPrimary===false) return;
+    if (event.pointerType==='touch' && !hasTouchScreen()) return;
+    picture.setPointerCapture(event.pointerId);
+    drag = {id:event.pointerId,x:view.scrollLeft+event.clientX,y:view.scrollTop+event.clientY};
+  };
+  picture.onpointermove = event => {
+    if (drag?.id!==event.pointerId) return;
+    view.scrollLeft = drag.x-event.clientX;
+    view.scrollTop = drag.y-event.clientY;
+  };
+  picture.onpointerup = picture.onpointercancel = picture.onlostpointercapture = event => {
+    if (event.pointerId===drag?.id) drag = null;
+  };
+  window.addEventListener('resize',fit,{signal});
+  fit();
+}
+
+function previewText(text) {
+  previewBody.className = 'text';
+  const copy = $('previewCopy');
+  copy.hidden = false;
+  copy.textContent = copy.title = '复制全文';
+  copy.onclick = () => copyText(copy,text);
+  const size = 64*1024, pages = Math.ceil(text.length/size);
+  const boundary = pos => pos>0 && (/[\udc00-\udfff]/.test(text[pos]) ||
+    (text[pos]==='\n' && text[pos-1]==='\r')) ? pos-1 : pos;
+  const content = node('pre');
+  previewBody.append(content);
+  let page = 0;
+  function renderPage() {
+    content.textContent = text.slice(boundary(page*size),boundary((page+1)*size));
+    previewBody.scrollLeft = previewBody.scrollTop = 0;
+    $('previewPage').textContent = (page+1)+' / '+pages;
+    $('previewPrevious').disabled = page===0;
+    $('previewNext').disabled = page+1===pages;
+  }
+  $('previewPager').hidden = pages<=1;
+  $('previewPrevious').onclick = () => { --page; renderPage(); };
+  $('previewNext').onclick = () => { ++page; renderPage(); };
+  renderPage();
+}
+
+async function readFile(file,request = new AbortController()) {
+  if (!Number.isSafeInteger(file.size) || file.size<0 || (!file.note && file.size>32*1024*1024))
+    throw new RangeError();
+  const timeout = setTimeout(() => request.abort(),30000);
+  try {
+    // Peers receive neither the browser's owner ID nor the sharing page URL.
+    const res = await fetch(file.url || base+'/get/'+file.id,{
+      credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:request.signal
+    });
+    if (res.status!==200 || Number(res.headers.get('Content-Length'))!==file.size) throw Error();
+    const data = new Uint8Array(file.size);
+    const reader = res.body.getReader();
+    let offset = 0;
+    for (;;) {
+      const {value,done} = await reader.read();
+      if (done) break;
+      if (offset+value.length>data.length) throw Error();
+      data.set(value,offset);
+      offset += value.length;
+    }
+    if (offset!==data.length || request.signal.aborted) throw Error();
+    return data;
+  } finally { clearTimeout(timeout); }
+}
+
+function decodeText(data) {
+  const encoding = data[0]===255 && data[1]===254 ? 'utf-16le' :
+                   data[0]===254 && data[1]===255 ? 'utf-16be' : 'utf-8';
+  const text = new TextDecoder(encoding,{fatal:true}).decode(data);
+  if (/[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]/.test(text)) throw Error();
+  return text;
+}
+
+function downloadFile(file) {
+  const link = node('a');
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),60000);
+}
+
+async function saveNoteAs(file) {
+  const name = prompt('另存为',file.name)?.trim();
+  if (!name) return;
+  try {
+    const copy = new File([await readFile(file)],name,{type:'text/plain'});
+    downloadFile(copy);
+  } catch { notice('另存失败，请刷新后重试。'); }
+}
+
+function editNote(file,text) {
+  const editor = node('textarea');
+  editor.id = 'noteEditor';
+  editor.wrap = 'off';
+  previewBody.className = 'editing';
+  editor.value = text;
+  editor.setAttribute('aria-label','编辑便签');
+  previewBody.append(editor);
+  const save = $('previewSave'), copy = $('previewCopy');
+  copy.hidden = save.hidden = false;
+  copy.textContent = copy.title = '复制全文';
+  copy.onclick = () => copyText(copy,dirty ? editor.value : text);
+  const localOnly = !enabled;
+  save.textContent = localOnly ? '另存为' : '保存';
+  save.disabled = true;
+  editor.oninput = () => {
+    dirty = true;
+    save.disabled = !editor.value.trim();
+  };
+  save.onclick = async () => {
+    if (saving || save.disabled) return;
+    saving = save.disabled = editor.readOnly = true;
+    try {
+      const updated = new File([editor.value],file.name,{type:'text/plain'});
+      if (localOnly) downloadFile(updated);
+      else if (!await upload({files:[updated],note:true,replace:file})) throw Error();
+      dirty = false;
+      previewDialog.close();
+    } catch { $('previewError').textContent = '未能保存，请复制内容后刷新重试。'; }
+    finally { saving = save.disabled = editor.readOnly = false; }
+  };
+  editor.onkeydown = event => {
+    if ((event.ctrlKey || event.metaKey) && event.key==='s') {
+      event.preventDefault();
+      save.onclick();
+    }
+  };
+}
+
+function isVideo(file) {
+  return !file.note && !file.textFile && !file.imageFile &&
+    (file.videoType ?? /\.(mp4|m4v|mov|3gp|webm|mkv|avi|wmv|flv|ogv|mpg|mpeg|ts|mts|m2ts)$/i.test(file.name));
+}
+
+function previewVideo(file) {
+  const video = activeVideo = node('video');
+  video.controls = video.playsInline = true;
+  video.crossOrigin = 'anonymous';
+  video.setAttribute('aria-label',file.name);
+  video.onerror = () => {
+    if (activeVideo===video) $('previewError').textContent = '无法播放视频，请检查分享是否有效或浏览器是否支持该格式。';
+  };
+  // Let the browser stream and seek with Range requests, including large files.
+  previewBody.className = 'video';
+  previewBody.append(video);
+  video.src = (file.url || base+'/get/'+file.id)+'?play=1';
+  return video.play().catch(error => {
+    if (activeVideo!==video || error.name==='AbortError') return;
+    if (error.name==='NotAllowedError') {
+      $('previewError').textContent = '请点击播放按钮开始播放。';
+      video.onplaying = () => { if (activeVideo===video) $('previewError').textContent = ''; };
+    } else video.onerror();
+  });
+}
+
+async function showPreview(file) {
+  clearPreview();
+  $('previewTitle').textContent = file.name;
+  if (!previewDialog.open) previewDialog.showModal();
+  if (isVideo(file)) return previewVideo(file);
+  const message = text => { previewBody.textContent = text; };
+  message('正在加载…');
+  const request = previewRequest = new AbortController();
+  try {
+    const data = await readFile(file,request);
+    if (previewRequest!==request) return;
+    message('');
+    const type = imageType(data);
+    if (type) {
+      const picture = node('img');
+      picture.alt = file.name;
+      picture.onload = () => { if (!request.signal.aborted) previewImage(picture,request.signal); };
+      picture.onerror = () => { if (previewRequest===request) message('图片损坏或格式不受支持'); };
+      imageURL = URL.createObjectURL(new Blob([data],{type}));
+      picture.src = imageURL;
+      previewBody.append(picture);
+      return;
+    }
+    let text;
+    try { text = decodeText(data); } catch { return message('文件损坏或格式不受支持'); }
+    if (file.note && file.mine) return editNote(file,text);
+    if (!text) return message('空文件');
+    previewText(text);
+  } catch (error) {
+    request.abort();
+    if (previewRequest===request) message(error instanceof RangeError ? '文件过大，无法预览' :
+      '无法读取文件，文件可能已更改或分享已失效');
+  }
+}
+
+function previewActions(file) {
+  const menu = node('details','','actions'), toggle = node('summary','•••');
+  toggle.setAttribute('aria-label','更多操作');
+  const view = node('button','在线查看');
+  view.onclick = () => {
+    menu.open = false;
+    return showPreview(file);
+  };
+  menu.append(toggle,view);
+  menu.ontoggle = () => {
+    if (!menu.open) return;
+    const rect = toggle.getBoundingClientRect();
+    const height = (menu.children.length-1)*44+8;
+    menu.setAttribute('data-above',String(rect.bottom+height>window.innerHeight && rect.top>=height));
+  };
+  if (file.note && file.mine) {
+    const save = node('button','另存为');
+    save.onclick = () => { menu.open = false; return saveNoteAs(file); };
+    menu.append(save);
+  }
+  return menu;
+}
+document.addEventListener('click',event => {
+  for (const menu of document.querySelectorAll('.actions[open]'))
+    if (!menu.contains(event.target)) menu.open = false;
+});
+document.addEventListener('keydown',event => {
+  if ($('nameConflict').open || $('preview').open || event.target?.closest?.('input,textarea,[contenteditable]')) return;
+  const target = event.target;
+  const scope = target?.closest?.('#transfers,#taskBar') ? tasks :
+    target?.closest?.('#results,#errorBar') ? uploadErrors :
+    target?.closest?.('#panel') ? selections[tab] :
+    lastSelection?.active ? lastSelection : selections[tab];
+  if (event.key==='Escape') {
+    const menus = document.querySelectorAll('.actions[open]');
+    if (menus.length) { for (const menu of menus) menu.open = false; return; }
+    if (scope===uploadErrors && uploadErrors.active) $('endErrors').onclick();
+    else if (scope===tasks && tasks.active) $('endTasks').onclick();
+    else if (selections[tab].active) $('endSelection').onclick();
+  } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='a') {
+    if (scope===uploadErrors && errorRows().length) { uploadErrors.all(errorRows()); updateErrors(); }
+    else if (scope===tasks && downloads.size) { tasks.all(downloads.keys()); updateTaskBar(); }
+    else if (groupFiles().length) { selections[tab].all(groupKeys()); render(); }
+    else return;
+    event.preventDefault();
+  }
+});
+
+function icon(d) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const path = document.createElementNS(svg.namespaceURI,'path');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('class','icon');
+  path.setAttribute('d',d);
+  svg.append(path);
+  return svg;
+}
+
+const symbols = {
+  image:'M4 17l6-6 5 5 2-2 3 3M16 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  video:'M8 5l11 7-11 7Z',
+  text:'M5 6h14M5 12h14M5 18h9',
+  note:'M5 7h14M5 13h9M5 19h6',
+  other:'M7 8h10M7 15h10'
+};
+function fileMark(type) {
+  const svg = icon(symbols[type]);
+  svg.setAttribute('class','file-mark '+type+'-file');
+  svg.setAttribute('viewBox','0 0 32 38');
+  const glyph = svg.children[0];
+  glyph.setAttribute('transform','translate(4 12)');
+  glyph.setAttribute('fill',type==='video' ? 'white' : 'none');
+  glyph.setAttribute('stroke','white');
+  glyph.setAttribute('stroke-width','2');
+  glyph.setAttribute('stroke-linecap','round');
+  glyph.setAttribute('stroke-linejoin','round');
+  const sheet = document.createElementNS(svg.namespaceURI,'path');
+  sheet.setAttribute('d','M6 1h13l12 12v19a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5');
+  sheet.setAttribute('fill','currentColor');
+  const fold = document.createElementNS(svg.namespaceURI,'path');
+  fold.setAttribute('d','M19 1v8a4 4 0 0 0 4 4h8Z');
+  fold.setAttribute('fill','#ffffff80');
+  svg.prepend(sheet,fold);
+  return svg;
+}
+
+// Persist individual Blobs. Never use a sparse file length as a checkpoint.
+const chunkSize = 1024*1024;
+const downloads = new Map();
+const wakeups = new Set();
+function backoff(attempt,signal) {
+  return new Promise(resolve => {
+    const wake = () => {
+      clearTimeout(timer);
+      wakeups.delete(wake);
+      signal.removeEventListener('abort',wake);
+      resolve();
+    };
+    const timer = setTimeout(wake,Math.min(30000,1000*2**Math.min(5,attempt)));
+    wakeups.add(wake);
+    signal.addEventListener('abort',wake,{once:true});
+    if (signal.aborted) wake();
+  });
+}
+function chunkStore(database,mode,operation) {
+  return new Promise((resolve,reject) => {
+    const tx = database.transaction('chunks',mode);
+    const request = operation(tx.objectStore('chunks'));
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = tx.onerror = () => reject(Error('浏览器存储空间不足，可用原链接下载'));
+  });
+}
+function clearChunks(database,key) {
+  if (database) return chunkStore(database,'readwrite',store =>
+    store.delete(IDBKeyRange.bound([key,0],[key,Number.MAX_SAFE_INTEGER])));
+}
+
+async function readChunk(file,first,last,signal,meter) {
+  const request = new AbortController();
+  const abort = () => request.abort();
+  signal.addEventListener('abort',abort,{once:true});
+  let timer;
+  const watchdog = () => {
+    clearTimeout(timer);
+    timer = setTimeout(abort,30000);
+  };
+  watchdog();
+  try {
+    const latest = files.find(item => item.host===file.host && item.id===file.id &&
+      item.sha256===file.sha256 && item.size===file.size);
+    if (latest) file = latest;
+    if (location.protocol==='https:' && file.url?.startsWith('http:'))
+      throw Object.assign(Error('浏览器限制 HTTPS 页面访问 HTTP 分享'),{permanent:true});
+    const response = await fetch(file.url || base+'/get/'+file.id,{
+      cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+      headers:file.size ? {Range:'bytes='+first+'-'+last} : {},signal:request.signal
+    });
+    if (response.status>=500 || [408,429].includes(response.status)) throw Error();
+    const expected = 'bytes '+first+'-'+last+'/'+file.size;
+    const digest = response.headers.get('X-File-SHA256');
+    if (response.status!==(file.size ? 206 : 200) ||
+        (file.size && response.headers.get('Content-Range')!==expected) ||
+        Number(response.headers.get('Content-Length'))!==last-first+1 ||
+        (digest && digest!==file.sha256)) {
+      abort();
+      throw Object.assign(Error('分享已更改或分片范围无效'),{permanent:true});
+    }
+    if (!file.size) return new Blob();
+    const reader = response.body.getReader(), parts = [];
+    let bytes = 0;
+    for (;;) {
+      watchdog();
+      const {done,value} = await reader.read();
+      if (done) break;
+      bytes += value.length;
+      if (bytes>last-first+1) { abort(); throw Error(); }
+      meter.bytes += value.length;
+      parts.push(value);
+    }
+    if (bytes!==last-first+1) throw Error();
+    return new Blob(parts);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort',abort);
+  }
+}
+
+let maxTransfers = 3;
+const completedDownloads = new Set();
+const downloadKey = file => [file.host,file.id,file.sha256,file.size].join('/');
+const resumable = file => Number.isSafeInteger(file.size) && file.size>=0 &&
+  /^[a-f0-9]{64}$/.test(file.sha256);
+
+function canEnqueue(file) {
+  const key = downloadKey(file);
+  return !downloads.has(key) && !completedDownloads.has(key);
+}
+
+// File and transfer selections are keyed by identity so an incoming refresh
+// cannot shift a check mark to another row. A range uses the full list order.
+let lastSelection;
+function selection() {
+  return {
+    active:false, anchor:null, chosen:new Set(),
+    enter() { focusList(this); this.active = true; },
+    clear() { this.active = false; this.anchor = null; this.chosen.clear(); },
+    refresh(keys) {
+      const live = new Set(keys);
+      if (!live.size) this.clear();
+      if (!live.has(this.anchor)) this.anchor = null;
+      for (const key of this.chosen) if (!live.has(key)) this.chosen.delete(key);
+    },
+    all(keys) {
+      this.enter();
+      this.chosen = new Set(keys);
+    },
+    pick(event,key,keys,first = 0) {
+      if (event.target?.closest?.('a,button,details')) return false;
+      focusList(this);
+      const ctrl = event.ctrlKey || event.metaKey;
+      if (!this.active && !ctrl && !event.shiftKey) {
+        this.anchor = key;
+        return false;
+      }
+      this.enter();
+      if (event.shiftKey) {
+        if (!ctrl) this.chosen.clear();
+        this.anchor ??= keys[first];
+        const start = keys.indexOf(this.anchor), end = keys.indexOf(key);
+        for (let i=Math.min(start,end); i<=Math.max(start,end); ++i) this.chosen.add(keys[i]);
+      } else {
+        this.anchor = key;
+        if (this.chosen.has(key)) this.chosen.delete(key);
+        else this.chosen.add(key);
+      }
+      return true;
+    }
+  };
+}
+const selections = [selection(),selection()];
+const tasks = selection();
+const uploadErrors = selection();
+const errorRows = () => [...$('results').children];
+
+for (const name of ['multiSelect','multiTasks','multiErrors']) {
+  $(name).prepend(icon('M3 7V5Q3 3 5 3H7M17 3H19Q21 3 21 5V7M3 17V19Q3 21 5 21H7M11 3H13M3 11V13M21 10V11M10 21H11M12 12L21 15L17 17L15 21ZM17 17L21 21'));
+}
+
+// Paging and refreshing keep the selection. Moving to another list ends it.
+function focusList(next) {
+  if (lastSelection===next) return;
+  const previous = lastSelection;
+  lastSelection = next;
+  if (!previous) return;
+  const redraw = previous.active;
+  previous.clear();
+  if (!redraw) return;
+  if (previous===tasks) updateTaskBar();
+  else if (previous===uploadErrors) updateErrors();
+  else if (previous===selections[tab]) render();
+}
+function selectTab(index) {
+  tab = index;
+  focusList(selections[tab]);
+  $('downloadMenu').open = false;
+  render();
+}
+
+function selectionRow(row,kind,active,marked,restoreFocus) {
+  row.className = kind+(active ? ' selectable' : '')+(marked ? ' marked' : '');
+  if (active) {
+    row.setAttribute('role','checkbox');
+    row.setAttribute('aria-checked',String(marked));
+    row.tabIndex = 0;
+    row.onkeydown = event => {
+      if (event.key!==' ' || event.target!==row) return;
+      event.preventDefault();
+      row.onclick(event);
+      restoreFocus?.();
+    };
+  } else {
+    row.removeAttribute('role');
+    row.removeAttribute('aria-checked');
+    row.removeAttribute('tabindex');
+    row.onkeydown = null;
+  }
+}
+function updateErrors() {
+  const rows = errorRows();
+  uploadErrors.refresh(rows);
+  const count = uploadErrors.chosen.size;
+  $('errorBar').hidden = !rows.length;
+  $('multiErrors').hidden = uploadErrors.active;
+  $('selectErrors').hidden = $('endErrors').hidden = $('copyErrors').hidden =
+    $('dismissErrors').hidden = !uploadErrors.active;
+  $('copyErrors').disabled = $('dismissErrors').disabled = !count;
+  $('selectErrors').textContent = count===rows.length ? '取消全选' : '全选';
+  $('errorCount').textContent = uploadErrors.active ? '已选 '+count : '上传失败 '+rows.length;
+  for (const row of rows)
+    selectionRow(row,'error',uploadErrors.active,uploadErrors.chosen.has(row));
+}
+function reportError(message) {
+  const row = node('li',message,'error');
+  row.onclick = event => { if (uploadErrors.pick(event,row,errorRows())) updateErrors(); };
+  $('results').prepend(row);
+  updateErrors();
+}
+$('multiErrors').onclick = () => { uploadErrors.enter(); updateErrors(); };
+$('endErrors').onclick = () => { uploadErrors.clear(); updateErrors(); };
+$('selectErrors').onclick = () => {
+  const rows = errorRows();
+  uploadErrors.all(uploadErrors.chosen.size===rows.length ? [] : rows);
+  updateErrors();
+};
+$('copyErrors').onclick = () => copyText($('copyErrors'),errorRows()
+  .filter(row => uploadErrors.chosen.has(row)).map(row => row.textContent).join('\n'));
+$('dismissErrors').onclick = () => {
+  for (const row of uploadErrors.chosen) row.remove();
+  uploadErrors.clear();
+  updateErrors();
+};
+const groupFiles = () => files.filter(f => tab ? !f.mine : f.mine);
+const groupKeys = () => groupFiles().map(downloadKey);
+const chosenFiles = () => groupFiles().filter(f => !selections[tab].active || selections[tab].chosen.has(downloadKey(f)));
+const pendingFiles = () => tab ? chosenFiles().filter(f => resumable(f) && canEnqueue(f)) : [];
+
+function updateBatch() {
+  const state = selections[tab], count = state.chosen.size;
+  const total = groupFiles().length;
+  $('batch').hidden = !total;
+  $('multiSelect').hidden = state.active;
+  $('selectAll').hidden = $('endSelection').hidden = !state.active;
+  $('selectAll').textContent = count===total ? '取消全选' : '全选';
+  $('unshareSelected').hidden = tab!==0 || !state.active;
+  $('unshareSelected').disabled = !count;
+  $('downloadGroup').hidden = !tab;
+  $('downloadAll').disabled = !pendingFiles().length;
+  $('downloadAll').textContent = state.active ? '下载' : '全部下载';
+  $('downloadTo').textContent = state.active ? '下载至' : '全部下载至';
+  $('downloadTo').disabled = $('downloadAll').disabled;
+  $('downloadMenu').setAttribute('aria-disabled',String($('downloadAll').disabled));
+  if ($('downloadAll').disabled) $('downloadMenu').open = false;
+  const active = [...downloads.values()].filter(job => job.running).length;
+  $('transferCount').textContent = state.active ? '已选 '+count :
+    tab ? '传输中 '+active+' / '+maxTransfers : '共 '+total+' 项';
+  updateTaskBar();
+}
+
+function updateTaskBar() {
+  tasks.refresh(downloads.keys());
+  const count = tasks.chosen.size;
+  $('taskBar').hidden = !downloads.size;
+  $('multiTasks').hidden = tasks.active;
+  $('selectTasks').hidden = $('endTasks').hidden = $('pauseTasks').hidden =
+    $('resumeTasks').hidden = $('cancelTasks').hidden = !tasks.active;
+  $('selectTasks').textContent = count===downloads.size ? '取消全选' : '全选';
+  $('taskCount').textContent = tasks.active ? '已选 '+count : '下载进度';
+  let pause = false, resume = false, cancel = false, close = false;
+  for (const [key,job] of downloads) {
+    const marked = tasks.chosen.has(key);
+    selectionRow(job.row,'row',tasks.active,marked);
+    job.toggle.hidden = job.cancel.hidden = tasks.active;
+    if (marked && !job.saving) {
+      if (job.complete) close = true;
+      else {
+        cancel = true;
+        if (job.paused) resume = true;
+        else pause = true;
+      }
+    }
+  }
+  $('pauseTasks').disabled = !pause;
+  $('resumeTasks').disabled = !resume;
+  $('cancelTasks').disabled = !cancel && !close;
+  $('cancelTasks').textContent = cancel ? (close ? '取消并关闭' : '取消下载') : '关闭';
+}
+
+$('multiTasks').onclick = () => { tasks.enter(); updateTaskBar(); };
+$('endTasks').onclick = () => { tasks.clear(); updateTaskBar(); };
+$('selectTasks').onclick = () => {
+  tasks.all(tasks.chosen.size===downloads.size ? [] : downloads.keys());
+  updateTaskBar();
+};
+function changeTasks(action) {
+  for (const key of tasks.chosen) downloads.get(key)?.change(action);
+  if (action==='cancel') tasks.clear();
+  scheduleDownloads();
+}
+$('pauseTasks').onclick = () => changeTasks('pause');
+$('resumeTasks').onclick = () => changeTasks('resume');
+$('cancelTasks').onclick = () => changeTasks('cancel');
+
+$('multiSelect').onclick = () => { selections[tab].enter(); render(); };
+$('endSelection').onclick = () => { selections[tab].clear(); render(); };
+$('selectAll').onclick = () => {
+  const keys = groupKeys();
+  selections[tab].all(selections[tab].chosen.size===keys.length ? [] : keys);
+  render();
+};
+$('unshareSelected').onclick = async () => {
+  if (tab || !selections[tab].active) return;
+  const batch = chosenFiles();
+  selections[tab].clear();
+  render();
+  for (const file of batch) await unshare(file,false);
+  await refresh();
+};
+
+// Map insertion order is FIFO. Only a file occupies a slot, independent of
+// the number of range readers it uses. Retrying and paused jobs yield theirs.
+function scheduleDownloads() {
+  let active = 0, position = 0;
+  for (const job of downloads.values()) {
+    if (job.running && ++active>maxTransfers) job.yieldSlot();
+  }
+  for (const job of downloads.values()) {
+    if (!job.queued) continue;
+    if (active<maxTransfers) {
+      ++active;
+      job.launch();
+    } else job.status.textContent = '排队中 · '+(++position);
+  }
+  updateBatch();
+}
+
+function enqueueFiles(batch,folder) {
+  const live = new Set(files.filter(f => !f.mine).map(downloadKey));
+  const eligible = batch.filter(file => live.has(downloadKey(file)) && canEnqueue(file));
+  const conflicts = eligible.length>1 ? {} : null;
+  for (const file of eligible) startDownload(file,true,folder,conflicts);
+  selections[1].clear();
+  render();
+  scheduleDownloads();
+}
+$('downloadMenu').onclick = event => { if ($('downloadAll').disabled) event.preventDefault(); };
+$('downloadAll').onclick = () => enqueueFiles(pendingFiles());
+$('downloadTo').onclick = async () => {
+  $('downloadMenu').open = false;
+  const batch = pendingFiles();
+  if (!batch.length) return;
+  if (!window.showDirectoryPicker) {
+    notice('此浏览器或连接不支持选择文件夹。请在浏览器设置中指定下载位置，再点击下载。');
+    return;
+  }
+  try {
+    const folder = await window.showDirectoryPicker({mode:'readwrite'});
+    enqueueFiles(batch,folder);
+  } catch (error) {
+    if (error.name!=='AbortError') notice('无法访问所选目录，请检查浏览器权限。');
+  }
+};
+
+function chooseConflict(path,canOverwrite,batch) {
+  if (batch?.choice && (canOverwrite || batch.choice!=='overwrite')) return batch.choice;
+  const dialog = $('nameConflict');
+  $('conflictPath').textContent = path;
+  $('applyConflict').hidden = !batch;
+  $('applyToBatch').checked = false;
+  $('overwriteConflict').disabled = !canOverwrite;
+  dialog.returnValue = '';
+  return new Promise(resolve => {
+    $('cancelConflict').onclick = () => dialog.close('cancel');
+    $('overwriteConflict').onclick = () => dialog.close('overwrite');
+    $('numberConflict').onclick = () => dialog.close('number');
+    dialog.onclose = () => {
+      const choice = dialog.returnValue;
+      if (choice && batch && $('applyToBatch').checked) batch.choice = choice;
+      resolve(choice || 'cancel');
+    };
+    dialog.showModal();
+  });
+}
+
+async function newFile(folder,name,batch) {
+  const safe = name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[ .]+$/,'') || 'download';
+  const dot = safe.lastIndexOf('.');
+  const stem = dot>0 ? safe.slice(0,dot) : safe, suffix = safe.slice(stem.length);
+  for (let i=0; i<10000; ++i) {
+    const next = i ? stem+' ('+i+')'+suffix : safe;
+    let existing;
+    try { existing = await folder.getFileHandle(next); }
+    catch (error) {
+      if (error.name==='NotFoundError') return folder.getFileHandle(next,{create:true});
+      if (error.name!=='TypeMismatchError') throw error;
+    }
+    if (i) continue;
+    const choice = await chooseConflict(folder.name+'/'+safe,!!existing,batch);
+    if (choice==='cancel') return null;
+    if (choice==='overwrite' && existing) return existing;
+  }
+  throw Error('同名文件过多');
+}
+
+// Serialize prompts and writes so another download cannot claim the same name mid-save.
+let allocation = Promise.resolve();
+function saveInFolder(folder,copy,batch) {
+  const save = allocation.then(() => writeDownload(folder,copy,batch));
+  allocation = save.catch(() => {});
+  return save;
+}
+
+async function writeDownload(folder,copy,batch) {
+  const handle = await newFile(folder,copy.name,batch);
+  if (!handle) return null;
+  const stream = await handle.createWritable();
+  try {
+    await stream.write(copy);
+    await stream.close();
+  } catch (error) {
+    try { await stream.abort(); } catch {}
+    throw error;
+  }
+  return handle.name;
+}
+
+// Count streamed bytes across range readers, excluding restored browser chunks.
+const meters = new Map();
+let rateTimer;
+function showRates(sample = false) {
+  const now = performance.now();
+  let total = 0;
+  for (const [label,meter] of meters) {
+    const elapsed = now-meter.since;
+    if (sample && elapsed>=250) {
+      meter.rate = Math.round(meter.bytes*1000/elapsed);
+      meter.bytes = 0;
+      meter.since = now;
+    }
+    label.textContent = '↓ '+size(meter.rate)+'/s';
+    total += meter.rate;
+  }
+  $('totalDownloadSpeed').textContent = meters.size ? '↓ '+size(total)+'/s' : '';
+}
+
+function startDownload(file,batch = false,folder = null,conflicts = null) {
+  const key = downloadKey(file);
+  const cacheKey = file.sha256+'/'+file.size;
+  if (downloads.has(key)) return downloads.get(key).toggle.focus();
+  const row = node('div','','row'), detail = node('div','','detail');
+  const status = node('div'), progress = node('progress');
+  const toggle = node('button','暂停'), cancel = node('button','取消');
+  progress.max = file.size || 1;
+  const speed = node('span','','download-speed');
+  detail.append(node('strong',file.name),progress,status,speed);
+  row.append(detail,toggle,cancel);
+  $('transfers').append(row);
+
+  const chunks = [];
+  let control, database, cancelled = false, complete = false, requeue = false, attempt = 0;
+  let finish, paused = false;
+  const job = {
+    row,toggle,cancel,status,queued:false,running:false,saving:false,
+    get paused() { return paused; },
+    get complete() { return complete; },
+    change(action) {
+      if (job.saving || cancelled) return;
+      if (action==='cancel') stop(true);
+      else if (!complete && !paused && action==='pause') pause(true);
+      else if (!complete && paused && !job.running && action==='resume') enqueue(true);
+    },
+    launch() {
+      job.queued = false;
+      job.running = true;
+      requeue = false;
+      status.textContent = '正在下载';
+      run();
+    },
+    yieldSlot() {
+      if (!control.signal.aborted && !complete) {
+        requeue = true;
+        control.abort();
+      }
+    }
+  };
+  row.onclick = event => {
+    if (tasks.pick(event,key,[...downloads.keys()])) updateTaskBar();
+  };
+  downloads.set(key,job);
+  function enqueue(defer = false) {
+    paused = false;
+    const pending = new Promise(resolve => { finish = resolve; });
+    toggle.textContent = '暂停';
+    job.queued = true;
+    if (!defer) scheduleDownloads();
+    return pending;
+  }
+  let removing = false;
+  async function remove() {
+    if (removing) return;
+    removing = true;
+    try { await clearChunks(database || await db,cacheKey); } catch {}
+    downloads.delete(key);
+    row.remove();
+    updateBatch();
+  }
+  function pause(defer = false) {
+    paused = true;
+    requeue = job.queued = false;
+    control?.abort();
+    if (!job.running) {
+      status.textContent = '已暂停';
+      toggle.textContent = '继续';
+      finish();
+      if (!defer) scheduleDownloads();
+    }
+  }
+  function stop(defer = false) {
+    cancelled = true;
+    pause(defer);
+    if (!job.running) remove();
+  }
+  cancel.onclick = () => stop();
+  toggle.onclick = () => paused && !job.running ? enqueue() : pause();
+  async function run() {
+    control = new AbortController();
+    const signal = control.signal;
+    const count = Math.ceil(file.size/chunkSize);
+    const meter = {since:performance.now(),bytes:0,rate:0};
+    let cursor = 0, received = 0, retry = false;
+    function update() {
+      progress.value = received;
+      status.textContent = size(received)+' / '+size(file.size);
+    }
+    async function worker() {
+      while (!signal.aborted && !retry && cursor<count) {
+        const index = cursor++, first = index*chunkSize;
+        const last = Math.min(first+chunkSize,file.size)-1;
+        const id = [cacheKey,index];
+        let blob = chunks[index];
+        if (!blob && database) blob = await chunkStore(database,'readonly',store => store.get(id));
+        if (signal.aborted) return;
+        if (blob?.size!==last-first+1) {
+          try {
+            blob = await readChunk(file,first,last,signal,meter);
+          } catch (error) {
+            if (error.permanent) throw error;
+            if (!signal.aborted) retry = true;
+            return;
+          }
+          if (signal.aborted) return;
+          if (database) {
+            await chunkStore(database,'readwrite',store => store.put(blob,id));
+            // Keep a reference to the database-backed Blob instead of retaining
+            // every in-memory response buffer until a large download completes.
+            blob = await chunkStore(database,'readonly',store => store.get(id)) || blob;
+          }
+        }
+        chunks[index] = blob;
+        received += blob.size;
+        update();
+      }
+    }
+    try {
+      database = await db;
+      if (signal.aborted) return;
+      if (!count) {
+        try { await readChunk(file,0,-1,signal,meter); }
+        catch (error) { if (error.permanent) throw error; retry = true; }
+      }
+      meters.set(speed,meter);
+      if (meters.size===1) rateTimer = setInterval(() => showRates(true),500);
+      showRates();
+      const tasks = Array.from({length:Math.min(3,count)},worker);
+      try { await Promise.all(tasks); }
+      catch (error) {
+        control.abort();
+        await Promise.allSettled(tasks);
+        throw error;
+      } finally {
+        meters.delete(speed);
+        speed.textContent = '';
+        if (!meters.size) clearInterval(rateTimer);
+        showRates();
+      }
+      if (signal.aborted) { status.textContent = '已暂停'; return; }
+      if (retry) {
+        job.running = false;
+        status.textContent = '等待重连…';
+        if (file.url && attempt>=2) {
+          const original = node('a','原链接下载');
+          original.href = file.url;
+          original.rel = 'noreferrer';
+          original.download = file.name;
+          status.append(original);
+        }
+        scheduleDownloads();
+        await backoff(attempt++,signal);
+        if (!signal.aborted) requeue = true;
+        return;
+      }
+      const copy = new File(chunks,file.name,{type:'application/octet-stream'});
+      if (copy.size!==file.size) throw Error('文件长度不匹配');
+      // WebCrypto digest needs a contiguous buffer. Bound the extra allocation.
+      if (crypto.subtle && copy.size<=32*1024*1024) {
+        const hash = await crypto.subtle.digest('SHA-256',await copy.arrayBuffer());
+        if (Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==file.sha256) {
+          chunks.length = 0;
+          await clearChunks(database,cacheKey);
+          throw Error('校验失败，请重新下载');
+        }
+      }
+      if (signal.aborted) { status.textContent = '已暂停'; return; }
+      complete = true;
+      completedDownloads.add(key);
+      status.textContent = '下载完成';
+      toggle.textContent = '保存';
+      toggle.onclick = () => { downloadFile(copy); remove(); };
+      cancel.textContent = '关闭';
+      if (folder) {
+        job.saving = toggle.disabled = cancel.disabled = true;
+        status.textContent = '正在保存…';
+        try {
+          const saved = await saveInFolder(folder,copy,conflicts);
+          if (!saved) {
+            completedDownloads.delete(key);
+            cancelled = true;
+            return;
+          }
+          status.textContent = '已保存至 '+folder.name+'/'+saved;
+        } catch {
+          status.textContent = '无法写入所选目录，请点击“保存”手动下载。';
+        } finally {
+          job.saving = toggle.disabled = cancel.disabled = false;
+        }
+      } else downloadFile(copy);
+      chunks.length = 0;
+      await clearChunks(database,cacheKey);
+    } catch (error) {
+      status.textContent = error.message || '下载失败';
+      if (!complete) {
+        const link = node('a','原链接下载');
+        link.href = file.url || base+'/get/'+file.id;
+        link.rel = 'noreferrer';
+        link.download = file.name;
+        status.append(link);
+      }
+    } finally {
+      // A paused backoff may have already been replaced by a fresh run.
+      if (control.signal!==signal || job.queued) return;
+      job.running = false;
+      if (requeue && !cancelled && !complete) {
+        job.queued = true;
+      } else {
+        if (cancelled) remove();
+        else if (!complete) {
+          if (paused) status.textContent = '已暂停';
+          paused = true;
+          toggle.textContent = '继续';
+        }
+        finish();
+      }
+      scheduleDownloads();
+    }
+  }
+  return enqueue(batch);
+}
+
+function fileAction(file) {
+  const action = node(file.mine ? 'button' : 'a','','quick');
+  action.title = file.mine ? '取消分享' : '下载';
+  action.setAttribute('aria-label',action.title+' '+file.name);
+  if (file.mine) {
+    action.append(icon('M6 6L18 18M18 6L6 18'));
+    action.className = 'quick unshare';
+    action.onclick = () => unshare(file);
+  } else {
+    action.append(icon('M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4'),node('span','下载'));
+    // Keep the native link available for "Save link as" and older peers.
+    if (resumable(file)) {
+      action.onclick = event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        startDownload(file);
+      };
+    }
+    action.href = file.url || base+'/get/'+file.id;
+    action.download = file.name;
+    action.rel = 'noreferrer';
+  }
+  return action;
+}
+
+const pageSize = 50;
+const currentPages = [1,1];
+function renderPager(total,pages) {
+  const bar = $('pager');
+  bar.textContent = '';
+  bar.hidden = pages<=1;
+  if (bar.hidden) return;
+  const current = currentPages[tab];
+  const step = (text,delta) => {
+    const button = node('button',text);
+    const dest = current+delta;
+    button.disabled = dest<1 || dest>pages;
+    button.onclick = () => {
+      currentPages[tab] = dest;
+      render();
+      $('panel').scrollIntoView?.({block:'start'});
+    };
+    return button;
+  };
+  bar.append(node('span','共 '+total+' 项'),step('上一页',-1),node('span',current+' / '+pages),step('下一页',1));
+}
+
+function render() {
+  const groups = [files.filter(f => f.mine), files.filter(f => !f.mine)];
+  const keys = groups[tab].map(downloadKey), state = selections[tab];
+  groups.forEach((group,i) => selections[i].refresh(group.map(downloadKey)));
+  const pages = groups.map(group => Math.max(1,Math.ceil(group.length/pageSize)));
+  $('tabs').textContent = '';
+  ['本机分享','外部分享'].forEach((label,i) => {
+    currentPages[i] = Math.min(currentPages[i],pages[i]);
+    const total = groups[i].length;
+    const el = node('button',label);
+    if (total) {
+      el.append(node('span',total>99 ? '99+' : String(total),'count'));
+      el.title = '共 '+total+' 项';
+      el.setAttribute('aria-label',label+'，'+el.title);
+    }
+    el.setAttribute('aria-pressed',String(tab===i));
+    el.onclick = () => selectTab(i);
+    if (tab===i) el.className = 'selected';
+    $('tabs').append(el);
+  });
+  const list = $('files');
+  list.textContent = '';
+  $('emptyArt').hidden = groups[tab].length!==0;
+  if (!groups[tab].length)
+    list.append(node('p',tab===0 ? '暂无本机分享' : '等待局域网内的设备分享文件…'));
+  updateBatch();
+  renderPager(groups[tab].length,pages[tab]);
+  const start = (currentPages[tab]-1)*pageSize;
+  for (const f of groups[tab].slice(start,start+pageSize)) {
+    const row = node('div','','file'), detail = node('div','','detail');
+    const complete = f.note && new Blob([f.note]).size===f.size;
+    const title = f.note ? node('strong',f.note.replace(/\s+/g,' ').trim()+(complete ? '' : '…'),'excerpt') :
+                           node('strong',f.name);
+    title.title = f.note || f.name;
+    const text = f.note || (f.textFile ?? /\.(txt|log|md|csv|json|xml|ini)$/i.test(f.name));
+    const image = f.imageFile ?? /\.(png|jpe?g|gif|bmp|webp|ico|tiff?)$/i.test(f.name);
+    const type = f.note ? 'note' : text ? 'text' : isVideo(f) ? 'video' : image ? 'image' : 'other';
+    detail.append(title,node('p',size(f.size)+(f.mine ? '' : ' · '+f.source)),fileMark(type));
+    const previewable = type!=='other';
+    const key = downloadKey(f);
+    row.onclick = event => { if (state.pick(event,key,keys,start)) render(); };
+    if (state.active) {
+      selectionRow(row,'file',true,state.chosen.has(key),() => list.children[keys.indexOf(key)-start]?.focus());
+      row.append(detail);
+      list.append(row);
+      continue;
+    }
+    if (previewable) row.ondblclick = event => {
+      if (!event.target.closest('a,button,details')) return showPreview(f);
+    };
+    row.append(detail);
+    if (text) {
+      const action = node('button','','quick copy'), label = node('span','复制');
+      action.append(icon('M10 9h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM4 15a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2'),label);
+      action.title = label.textContent;
+      action.setAttribute('aria-label','复制 '+f.name);
+      action.onclick = () => copyText(action,complete ? f.note : readFile(f).then(decodeText),label);
+      row.append(action);
+    }
+    row.append(fileAction(f));
+    if (previewable) row.append(previewActions(f));
+    list.append(row);
+  }
+}
+
+async function unshare(f,refreshAfter = true) {
+  try {
+    const res = await fetch(base+'/remove/'+f.id,{method:'POST',headers});
+    if (!res.ok) throw Error();
+    for (const row of shares.values()) {
+      if (row.host!==host || row.id!==f.id) continue;
+      shares.delete(row.key);
+      await storeShare(row,true);
+    }
+    if (refreshAfter) refresh();
+  } catch { notice('无法取消分享，请刷新后重试。'); }
+}
+
+function updateFiles(next) {
+  if (JSON.stringify(files)===JSON.stringify(next) && $('tabs').children.length) return;
+  files = next;
+  render();
+}
+
+async function refresh() {
+  if (away) return;
+  clearTimeout(fallback);
+  if (pending) pending.abort();
+  const request = pending = new AbortController();
+  const timeout = setTimeout(() => request.abort(),10000);
+  let delay = 5000;
+  try {
+    const res = await fetch(base+'/files',{cache:'no-store',signal:request.signal,headers});
+    if (res.status===404 || res.status===410) delay = 0;
+    if (!res.ok) throw Error();
+    const data = await res.json();
+    if (!Array.isArray(data.files)) throw Error();
+    await loaded;
+    if (request!==pending) return;
+    const returning = host===data.host;
+    host = data.host;
+    applyTheme(data.theme);
+    permission(data.uploads);
+    $('status').textContent = '已连接';
+    $('status').setAttribute('data-online','true');
+    delay = !data.files.length ? 3000 : socket?.readyState===1 ? 15000 : 5000;
+    // The sharing desktop has already applied its CPU-dependent ceiling.
+    if (Number.isSafeInteger(data.maxTransfers) && data.maxTransfers>=1 &&
+        maxTransfers!==data.maxTransfers) {
+      maxTransfers = data.maxTransfers;
+      scheduleDownloads();
+    }
+    updateFiles(data.files);
+    if (enabled && !restored && !busy && host && !document.hidden) {
+      const missing = row => row.host===host && !files.some(f => f.mine && f.id===row.id);
+      // Recheck saved copies only when the server actually lost a share.
+      if (returning && [...shares.values()].some(missing)) {
+        try { await loadShares(); }
+        catch { notice('无法读取本机分享记录。'); return; }
+        if (request!==pending || busy || document.hidden) return;
+      }
+      restored = true;
+      const copies = [...shares.values()].filter(missing);
+      if (copies.length) upload({files:copies},true);
+    }
+  } catch {
+    if (request!==pending) return;
+    $('status').textContent = delay ? '正在重试' : '链接已失效';
+    $('status').setAttribute('data-online','false');
+    if (!delay) {
+      disconnect();
+      updateFiles([]);
+      permission(false,'分享已结束。');
+    } else {
+      // A suspended phone can lose both transports before Wi-Fi comes back.
+      // Only a valid manifest or an expired link should remove existing rows.
+      restored = false;
+      if (!files.length) permission(false,'请检查网络，或重新扫描电脑上的二维码。');
+    }
+  } finally {
+    clearTimeout(timeout);
+    if (request===pending) {
+      pending = null;
+      if (delay && !away && (!document.hidden || needsPolling())) fallback = setTimeout(refresh,delay);
+    }
+  }
+}
+let socket, retry, attempts = 0, away = false, suspended = document.hidden;
+function needsPolling() {
+  return socket?.readyState!==1 && files.some(file => file.mine);
+}
+function disconnect() {
+  clearTimeout(retry);
+  if (!socket) return;
+  socket.onclose = socket.onopen = socket.onmessage = null;
+  socket.close();
+  socket = null;
+}
+function connect() {
+  if (away || !window.WebSocket) return;
+  try {
+    socket = new WebSocket((location.protocol==='https:' ? 'wss://' : 'ws://')+location.host+base+'/live');
+  } catch (error) {
+    socket = null;
+    return;
+  }
+  socket.onopen = () => {
+    socket.send(identity);
+    attempts = 0;
+    refresh();
+  };
+  socket.onmessage = refresh;
+  socket.onclose = () => {
+    restored = false;
+    refresh();
+    if (++attempts < 5) retry = setTimeout(connect, 1500 * attempts);
+  };
+}
+let enabled = false, busy = false, current = null, uploadControl, resumeUpload;
+function continueUpload() {
+  resumeUpload?.();
+  resumeUpload = null;
+  $('pauseUpload').textContent = '暂停';
+}
+let pausePromise;
+$('pauseUpload').onclick = () => {
+  if (resumeUpload) return continueUpload();
+  pausePromise = new Promise(resolve => { resumeUpload = resolve; });
+  $('pauseUpload').textContent = '继续';
+  $('percent').textContent = '已暂停';
+  current?.abort();
+};
+function permission(allowed, hint) {
+  enabled = allowed;
+  $('choices').hidden = !enabled || busy;
+  $('hint').textContent = hint || (enabled ? '选择后同网段设备即可下载'
+                                          : '此链接仅支持下载。');
+}
+function sendPart(file, localId, note, replace, offset, sliced, signal) {
+  return new Promise((resolve,reject) => {
+    const xhr = current = new XMLHttpRequest();
+    const end = sliced ? Math.min(offset+chunkSize,file.size) : file.size;
+    xhr.open('POST',base+'/upload?name='+encodeURIComponent(file.name));
+    xhr.setRequestHeader('X-Riwo-Client',identity);
+    xhr.setRequestHeader('X-Riwo-Item',localId);
+    if (sliced) xhr.setRequestHeader('Content-Range','bytes '+offset+'-'+(end-1)+'/'+file.size);
+    if (note) xhr.setRequestHeader('X-Riwo-Note','1');
+    if (replace) xhr.setRequestHeader('X-Riwo-Replace',replace.sha256);
+    const abort = () => xhr.abort();
+    signal.addEventListener('abort',abort,{once:true});
+    xhr.onloadend = () => signal.removeEventListener('abort',abort);
+    xhr.upload.onprogress = event => {
+      if (!event.lengthComputable || !file.size) return;
+      const loaded = offset+event.loaded;
+      const percent = Math.floor(loaded*100/file.size);
+      $('progress').value = percent;
+      $('percent').textContent = percent===100 ? '等待电脑确认…' :
+        percent+'% · '+size(loaded)+' / '+size(file.size);
+    };
+    xhr.onload = () => {
+      if (xhr.status===201) return resolve({id:xhr.responseText});
+      if (xhr.status===202 && sliced && Number(xhr.responseText)===end && end<file.size)
+        return resolve({offset:end});
+      if ((xhr.status===409 && sliced) || [408,429,502,503,504].includes(xhr.status))
+        return reject(Error());
+      if (xhr.status===403) permission(false);
+      const errors = {
+        403:'电脑已关闭上传或链接已过期',
+        409:'便签已更改或已取消分享',
+        413:'分享项数已满或同时上传的文件过多，请稍后重试',
+        507:'电脑保存失败，请检查磁盘空间'
+      };
+      reject(Object.assign(Error(errors[xhr.status] || '上传失败，请重新选择文件'),{permanent:true}));
+    };
+    xhr.onerror = xhr.ontimeout = xhr.onabort = () => reject(Error());
+    xhr.send(sliced ? file.slice(offset,end) : file);
+  });
+}
+async function uploadStatus(localId,signal) {
+  const request = new AbortController();
+  const abort = () => request.abort();
+  signal.addEventListener('abort',abort,{once:true});
+  const timeout = setTimeout(abort,10000);
+  try {
+    const response = await fetch(base+'/upload',{cache:'no-store',redirect:'error',
+      headers:{...headers,'X-Riwo-Item':localId},signal:request.signal});
+    if (response.status>=500) throw Error();
+    if (!response.ok) throw Object.assign(Error('电脑已关闭上传或链接已过期'),{permanent:true});
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener('abort',abort);
+  }
+}
+async function send(file,localId,note,replace) {
+  const signal = uploadControl.signal;
+  const sliced = !replace && file.size>chunkSize;
+  let offset = 0, attempts = 0, sync = sliced;
+  while (!signal.aborted) {
+    try {
+      if (resumeUpload) await pausePromise;
+      if (signal.aborted) break;
+      if (sync) {
+        const progress = await uploadStatus(localId,signal);
+        if (progress.id) return progress.id;
+        offset = progress.offset;
+        if (!Number.isSafeInteger(offset) || offset<0 || offset>=file.size)
+          throw Object.assign(Error('上传进度无效'),{permanent:true});
+        if (signal.aborted) break;
+      }
+      if (resumeUpload) continue;
+      const result = await sendPart(file,localId,note,replace,offset,sliced,signal);
+      if (result.id) return result.id;
+      offset = result.offset;
+      sync = false;
+      attempts = 0;
+    } catch (error) {
+      if (error.permanent) throw error;
+      if (signal.aborted) break;
+      // The last acknowledgement may have been lost after the write.
+      sync = sliced;
+      if (resumeUpload) continue;
+      $('percent').textContent = '等待重连…';
+      await backoff(attempts++,signal);
+    }
+  }
+  throw Error('已停止分享');
+}
+async function upload(input, restoring = false) {
+  const files = Array.from(input.files);
+  input.value = '';
+  if (busy || !enabled || !files.length) return;
+  busy = true;
+  uploadControl = new AbortController();
+  $('choices').hidden = true;
+  $('current').hidden = false;
+  $('results').textContent = '';
+  updateErrors();
+  $('message').textContent = '';
+  let delivered = 0, attempted = 0;
+  try {
+    for (const entry of files) {
+      const file = restoring ? entry.blob : entry;
+      if (!enabled || uploadControl.signal.aborted) break;
+      $('info').textContent = ++attempted+' / '+files.length+' · '+file.name;
+      $('progress').value = 0;
+      $('percent').textContent = '0% · '+size(file.size);
+      try {
+        const previous = input.replace && [...shares.values()].find(row =>
+          row.host===host && row.id===input.replace.id);
+        if (input.replace && !previous) throw Error('找不到本机便签，请刷新后重试。');
+        const localId = restoring ? entry.localId : previous?.localId || randomId();
+        const note = restoring ? entry.note : input.note;
+        const pending = {key:host+'/'+localId, host, localId, blob:file, note};
+        if (!restoring && !input.replace) await storeShare(pending);
+        let id;
+        try {
+          id = await send(file, localId, note, input.replace);
+        } catch (error) {
+          if (!input.replace && (!restoring || !entry.id)) {
+            shares.delete(pending.key);
+            await storeShare(pending,true);
+          }
+          throw error;
+        }
+        const record = {key:host+'/'+localId, host, localId, id, blob:file, note};
+        shares.set(record.key,record);
+        await storeShare(record);
+        if (!restoring) {
+          currentPages[0] = 1;
+          selectTab(0);
+        }
+        ++delivered;
+
+      } catch (e) {
+        reportError(file.name+' · '+e.message);
+        if (uploadControl.signal.aborted) break;
+      } finally {
+        current = null;
+      }
+    }
+  } finally {
+    busy = false;
+    continueUpload();
+    $('current').hidden = true;
+    $('choices').hidden = !enabled;
+    $('message').textContent = delivered===files.length ? '' : '已分享 '+delivered+' / '+files.length+
+      (attempted < files.length ? '，还有 '+(files.length-attempted)+' 个未分享' : '');
+    refresh();
+  }
+  return delivered===files.length;
+}
+$('note').onclick = () => {
+  const value = prompt('新建文字便签');
+  if (!value?.trim()) return;
+  const name = '便签-'+new Date().toTimeString().slice(0,8).replaceAll(':','')+'.txt';
+  upload({files:[new File([value],name,{type:'text/plain'})],note:true});
+};
+document.addEventListener('dragover',event => event.preventDefault());
+document.addEventListener('drop',event => {
+  event.preventDefault();
+  if (enabled) upload({files:event.dataTransfer.files});
+});
+$('stop').onclick = () => {
+  uploadControl?.abort();
+  continueUpload();
+};
+window.addEventListener('offline', () => { if (busy) current?.abort(); });
+$('refresh').onclick = refresh;
+function isMobileDevice() {
+  const {userAgent, userAgentData, platform, maxTouchPoints} = navigator;
+  const device = [userAgent, userAgentData?.platform, platform].join(' ');
+  // ArkWeb uses OpenHarmony on phones, tablets and computers alike.
+  if (/OpenHarmony|HarmonyOS/i.test(device)) {
+    const type = userAgent?.match(/\(\s*(Phone|Tablet|PC|2in1)\s*;/i)?.[1];
+    if (type) return /^(Phone|Tablet)$/i.test(type);
+  }
+  if (userAgentData?.mobile || /Android|iPhone|iPad|iPod|HarmonyOS|\b(iOS|Phone|Mobile|Tablet)\b/i.test(device))
+    return true;
+  if (platform==='MacIntel' && maxTouchPoints>1) return true;
+
+  // Desktop mode can mask both the phone's UA and screen dimensions.
+  // Some mobile browsers still expose the rotation angle in that mode.
+  if (!hasTouchScreen()) return false;
+  const shortSide = Math.min(window.screen?.width,window.screen?.height);
+  return typeof window.orientation==='number' || (shortSide>0 && shortSide<=600);
+}
+const mobile = isMobileDevice();
+for (const button of document.querySelectorAll('[data-picker]')) {
+  if (button.hidden && !mobile) continue;
+  button.hidden = false;
+  const input = $(button.dataset.picker);
+  button.onclick = () => input.click();
+  input.onchange = () => upload(input);
+}
+
+function resume() {
+  if (document.hidden) return;
+  away = suspended = false;
+  // An old WebSocket may still report OPEN after the OS suspended networking.
+  disconnect();
+  attempts = 0;
+  restored = false;
+  connect();
+  refresh();
+}
+connect();
+refresh();
+window.addEventListener('pagehide', () => {
+  away = true;
+  if (previewDialog.open) previewDialog.close();
+  clearPreview();
+  clearTimeout(fallback);
+  pending?.abort();
+  pending = null;
+  disconnect();
+});
+window.addEventListener('pageshow', () => {
+  if (away) resume();
+});
+window.addEventListener('online', () => {
+  for (const wake of wakeups) wake();
+  if (!away) resume();
+});
+window.addEventListener('focus', () => { if (suspended) resume(); });
+document.addEventListener('freeze', () => { suspended = true; });
+document.addEventListener('resume', () => { if (suspended) resume(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    suspended = true;
+    if (!needsPolling()) clearTimeout(fallback);
+  } else if (suspended || away) resume();
+});
+</script>
+</html>

@@ -1,0 +1,32 @@
+Riwo Drop 1.0 for Windows | Qt 6.5.2
+
+This release dynamically links Qt under the GNU Lesser General Public
+License, version 3 (LGPLv3). Copyright (C) 2023 The Qt Company Ltd and
+other contributors. Qt is a trademark of The Qt Company Ltd.
+
+The Qt modules used by this release come from qtbase, qtdeclarative,
+qtwebsockets, qtsvg, qttranslations and qtmultimedia. Video playback
+uses the Windows multimedia plugin and system codecs.
+See LGPL-3.0-only.txt and
+GPL-3.0-only.txt for the license texts and Qt-ThirdParty.txt for notices.
+These terms apply to their respective components.
+
+Source and replacement
+
+The accompanying archive RiwoDrop-Qt-6.5.2-sources.zip contains the Qt
+6.5.2 source archives for these modules, including their build files.
+The qtmultimedia archive contains the module sources from the Qt 6.5.2
+SDK (revision ca330332aae05023983dcf445f0b388070289c51), excluding examples
+and tests. Build the module with examples and tests disabled.
+Obtain it alongside RiwoDrop-Windows-x64.zip. SHA256SUMS.txt in
+the source archive lists the SHA-256 digests of the individual archives.
+Qt also publishes the sources at
+https://download.qt.io/archive/qt/6.5/6.5.2/submodules/
+
+You may modify Qt, replace it with a compatible version and reverse
+engineer the application for debugging modifications to Qt. To use a
+modified build, close the application and replace the corresponding
+shared libraries, plugins and QML files in a copy of the application
+folder. Retain the directory structure and use matching Windows x64
+release binaries compatible with the Qt 6.5.2 MSVC 2019 x64 ABI.
+Launch RiwoDrop.exe from that folder.

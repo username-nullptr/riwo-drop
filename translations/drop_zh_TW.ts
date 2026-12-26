@@ -1,0 +1,1122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="zh_TW" sourcelanguage="zh_CN">
+<context>
+    <name>AboutSheet</name>
+    <message>
+        <source>桌面界面与网络通信，动态链接</source>
+        <translation>桌面介面與網路通訊，動態連結</translation>
+    </message>
+    <message>
+        <source>文件传输、实时通知与 SHA-256 校验</source>
+        <translation>檔案傳輸、即時通知與 SHA-256 驗證</translation>
+    </message>
+    <message>
+        <source>为 Riwo 提供异步网络通信</source>
+        <translation>為 Riwo 提供非同步網路通訊</translation>
+    </message>
+    <message>
+        <source>由 Project Nayuki 提供，用于生成分享二维码</source>
+        <translation>由 Project Nayuki 提供，用來產生分享 QR 碼</translation>
+    </message>
+    <message>
+        <source>返回</source>
+        <translation>返回</translation>
+    </message>
+    <message>
+        <source>关于</source>
+        <translation>關於</translation>
+    </message>
+    <message>
+        <source>项目源码</source>
+        <translation>專案原始碼</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>在同一网络内直接分享文件和文字便签。
+电脑可选择文件并断点续传，手机可扫码上传和下载。</source>
+        <translation>在同一網路內直接分享檔案和文字便箋。
+電腦可選擇檔案並續傳，手機可掃碼上傳和下載。</translation>
+    </message>
+    <message>
+        <source>开源组件与许可</source>
+        <translation>開放原始碼元件與授權條款</translation>
+    </message>
+    <message>
+        <source>本应用按 LGPLv3 动态链接 Qt。你可以替换兼容的 Qt 库，并为调试修改后的库进行逆向工程。</source>
+        <translation>本應用程式依 LGPLv3 動態連結 Qt。你可以替換相容的 Qt 程式庫，並為偵錯修改後的程式庫進行逆向工程。</translation>
+    </message>
+    <message>
+        <source>Qt 第三方声明</source>
+        <translation>Qt 第三方聲明</translation>
+    </message>
+</context>
+<context>
+    <name>AppSwitch</name>
+    <message>
+        <source>已开启</source>
+        <translation>已開啟</translation>
+    </message>
+    <message>
+        <source>已关闭</source>
+        <translation>已關閉</translation>
+    </message>
+</context>
+<context>
+    <name>FilePane</name>
+    <message>
+        <source>等待确认</source>
+        <translation>等待確認</translation>
+    </message>
+    <message>
+        <source>取消全选</source>
+        <translation>取消全選</translation>
+    </message>
+    <message>
+        <source>全选</source>
+        <translation>全選</translation>
+    </message>
+    <message>
+        <source>已选 %1</source>
+        <translation>已選 %1</translation>
+    </message>
+    <message>
+        <source>多选</source>
+        <translation>多選</translation>
+    </message>
+    <message>
+        <source>全部下载至</source>
+        <translation>全部下載至</translation>
+    </message>
+    <message>
+        <source>复制</source>
+        <translation>複製</translation>
+    </message>
+    <message>
+        <source>全部删除</source>
+        <translation>全部刪除</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>全部下载</source>
+        <translation>全部下載</translation>
+    </message>
+    <message>
+        <source>将所有页面中未下载的文件加入队列</source>
+        <translation>將所有頁面中尚未下載的檔案加入佇列</translation>
+    </message>
+    <message>
+        <source>传输中 %1 / %2</source>
+        <translation>傳輸中 %1 / %2</translation>
+    </message>
+    <message>
+        <source>排队中 · %1</source>
+        <translation>排隊中 · %1</translation>
+    </message>
+    <message>
+        <source>等待重连</source>
+        <translation>等待重新連線</translation>
+    </message>
+    <message>
+        <source>传输记录</source>
+        <translation>傳輸記錄</translation>
+    </message>
+    <message>
+        <source>正在处理文件…</source>
+        <translation>正在處理檔案…</translation>
+    </message>
+    <message>
+        <source>选择文件或新建文字便签，开始第一次分享</source>
+        <translation>選擇檔案或新增文字便箋，開始第一次分享</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>另存新檔</translation>
+    </message>
+    <message>
+        <source>本机分享</source>
+        <translation>本機分享</translation>
+    </message>
+    <message>
+        <source>外部分享</source>
+        <translation>外部分享</translation>
+    </message>
+    <message>
+        <source>正在下载</source>
+        <translation>正在下載</translation>
+    </message>
+    <message>
+        <source>已下载</source>
+        <translation>已下載</translation>
+    </message>
+    <message>
+        <source>暂无本机分享</source>
+        <translation>暫無本機分享</translation>
+    </message>
+    <message>
+        <source>暂无外部分享</source>
+        <translation>暫無外部分享</translation>
+    </message>
+    <message>
+        <source>没有正在下载的文件</source>
+        <translation>沒有正在下載的檔案</translation>
+    </message>
+    <message>
+        <source>暂无下载记录</source>
+        <translation>暫無下載記錄</translation>
+    </message>
+    <message>
+        <source>同一局域网内的分享会自动出现在这里</source>
+        <translation>同一區域網路內的分享會自動出現在這裡</translation>
+    </message>
+    <message>
+        <source>已暂停</source>
+        <translation>已暫停</translation>
+    </message>
+    <message>
+        <source>校验中</source>
+        <translation>驗證中</translation>
+    </message>
+    <message>
+        <source>下载失败</source>
+        <translation>下載失敗</translation>
+    </message>
+    <message>
+        <source>未下载</source>
+        <translation>未下載</translation>
+    </message>
+    <message>
+        <source>暂停</source>
+        <translation>暫停</translation>
+    </message>
+    <message>
+        <source>更多操作</source>
+        <translation>更多操作</translation>
+    </message>
+    <message>
+        <source>下载</source>
+        <translation>下載</translation>
+    </message>
+    <message>
+        <source>下载至</source>
+        <translation>下載至</translation>
+    </message>
+    <message>
+        <source>在资源管理器中打开</source>
+        <translation>在檔案總管中開啟</translation>
+    </message>
+    <message>
+        <source>取消分享</source>
+        <translation>取消分享</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>刪除</translation>
+    </message>
+    <message>
+        <source>删除记录</source>
+        <translation>刪除記錄</translation>
+    </message>
+    <message>
+        <source>继续下载</source>
+        <translation>繼續下載</translation>
+    </message>
+    <message>
+        <source>取消下载</source>
+        <translation>取消下載</translation>
+    </message>
+    <message>
+        <source>共 %1 项</source>
+        <translation>共 %1 項</translation>
+    </message>
+    <message>
+        <source>上一页</source>
+        <translation>上一頁</translation>
+    </message>
+    <message>
+        <source>下一页</source>
+        <translation>下一頁</translation>
+    </message>
+    <message>
+        <source>在线查看</source>
+        <translation>線上檢視</translation>
+    </message>
+    <message>
+        <source>复制便签</source>
+        <translation>複製便箋</translation>
+    </message>
+    <message>
+        <source>复制文本</source>
+        <translation>複製文字</translation>
+    </message>
+</context>
+<context>
+    <name>Hero</name>
+    <message>
+        <source>网络恢复后，对方即可下载</source>
+        <translation>網路恢復後，對方即可下載</translation>
+    </message>
+    <message>
+        <source>拖放文件到这里</source>
+        <translation>將檔案拖放到這裡</translation>
+    </message>
+    <message>
+        <source>添加后，对方即可通过链接下载</source>
+        <translation>加入後，對方即可透過連結下載</translation>
+    </message>
+    <message>
+        <source>选择文件</source>
+        <translation>選擇檔案</translation>
+    </message>
+    <message>
+        <source>文字便签</source>
+        <translation>文字便箋</translation>
+    </message>
+    <message>
+        <source>开启局域网分享后，对方即可下载</source>
+        <translation>開啟區域網路分享後，對方即可下載</translation>
+    </message>
+    <message>
+        <source>其他 App 仍可下载文件</source>
+        <translation>其他 App 仍可下載檔案</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <source>对本批次后续所有重名文件执行相同操作</source>
+        <translation>對這批其餘的同名檔案套用相同操作</translation>
+    </message>
+    <message>
+        <source>存在同名文件</source>
+        <translation>有同名檔案</translation>
+    </message>
+    <message>
+        <source>覆盖</source>
+        <translation>覆蓋</translation>
+    </message>
+    <message>
+        <source>自动编号</source>
+        <translation>自動編號</translation>
+    </message>
+    <message>
+        <source>全部删除</source>
+        <translation>全部刪除</translation>
+    </message>
+    <message>
+        <source>将所有页面中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>將所有頁面中的 %1 個本機副本移至資源回收筒並移除下載記錄？分享端的檔案會保留。</translation>
+    </message>
+    <message>
+        <source>将选中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>將選取的 %1 個本機副本移至資源回收筒並移除下載記錄？分享端的檔案會保留。</translation>
+    </message>
+    <message>
+        <source>全部下载至</source>
+        <translation>全部下載至</translation>
+    </message>
+    <message>
+        <source>文件中转站</source>
+        <translation>檔案中繼站</translation>
+    </message>
+    <message>
+        <source>使用 Riwo Drop</source>
+        <translation>使用 Riwo Drop</translation>
+    </message>
+    <message>
+        <source>由 Riwo Core、System、Crypto、HTTP 和 WebSocket 驱动。</source>
+        <translation>由 Riwo Core、System、Crypto、HTTP 和 WebSocket 驅動。</translation>
+    </message>
+    <message>
+        <source>确定</source>
+        <translation>確定</translation>
+    </message>
+    <message>
+        <source>退出 Riwo Drop</source>
+        <translation>結束 Riwo Drop</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>結束</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>新建文字便签</source>
+        <translation>新增文字便箋</translation>
+    </message>
+    <message>
+        <source>输入或粘贴文字，将作为 UTF-8 文本文件分享</source>
+        <translation>輸入或貼上文字，將以 UTF-8 文字檔分享</translation>
+    </message>
+    <message>
+        <source>添加到列表</source>
+        <translation>加入清單</translation>
+    </message>
+    <message>
+        <source>未完成的下载将暂停。重新选择相同的文件和目录即可续传。</source>
+        <translation>未完成的下載將暫停。重新選擇相同的檔案和資料夾即可續傳。</translation>
+    </message>
+    <message>
+        <source>确定退出吗？</source>
+        <translation>確定要結束嗎？</translation>
+    </message>
+    <message>
+        <source>关于 Riwo Drop</source>
+        <translation>關於 Riwo Drop</translation>
+    </message>
+    <message>
+        <source>关闭窗口时</source>
+        <translation>關閉視窗時</translation>
+    </message>
+    <message>
+        <source>最小化到托盘后，分享和下载会在后台继续。应用会记住你的选择，可随时在设置中更改。</source>
+        <translation>最小化至系統匣後，分享和下載會在背景繼續。應用程式會記住你的選擇，可隨時在設定中變更。</translation>
+    </message>
+    <message>
+        <source>直接退出</source>
+        <translation>直接結束</translation>
+    </message>
+    <message>
+        <source>最小化到托盘</source>
+        <translation>最小化至系統匣</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>拖入文件或按 Ctrl+O 选择文件，按 Ctrl+N 新建文字便签。本机分享会在重启后恢复，取消分享保留原文件。</source>
+        <translation>拖入檔案或按 Ctrl+O 選擇檔案，按 Ctrl+N 新增文字便箋。重啟後會恢復本機分享，取消分享會保留原始檔案。</translation>
+    </message>
+    <message>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
+        <translation>開啟區域網路分享後，同網段裝置可直接查看和下載。手機掃碼開啟獨立網頁用戶端。傳輸未加密，請僅在可信網路使用。</translation>
+    </message>
+    <message>
+        <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
+        <translation>在「外部分享」中點選檔案右側的 … 下載。可在「正在下載」暫停或繼續，分享取消後仍可在「已下載」找到本機副本。</translation>
+    </message>
+    <message>
+        <source>仍有文件正在处理，退出会中断操作。确定退出吗？</source>
+        <translation>仍有檔案正在處理，退出會中斷操作。確定退出嗎？</translation>
+    </message>
+    <message>
+        <source>删除本地副本</source>
+        <translation>刪除本機副本</translation>
+    </message>
+    <message>
+        <source>将 %1 移入回收站并移除下载记录？分享端的文件会保留。</source>
+        <translation>將 %1 移至資源回收筒並移除下載記錄？分享端的檔案會保留。</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>刪除</translation>
+    </message>
+    <message>
+        <source>添加到本机分享</source>
+        <translation>新增到本機分享</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>另存新檔</translation>
+    </message>
+    <message>
+        <source>下载至</source>
+        <translation>下載至</translation>
+    </message>
+    <message>
+        <source>已另存到 %1</source>
+        <translation>已另存至 %1</translation>
+    </message>
+    <message>
+        <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
+        <translation>按兩下文字、圖片或影片，或選擇「線上檢視」即可預覽。影片開啟後會自動播放。在「正在下載」頁面按兩下這類檔案可暫停或繼續下載。</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewSheet</name>
+    <message>
+        <source>适应窗口</source>
+        <translation>符合視窗大小</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>正在加载…</source>
+        <translation>正在載入…</translation>
+    </message>
+    <message>
+        <source>文件或图片尺寸过大，无法预览</source>
+        <translation>檔案或圖片尺寸過大，無法預覽</translation>
+    </message>
+    <message>
+        <source>无法读取文件，文件可能已更改或分享已失效</source>
+        <translation>無法讀取檔案，檔案可能已變更或分享已失效</translation>
+    </message>
+    <message>
+        <source>空文件</source>
+        <translation>空白檔案</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>複製全文</translation>
+    </message>
+    <message>
+        <source>缩小</source>
+        <translation>縮小</translation>
+    </message>
+    <message>
+        <source>放大</source>
+        <translation>放大</translation>
+    </message>
+    <message>
+        <source>放弃未保存的修改？</source>
+        <translation>放棄未儲存的變更？</translation>
+    </message>
+    <message>
+        <source>继续编辑</source>
+        <translation>繼續編輯</translation>
+    </message>
+    <message>
+        <source>放弃修改</source>
+        <translation>放棄變更</translation>
+    </message>
+    <message>
+        <source>保存</source>
+        <translation>儲存</translation>
+    </message>
+    <message>
+        <source>文件损坏或格式不受支持</source>
+        <translation>檔案損毀或格式不受支援</translation>
+    </message>
+    <message>
+        <source>无法加载视频播放器</source>
+        <translation>無法載入影片播放器</translation>
+    </message>
+</context>
+<context>
+    <name>Relay</name>
+    <message>
+        <source>链接已到期，分享已停止</source>
+        <translation>連結已到期，分享已停止</translation>
+    </message>
+    <message>
+        <source>已开启分享</source>
+        <translation>已開啟分享</translation>
+    </message>
+    <message>
+        <source>开启分享失败</source>
+        <translation>開啟分享失敗</translation>
+    </message>
+    <message>
+        <source>接收页已连接</source>
+        <translation>接收頁面已連線</translation>
+    </message>
+    <message>
+        <source>接收页已断开</source>
+        <translation>接收頁面已中斷連線</translation>
+    </message>
+    <message>
+        <source>已发送片段</source>
+        <translation>已傳送片段</translation>
+    </message>
+    <message>
+        <source>已发送</source>
+        <translation>已傳送</translation>
+    </message>
+    <message>
+        <source>已达到 256 个文件的上限</source>
+        <translation>已達到 256 個檔案的上限</translation>
+    </message>
+    <message>
+        <source>无法读取文件</source>
+        <translation>無法讀取檔案</translation>
+    </message>
+    <message>
+        <source>读取中断</source>
+        <translation>讀取中斷</translation>
+    </message>
+    <message>
+        <source>临时磁盘空间不足或无法写入</source>
+        <translation>暫存磁碟空間不足或無法寫入</translation>
+    </message>
+    <message>
+        <source>已添加</source>
+        <translation>已加入</translation>
+    </message>
+    <message>
+        <source>保存失败</source>
+        <translation>儲存失敗</translation>
+    </message>
+    <message>
+        <source>分享已停止</source>
+        <translation>分享已停止</translation>
+    </message>
+    <message>
+        <source>已允许对方上传文件</source>
+        <translation>已允許對方上傳檔案</translation>
+    </message>
+    <message>
+        <source>已关闭接收</source>
+        <translation>已關閉接收</translation>
+    </message>
+    <message>
+        <source>已移除</source>
+        <translation>已移除</translation>
+    </message>
+    <message>
+        <source>已下载</source>
+        <translation>已下載</translation>
+    </message>
+    <message>
+        <source>网页分享</source>
+        <translation>網頁分享</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>已儲存</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPage</name>
+    <message>
+        <source>文件传输</source>
+        <translation>檔案傳輸</translation>
+    </message>
+    <message>
+        <source>最大同时下载数</source>
+        <translation>同時下載數上限</translation>
+    </message>
+    <message>
+        <source>减少并发数</source>
+        <translation>減少同時傳輸數</translation>
+    </message>
+    <message>
+        <source>增加并发数</source>
+        <translation>增加同時傳輸數</translation>
+    </message>
+    <message>
+        <source>每个客户端可同时下载 1–%1 个文件，上限根据本机逻辑核心数计算。</source>
+        <translation>每個用戶端可同時下載 1–%1 個檔案，上限依本機邏輯核心數計算。</translation>
+    </message>
+    <message>
+        <source>网络</source>
+        <translation>網路</translation>
+    </message>
+    <message>
+        <source>传输限速</source>
+        <translation>傳輸限速</translation>
+    </message>
+    <message>
+        <source>上传和下载各自共享此上限，0 表示不限速。</source>
+        <translation>上傳和下載各自共用此上限，0 表示不限速。</translation>
+    </message>
+    <message>
+        <source>分享链接</source>
+        <translation>分享連結</translation>
+    </message>
+    <message>
+        <source>切换协议会生成新的分享链接</source>
+        <translation>切換通訊協定會產生新的分享連結</translation>
+    </message>
+    <message>
+        <source>启用 HTTPS</source>
+        <translation>啟用 HTTPS</translation>
+    </message>
+    <message>
+        <source>启用 HTTP/2</source>
+        <translation>啟用 HTTP/2</translation>
+    </message>
+    <message>
+        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
+        <translation>使用自我簽署憑證，瀏覽器可能提示憑證不受信任。</translation>
+    </message>
+    <message>
+        <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
+        <translation>相容於 HTTP/1.1。瀏覽器通常需要同時啟用 HTTPS。</translation>
+    </message>
+    <message>
+        <source>代理</source>
+        <translation>代理伺服器</translation>
+    </message>
+    <message>
+        <source>跟随系统</source>
+        <translation>跟隨系統</translation>
+    </message>
+    <message>
+        <source>不使用代理</source>
+        <translation>不使用代理</translation>
+    </message>
+    <message>
+        <source>代理主机</source>
+        <translation>代理主機</translation>
+    </message>
+    <message>
+        <source>端口</source>
+        <translation>連接埠</translation>
+    </message>
+    <message>
+        <source>请填写主机和端口，当前代理设置暂时保持不变。</source>
+        <translation>請輸入主機和連接埠，目前的代理設定暫時保持不變。</translation>
+    </message>
+    <message>
+        <source>应用于桌面端新建的清单和文件请求。</source>
+        <translation>套用於桌面端新建的清單和檔案請求。</translation>
+    </message>
+    <message>
+        <source>返回</source>
+        <translation>返回</translation>
+    </message>
+    <message>
+        <source>设置</source>
+        <translation>設定</translation>
+    </message>
+    <message>
+        <source>设置自动保存</source>
+        <translation>設定自動儲存</translation>
+    </message>
+    <message>
+        <source>设置保存失败</source>
+        <translation>無法儲存設定</translation>
+    </message>
+    <message>
+        <source>常规</source>
+        <translation>一般</translation>
+    </message>
+    <message>
+        <source>风格</source>
+        <translation>風格</translation>
+    </message>
+    <message>
+        <source>白天</source>
+        <translation>白天</translation>
+    </message>
+    <message>
+        <source>晴空雪峰</source>
+        <translation>晴空雪峰</translation>
+    </message>
+    <message>
+        <source>青野风车</source>
+        <translation>青野風車</translation>
+    </message>
+    <message>
+        <source>樱花小镇</source>
+        <translation>櫻花小鎮</translation>
+    </message>
+    <message>
+        <source>碧海白帆</source>
+        <translation>碧海白帆</translation>
+    </message>
+    <message>
+        <source>黄昏</source>
+        <translation>黃昏</translation>
+    </message>
+    <message>
+        <source>赤沙落日</source>
+        <translation>赤沙落日</translation>
+    </message>
+    <message>
+        <source>紫岚山寺</source>
+        <translation>紫嵐山寺</translation>
+    </message>
+    <message>
+        <source>暮色长桥</source>
+        <translation>暮色長橋</translation>
+    </message>
+    <message>
+        <source>金穗田园</source>
+        <translation>金穗田園</translation>
+    </message>
+    <message>
+        <source>夜晚</source>
+        <translation>夜晚</translation>
+    </message>
+    <message>
+        <source>银河星台</source>
+        <translation>銀河星臺</translation>
+    </message>
+    <message>
+        <source>深海灯塔</source>
+        <translation>深海燈塔</translation>
+    </message>
+    <message>
+        <source>霓虹都市</source>
+        <translation>霓虹都市</translation>
+    </message>
+    <message>
+        <source>极光松林</source>
+        <translation>極光松林</translation>
+    </message>
+    <message>
+        <source>开机自启</source>
+        <translation>開機時自動啟動</translation>
+    </message>
+    <message>
+        <source>语言</source>
+        <translation>語言</translation>
+    </message>
+    <message>
+        <source>默认下载路径</source>
+        <translation>預設下載路徑</translation>
+    </message>
+    <message>
+        <source>关闭窗口时</source>
+        <translation>關閉視窗時</translation>
+    </message>
+    <message>
+        <source>直接退出</source>
+        <translation>直接結束</translation>
+    </message>
+    <message>
+        <source>最小化到托盘</source>
+        <translation>最小化至系統匣</translation>
+    </message>
+    <message>
+        <source>更改目录</source>
+        <translation>變更資料夾</translation>
+    </message>
+</context>
+<context>
+    <name>SharePanel</name>
+    <message>
+        <source>等待网络恢复，或重新选择地址</source>
+        <translation>等待網路恢復，或重新選擇位址</translation>
+    </message>
+    <message>
+        <source>停止分享</source>
+        <translation>停止分享</translation>
+    </message>
+    <message>
+        <source>开始分享</source>
+        <translation>開始分享</translation>
+    </message>
+    <message>
+        <source>%1 分钟</source>
+        <translation>%1 分鐘</translation>
+    </message>
+    <message>
+        <source>%1 小时</source>
+        <translation>%1 小時</translation>
+    </message>
+    <message>
+        <source>重新生成链接，旧链接将失效</source>
+        <translation>重新產生連結，舊連結將失效</translation>
+    </message>
+    <message>
+        <source>暂无可用链接</source>
+        <translation>目前沒有可用連結</translation>
+    </message>
+    <message>
+        <source>复制完整链接</source>
+        <translation>複製完整連結</translation>
+    </message>
+    <message>
+        <source>链接有效期</source>
+        <translation>連結有效期限</translation>
+    </message>
+    <message>
+        <source>更改有效期会生成新链接</source>
+        <translation>變更有效期限會產生新連結</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>手机连接同一网络，扫码收发文件</source>
+        <translation>手機連上同一網路，掃碼收發檔案</translation>
+    </message>
+    <message>
+        <source>手机扫码下载，上传已关闭</source>
+        <translation>手機掃碼下載，上傳已關閉</translation>
+    </message>
+    <message>
+        <source>打开网页版</source>
+        <translation>開啟網頁版</translation>
+    </message>
+    <message>
+        <source>永久</source>
+        <translation>永久</translation>
+    </message>
+    <message>
+        <source>%1 天</source>
+        <translation>%1 天</translation>
+    </message>
+    <message>
+        <source>自定义有效期</source>
+        <translation>自訂有效期</translation>
+    </message>
+    <message>
+        <source>分钟</source>
+        <translation>分鐘</translation>
+    </message>
+    <message>
+        <source>小时</source>
+        <translation>小時</translation>
+    </message>
+    <message>
+        <source>天</source>
+        <translation>天</translation>
+    </message>
+    <message>
+        <source>应用</source>
+        <translation>套用</translation>
+    </message>
+    <message>
+        <source>网页链接</source>
+        <translation>網頁連結</translation>
+    </message>
+    <message>
+        <source>选择网页地址</source>
+        <translation>選擇網頁位址</translation>
+    </message>
+    <message>
+        <source>只选择网页地址，App 在所有直连局域网分享</source>
+        <translation>只選擇網頁位址，App 在所有直連區域網路分享</translation>
+    </message>
+    <message>
+        <source>开启后，所有直连局域网的 App 均可下载</source>
+        <translation>開啟後，所有直連區域網路的 App 均可下載</translation>
+    </message>
+</context>
+<context>
+    <name>TopBar</name>
+    <message>
+        <source>以太网</source>
+        <translation>乙太網路</translation>
+    </message>
+    <message>
+        <source>移动网络</source>
+        <translation>行動網路</translation>
+    </message>
+    <message>
+        <source>局域网</source>
+        <translation>區域網路</translation>
+    </message>
+    <message>
+        <source>%1 个可用地址</source>
+        <translation>%1 個可用位址</translation>
+    </message>
+    <message>
+        <source>暂无可用网络</source>
+        <translation>目前沒有可用網路</translation>
+    </message>
+    <message>
+        <source>自动发现不可用</source>
+        <translation>無法自動探索</translation>
+    </message>
+    <message>
+        <source>分享网络已断开</source>
+        <translation>分享網路已中斷</translation>
+    </message>
+    <message>
+        <source>分享已停止</source>
+        <translation>分享已停止</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>%1 個連線</translation>
+    </message>
+    <message>
+        <source>菜单</source>
+        <translation>選單</translation>
+    </message>
+    <message>
+        <source>首选项</source>
+        <translation>偏好設定</translation>
+    </message>
+    <message>
+        <source>帮助</source>
+        <translation>說明</translation>
+    </message>
+    <message>
+        <source>关于</source>
+        <translation>關於</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>結束</translation>
+    </message>
+    <message>
+        <source>网页连接已断开</source>
+        <translation>網頁連線已中斷</translation>
+    </message>
+    <message>
+        <source>App 分享中 · %1 个地址</source>
+        <translation>App 分享中 · %1 個位址</translation>
+    </message>
+</context>
+<context>
+    <name>Tray</name>
+    <message>
+        <source>显示主窗口</source>
+        <translation>顯示主視窗</translation>
+    </message>
+    <message>
+        <source>退出</source>
+        <translation>結束</translation>
+    </message>
+</context>
+<context>
+    <name>VideoPreview</name>
+    <message>
+        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>無法播放影片，請確認分享仍然有效且裝置支援此格式</translation>
+    </message>
+    <message>
+        <source>正在缓冲…</source>
+        <translation>正在緩衝…</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>播放进度</source>
+        <translation>播放進度</translation>
+    </message>
+    <message>
+        <source>取消静音</source>
+        <translation>取消靜音</translation>
+    </message>
+    <message>
+        <source>静音</source>
+        <translation>靜音</translation>
+    </message>
+    <message>
+        <source>音量</source>
+        <translation>音量</translation>
+    </message>
+</context>
+<context>
+    <name>WindowControls</name>
+    <message>
+        <source>最小化</source>
+        <translation>最小化</translation>
+    </message>
+    <message>
+        <source>还原</source>
+        <translation>還原</translation>
+    </message>
+    <message>
+        <source>最大化</source>
+        <translation>最大化</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>關閉</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Controller</name>
+    <message>
+        <source>未开始</source>
+        <translation>尚未開始</translation>
+    </message>
+    <message>
+        <source>剩余 %1:%2</source>
+        <translation>剩餘 %1:%2</translation>
+    </message>
+    <message>
+        <source>已请求更新链接，原链接将失效</source>
+        <translation>已要求更新連結，原連結將失效</translation>
+    </message>
+    <message>
+        <source>有效期已更改，请使用新链接</source>
+        <translation>有效期限已變更，請使用新連結</translation>
+    </message>
+    <message>
+        <source>便签</source>
+        <translation>便箋</translation>
+    </message>
+    <message>
+        <source>链接已复制</source>
+        <translation>已複製連結</translation>
+    </message>
+    <message>
+        <source>无法更改开机自启设置</source>
+        <translation>無法變更開機自動啟動設定</translation>
+    </message>
+    <message>
+        <source>无法打开文件位置</source>
+        <translation>無法開啟檔案位置</translation>
+    </message>
+    <message>
+        <source>网页</source>
+        <translation>網頁</translation>
+    </message>
+    <message>
+        <source>文本已复制</source>
+        <translation>已複製文字</translation>
+    </message>
+    <message>
+        <source>不会自动到期</source>
+        <translation>不會自動到期</translation>
+    </message>
+    <message>
+        <source>剩余 %1 天 %2 小时</source>
+        <translation>剩餘 %1 天 %2 小時</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查便签和目标路径</source>
+        <translation>儲存失敗，請檢查便箋與目標路徑</translation>
+    </message>
+    <message>
+        <source>便签已保存</source>
+        <translation>便箋已儲存</translation>
+    </message>
+    <message>
+        <source>已另存到 %1</source>
+        <translation>已另存至 %1</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Downloads</name>
+    <message>
+        <source>无法保存，请检查磁盘空间和目录权限</source>
+        <translation>無法儲存，請檢查磁碟空間和資料夾權限</translation>
+    </message>
+    <message>
+        <source>校验失败，请重新下载</source>
+        <translation>驗證失敗，請重新下載</translation>
+    </message>
+    <message>
+        <source>另一个窗口正在下载该文件</source>
+        <translation>另一個視窗正在下載該檔案</translation>
+    </message>
+    <message>
+        <source>下载失败，分享已取消</source>
+        <translation>下載失敗，分享已取消</translation>
+    </message>
+    <message>
+        <source>无法打开文件位置</source>
+        <translation>無法開啟檔案位置</translation>
+    </message>
+    <message>
+        <source>文件已更改或无法移入回收站</source>
+        <translation>檔案已變更或無法移至資源回收筒</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Preview</name>
+    <message>
+        <source>文件过大，无法复制</source>
+        <translation>檔案過大，無法複製</translation>
+    </message>
+    <message>
+        <source>无法读取或复制文本</source>
+        <translation>無法讀取或複製文字</translation>
+    </message>
+</context>
+</TS>

@@ -1,0 +1,386 @@
+#include "downloads.h"
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QFile>
+#include <QSettings>
+#include <QSaveFile>
+#include <QSignalSpy>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTest>
+#include <iostream>
+
+void check(bool ok, const char* why)
+{
+    if (!ok) throw std::runtime_error(why);
+}
+
+// A deterministic sender that can drop a connection midway or ignore Range.
+struct Sender {
+    static constexpr int chunk = 128*1024;
+    QTcpServer server;
+    QByteArray bytes = QByteArray(768*1024+7,'A');
+    QString id = QString(24,'a');
+    QString sha;
+    enum Mode { Stall, Drop, IgnoreRange, WrongRange, Corrupt, Normal } mode = Stall;
+    qint64 offset = -1;
+    Sender()
+    {
+        bytes.replace(134122,4,"abcd");
+        bytes[bytes.size()-1] = 0;
+        sha = QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex();
+        check(server.listen(QHostAddress::LocalHost),"server");
+        QObject::connect(&server,&QTcpServer::newConnection,&server,[this] {
+            while (auto socket = server.nextPendingConnection()) {
+                QObject::connect(socket,&QTcpSocket::disconnected,socket,&QObject::deleteLater);
+                QObject::connect(socket,&QTcpSocket::readyRead,socket,[this,socket] {
+                    if (!socket->peek(8192).contains("\r\n\r\n")) return;
+                    const auto request = socket->readAll();
+                    if (request.startsWith("HEAD ")) {
+                        socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+                    } else if (request.contains("/get/")) {
+                        auto range = request.toLower().indexOf("range: bytes=");
+                        offset = range<0 ? 0 : request.mid(range+13).split('-').first().toLongLong();
+                        auto from = mode==IgnoreRange ? 0 : offset;
+                        auto data = bytes.mid(from);
+                        QByteArray status = "HTTP/1.1 200 OK\r\n";
+                        if (from) {
+                            status = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes "+
+                                QByteArray::number(from+(mode==WrongRange))+"-"+QByteArray::number(bytes.size()-1)+
+                                "/"+QByteArray::number(bytes.size())+"\r\n";
+                        }
+                        socket->write(status+"Connection: close\r\nContent-Length: "+QByteArray::number(data.size())+"\r\n\r\n");
+                        if (mode==Corrupt) data[0]='!';
+                        socket->write(mode==Stall || mode==Drop ? data.left(chunk) : data);
+                        if (mode==Stall) return;
+                    } else socket->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+                    socket->disconnectFromHost();
+                });
+            }
+        });
+    }
+};
+
+int main(int argc, char** argv)
+try {
+    QCoreApplication app(argc,argv);
+    QTemporaryDir folder;
+    check(folder.isValid(),"temp directory");
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,folder.path());
+    Sender sender;
+    const auto partial = folder.filePath(".riwo-"+sender.sha+".part");
+    const auto path = folder.filePath("_.._test.bin");
+    auto remote = [&] {
+        drop::Item item{sender.id,drop::safeName("../test.bin"),sender.sha,sender.bytes.size(),{},"A"};
+        return drop::Remote{item,QUrl("http://127.0.0.1:"+QString::number(sender.server.serverPort())+"/lan/peer"),"host"};
+    };
+    auto open = [&](drop::Downloads& session) {
+        session.setDefaultFolder(QUrl::fromLocalFile(folder.path()));
+        session.setAvailable({remote()});
+        session.start(remote().key());
+    };
+    // TCP may split a write and QFile can buffer its tail. Wait for the worker's
+    // progress, then check the exact on-disk prefix once the worker has flushed.
+    auto received = [](const drop::Downloads& session) {
+        return session.progress()["current"].toLongLong();
+    };
+    auto checkedPartial = [&](qint64 start) {
+        QFile part(partial);
+        check(part.open(QIODevice::ReadOnly),"open flushed partial");
+        const auto data = part.readAll();
+        check(data.size()>start && data.size()<=start+Sender::chunk && sender.bytes.startsWith(data),
+              "exact partial content");
+        return data.size();
+    };
+    qint64 resumeFrom = 0;
+    {
+        drop::Downloads first;
+        open(first);
+        check(QTest::qWaitFor([&] { return received(first)>0; }),"partial written");
+        first.togglePause(remote().key());
+        check(QTest::qWaitFor([&] { return first.progress()["paused"].toBool(); }),"paused");
+        const auto paused = checkedPartial(0);
+        check(received(first)==paused && !QFile::exists(path),"visible progress");
+        sender.mode = Sender::Drop;
+        first.togglePause(remote().key());
+        check(QTest::qWaitFor([&] { return !first.active().isEmpty() && first.active().first().toMap()["waiting"].toBool(); }),"disconnected");
+        resumeFrom = checkedPartial(paused);
+        check(sender.offset==paused && resumeFrom==paused+Sender::chunk,"resume then network loss");
+        check(!first.files().first().toMap()["failed"].toBool(),"transient error waits for recovery");
+    }
+    drop::Downloads second;
+    sender.id = QString(24,'b');
+    for (auto mode : {Sender::IgnoreRange,Sender::WrongRange}) {
+        sender.mode = mode;
+        open(second);
+        check(QTest::qWaitFor([&] { return second.active().isEmpty(); }),"rejected range");
+        check(sender.offset==resumeFrom && QFileInfo(partial).size()==resumeFrom && !QFile::exists(path),"never append wrong data");
+    }
+    sender.mode = Sender::Normal;
+    open(second);
+    check(QTest::qWaitFor([&] { return !second.finished().isEmpty(); }),"resumed after restart");
+    QFile file(path);
+    check(sender.offset==resumeFrom && file.open(QIODevice::ReadOnly) &&
+          file.readAll()==sender.bytes && !QFile::exists(partial),"exact resumed content");
+    file.close();
+    auto resolve = [&](drop::Downloads& session, const QString& action, bool all = false) {
+        check(QTest::qWaitFor([&]{ return !session.conflict().isEmpty(); }),"name conflict prompt");
+        const auto prompt = session.conflict();
+        check(!all || prompt["batch"].toBool(),"batch choice available");
+        session.resolveConflict(prompt["id"].toString(),action,all);
+    };
+    sender.mode = Sender::Corrupt;
+    open(second);
+    resolve(second,"overwrite");
+    check(QTest::qWaitFor([&] { return second.active().isEmpty(); }),"corrupt");
+    check(file.open(QIODevice::ReadOnly) && file.readAll()==sender.bytes && !QFile::exists(partial),
+          "failed verification preserves overwrite target");
+    file.close();
+    sender.mode = Sender::Stall;
+    open(second);
+    resolve(second,"number");
+    check(QTest::qWaitFor([&] { return received(second)>0; }),"second transfer");
+    QSignalSpy failures(&second,&drop::Downloads::failed);
+    second.setAvailable({});
+    check(QTest::qWaitFor([&] { return !failures.empty() && second.active().isEmpty(); }),"revoked mid-transfer");
+    check(failures.takeFirst().first().toString().contains("分享已取消"),"explicit revoke message");
+    const auto revokedAt = checkedPartial(0);
+    open(second);
+    resolve(second,"number");
+    check(QTest::qWaitFor([&] { return received(second)>revokedAt; }) &&
+          sender.offset==revokedAt,"resumed before outage");
+    auto queued = remote();
+    queued.file.id = QString(24,'c');
+    second.setAvailable({remote(),queued});
+    second.start(queued.key());
+    second.setAvailable({},drop::CatalogChange::Offline);
+    check(QTest::qWaitFor([&] { return !second.progress()["busy"].toBool() && second.active().size()==2; }),
+          "offline queue retained");
+    for (const auto& task : second.active()) check(task.toMap()["waiting"].toBool(),"waiting for rediscovery");
+    check(failures.empty(),"offline is not an explicit revocation");
+    checkedPartial(revokedAt);
+    second.cancel(queued.key());
+    sender.mode = Sender::Normal;
+    second.setAvailable({remote()});
+    check(QTest::qWaitFor([&] { return second.finished().size()==2; }),"automatic recovery on rediscovery");
+    sender.mode = Sender::Drop;
+    open(second);
+    resolve(second,"number");
+    check(QTest::qWaitFor([&] { return !second.active().isEmpty() &&
+          second.active().first().toMap()["waiting"].toBool(); }),"connection dropped");
+    sender.mode = Sender::Normal;
+    check(QTest::qWaitFor([&] { return second.finished().size()==3; }) && sender.offset>0,
+          "automatic retry from the partial without rediscovery");
+    const auto extra = folder.filePath("_.._test (1).bin");
+    const auto latest = folder.filePath("_.._test (2).bin");
+    drop::Downloads restored;
+    check(restored.finished().size()==3,"history survives restart");
+    sender.server.close();
+    QSignalSpy changes(&restored,&drop::Downloads::filesChanged);
+    QTest::qWait(150); // Let the initial watch check finish before the deletion.
+    const auto moved = folder.filePath("moved.bin");
+    check(QFile::remove(extra) && QFile::rename(latest,moved),"delete and move restored downloads outside the app");
+    check(QTest::qWaitFor([&] { return !changes.empty() && restored.finished().size()==1; },1200),
+          "Riwo notifies the offline history of removed files");
+    check(changes.size()==1 && QFile::exists(moved) && QFile::copy(path,extra) &&
+          drop::Downloads().finished().size()==1,
+          "one update for batch deletion and deleted record stays forgotten");
+    auto renamed = folder.filePath("renamed.bin");
+    QSignalSpy copies(&restored,&drop::Downloads::copied);
+    restored.saveAs(path,QUrl::fromLocalFile(renamed));
+    check(QTest::qWaitFor([&] { return copies.size()==1; }),"offline save as");
+    QFile duplicate(renamed);
+    check(duplicate.open(QIODevice::ReadOnly) && duplicate.readAll()==sender.bytes &&
+          restored.finished().size()==1,"local export without second record");
+    restored.setAvailable({remote()});
+    check(restored.files().first().toMap()["path"]==path,"remaining copy still available");
+    auto record = restored.finished().first().toMap();
+    restored.forget(path);
+    check(restored.finished().isEmpty() && QFile::exists(path) &&
+          restored.files().first().toMap()["path"].toString().isEmpty(),"forget keeps file and clears status");
+    check(drop::Downloads().finished().isEmpty(),"forgotten after restart");
+
+    // Persisted paths can contain redundant separators or dot segments.
+    // Riwo returns the normalized path, even when the UI keeps the original.
+    const auto name = QStringLiteral("下载 副本.bin");
+    const auto local = folder.filePath(name);
+    check(QFile::copy(path,local),"make restored download");
+    record["path"] = folder.path()+"/./"+name;
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    prefs.setValue("download/records",QJsonDocument(QJsonArray{QJsonObject::fromVariantMap(record)}).toJson());
+    drop::Downloads online;
+    online.setAvailable({remote()});
+    check(online.finished().size()==1 && online.files().first().toMap()["path"]==record["path"],
+          "restore original download path");
+    QSignalSpy refreshed(&online,&drop::Downloads::filesChanged);
+    QTest::qWait(150);
+    QSaveFile replacement(local);
+    check(replacement.open(QIODevice::WriteOnly) && replacement.write(sender.bytes)==sender.bytes.size() &&
+          replacement.commit(),"replace the watched file atomically");
+    QTest::qWait(150);
+    check(refreshed.isEmpty() && online.finished().size()==1,"replacement keeps the download");
+    check(QFile::remove(local),"delete normalized path");
+    check(QTest::qWaitFor([&] { return online.finished().isEmpty(); },1200) &&
+          refreshed.size()==1 && online.files().first().toMap()["path"].toString().isEmpty(),
+          "external deletion updates both lists once after replacement");
+    check(drop::Downloads().finished().isEmpty(),"deleted copy stays forgotten after restart");
+
+    // The target name cannot resolve locally. Only the configured proxy can
+    // deliver both the file and its final membership check.
+    Sender proxy;
+    proxy.mode = Sender::Normal;
+    auto proxied = remote();
+    proxied.base = QUrl("http://files.invalid:8989/lan/peer");
+    proxied.network.proxy = "http";
+    proxied.network.host = "127.0.0.1";
+    proxied.network.port = proxy.server.serverPort();
+    online.setAvailable({proxied});
+    online.start(proxied.key(),QUrl::fromLocalFile(folder.path()));
+    resolve(online,"number");
+    check(QTest::qWaitFor([&] { return online.finished().size()==1; }) && proxy.offset==0,
+          "download and HEAD use manual HTTP proxy");
+    online.startAll();
+    check(online.active().isEmpty(),"skip completed files on download all");
+
+    drop::Downloads batch;
+    batch.setDefaultFolder(QUrl::fromLocalFile(folder.path()));
+    check(drop::transferLimitForCores(-1)==8 && drop::transferLimitForCores(2)==8 &&
+          drop::transferLimitForCores(8)==16 && drop::transferLimitForCores(24)==48 &&
+          drop::transferLimitForCores(128)==64,"I/O concurrency scales with CPU count within bounds");
+    check(batch.transferLimit()==drop::transferLimitForCores(QThread::idealThreadCount()),
+          "limit follows the available logical processors");
+    batch.setMaxTransfers(batch.transferLimit());
+    check(batch.maxTransfers()==batch.transferLimit(),"accept this machine's maximum");
+    batch.setMaxTransfers(2);
+    batch.setMaxTransfers(0);
+    batch.setMaxTransfers(batch.transferLimit()+1);
+    check(batch.maxTransfers()==2,"reject out-of-range limits");
+    QList<drop::Remote> jobs;
+    for (int i=0;i<5;++i) {
+        auto job = proxied;
+        job.file.id = QString(24,QChar('g'+i));
+        job.file.name = QString("job%1.bin").arg(i);
+        job.file.sha = QString(64,QChar('0'+i));
+        jobs.append(job);
+    }
+    proxy.mode = Sender::Stall;
+    batch.setAvailable(jobs);
+    auto running = [&] { return batch.progress()["transfers"].toMap(); };
+    auto has = [&](int i) { return running().contains(jobs[i].key()); };
+    batch.start(jobs[2].key());
+    batch.startAll();
+    batch.startAll();
+    check(batch.active().size()==5 && running().size()==2 && has(2) && has(0),
+          "existing request precedes ordered batch, no duplicate tasks");
+    check(batch.active().at(2).toMap()["position"]==1,"first FIFO position");
+    batch.togglePause(jobs[2].key());
+    check(QTest::qWaitFor([&] { return has(1) && !has(2); }) && has(0),"pause immediately fills vacancy");
+    batch.togglePause(jobs[2].key());
+    check(!has(2),"resuming cannot interrupt another task");
+    batch.cancel(jobs[0].key());
+    check(QTest::qWaitFor([&] { return has(2) && !has(0); }) && has(1),"resume retains original priority");
+    batch.setMaxTransfers(1);
+    check(QTest::qWaitFor([&] { return running().size()==1 && has(2); }),"lower limit requeues newer jobs");
+    batch.cancel(jobs[3].key());
+    batch.setMaxTransfers(3);
+    check(running().size()==3 && has(2) && has(1) && has(4),"increase fills slots and skips cancelled job");
+    batch.setAvailable({},drop::CatalogChange::Offline);
+    check(QTest::qWaitFor([&] { return running().isEmpty(); }) && batch.active().size()==3,"offline releases all slots");
+    batch.setAvailable(jobs);
+    check(running().size()==3,"eligible jobs refill slots on rediscovery");
+    for (const auto& job : jobs) batch.cancel(job.key());
+    check(QTest::qWaitFor([&] { return batch.active().isEmpty(); }),"cancel all workers independently");
+
+    const QStringList selected{jobs[3].key(),jobs[0].key(),jobs[2].key(),jobs[3].key()};
+    batch.startMany(selected);
+    check(batch.active().size()==3 && has(0) && has(2),"selected files use list order without duplicates");
+    batch.pauseMany(selected,true);
+    check(QTest::qWaitFor([&] { return running().isEmpty(); }),"pause all selected");
+    batch.pauseMany(selected,true);
+    check(running().isEmpty(),"pause is idempotent");
+    batch.pauseMany(selected,false);
+    check(running().size()==3,"resume all selected");
+    batch.cancelMany(selected);
+    check(QTest::qWaitFor([&] { return batch.active().isEmpty(); }),"cancel selected");
+    proxy.mode = Sender::Normal;
+    auto shared = proxied;
+    shared.file.id = QString(24,'m');
+    shared.file.name = "batch-one.bin";
+    auto identical = shared;
+    identical.file.id = QString(24,'n');
+    identical.file.name = "batch-two.bin";
+    batch.setAvailable({shared,identical});
+    QSignalSpy completed(&batch,&drop::Downloads::saved);
+    batch.startAll();
+    check(running().size()==1 && running().contains(shared.key()),"same partial is never written concurrently");
+    check(QTest::qWaitFor([&] { return completed.size()==2; }) && batch.active().isEmpty() &&
+          completed.front().front()=="batch-one.bin" && completed.back().front()=="batch-two.bin",
+          "completion automatically advances FIFO");
+    batch.startAll();
+    check(batch.active().isEmpty(),"completed batch is not queued twice");
+    QTemporaryDir destination;
+    check(destination.isValid(),"test target");
+    auto alternate = shared;
+    alternate.file.id = QString(24,'z');
+    batch.setAvailable({alternate,shared});
+    batch.startMany({alternate.key(),shared.key()},QUrl::fromLocalFile(destination.path()));
+    check(QTest::qWaitFor([&] { return completed.size()==3; }) && batch.active().isEmpty() &&
+          QFile::exists(destination.filePath(alternate.file.name)) &&
+          batch.defaultFolder().toLocalFile()==folder.path(),"batch target leaves default intact");
+    // Each batch owns its choice, including conflicts found after the first file finishes.
+    drop::Downloads choices;
+    choices.setMaxTransfers(1);
+    choices.setDefaultFolder(QUrl::fromLocalFile(destination.path()));
+    auto job = [&](char id,const QString& name) {
+        auto remote = proxied;
+        remote.file.id = QString(24,id);
+        remote.file.name = name;
+        return remote;
+    };
+    const auto nameInUse = shared.file.name;
+    auto done = [&] { return QTest::qWaitFor([&]{ return choices.active().isEmpty(); }); };
+    QSignalSpy saves(&choices,&drop::Downloads::saved);
+    choices.setAvailable({job('1',nameInUse),job('2',nameInUse),job('3',"fresh.bin")});
+    choices.startAll();
+    resolve(choices,"cancel",true);
+    check(done() && saves.size()==1 && saves.last().first()=="fresh.bin",
+          "skip conflicts without cancelling unrelated downloads");
+    choices.setAvailable({job('4',nameInUse),job('5',nameInUse)});
+    choices.startAll();
+    resolve(choices,"number",true);
+    check(done() && saves.size()==3 && saves[1][0]=="batch-one (1).bin" && saves[2][0]=="batch-one (2).bin",
+          "remember numbering only for the new batch");
+    choices.setAvailable({job('6',nameInUse),job('7',nameInUse)});
+    choices.startAll();
+    resolve(choices,"overwrite",true);
+    check(done() && saves.size()==5 && saves[3][0]==nameInUse && saves[4][0]==nameInUse,
+          "same-name overwrites apply in order with no second prompt");
+    choices.setAvailable({job('8',nameInUse),job('9',"fresh.bin")});
+    choices.startAll();
+    resolve(choices,"cancel");
+    resolve(choices,"cancel");
+    check(done() && saves.size()==5,"unchecked choice prompts for the next file");
+    auto late = job('0',"late.bin");
+    choices.setAvailable({late});
+    proxy.mode = Sender::Stall;
+    choices.start(late.key());
+    check(QTest::qWaitFor([&] { return received(choices)>0; }),"start without conflict");
+    choices.togglePause(late.key());
+    check(QTest::qWaitFor([&] { return choices.progress()["paused"].toBool(); }),"paused before collision");
+    QFile added(destination.filePath(late.file.name));
+    check(added.open(QIODevice::WriteOnly) && added.write("original")==8,"create a late conflict");
+    added.close();
+    proxy.mode = Sender::Normal;
+    choices.togglePause(late.key());
+    resolve(choices,"cancel");
+    check(done() && added.open(QIODevice::ReadOnly) && added.readAll()=="original" && saves.size()==5,
+          "a file appearing before resume is never silently replaced");
+    return 0;
+} catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+}
