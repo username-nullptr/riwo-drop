@@ -39,8 +39,10 @@ try {
     std::mutex mutex;
     std::condition_variable changed;
     drop::State last;
+    int preparations = 0;
     drop::Relay relay([&](const auto& state, QString message, bool error) {
         std::lock_guard lock(mutex);
+        if (state.preparing>last.preparing) ++preparations;
         if (!message.isEmpty()) std::cerr << (error ? "error: " : "") << message.toStdString() << '\n';
         last = state;
         changed.notify_all();
@@ -51,7 +53,12 @@ try {
         return last;
     };
     relay.listen("127.0.0.1", 60s);
-    auto base = wait([](auto& s) { return !s.link.isEmpty(); }).link.toStdString();
+    const auto session = wait([](auto& s) { return !s.link.isEmpty(); });
+    auto base = session.link.toStdString();
+    const auto barrier = [&](quint64 command) {
+        relay.rebind(session.discoveryId,{session.address,session.adapterId,{session.address}},command);
+        wait([&](auto& s){ return s.shareCommand==command; });
+    };
     riwo::io_context_t io;
     http::client_config config;
     config.proxy.use_environment = false;
@@ -66,8 +73,14 @@ try {
     ws::client watcher(io, liveConfig);
     auto live = watcher.open(riwo::url("ws" + base.substr(4) + "/live"));
     wait([](auto& s) { return s.clients == 1; });
-    relay.share(source.fileName());
+    for (int i=0;i<20;++i) relay.share(source.fileName());
     auto item = wait([](auto& s) { return s.items.size() == 1; }).items.first();
+    relay.share(dir.filePath("./演示 + #.bin"));
+    barrier(1);
+    {
+        std::lock_guard lock(mutex);
+        check(preparations==1,"one disk snapshot for repeated pending and published paths");
+    }
     check(source.remove(), "remove fixture after snapshot");
     check(live.read<std::string>().body == "refresh", "WebSocket notification");
     check(item.sha.toLatin1() == sha && body(get("/files")).contains(sha), "hash");
@@ -174,6 +187,7 @@ try {
     check(webNote('b',"other",digest,true).status().code()==409,"only owner can edit browser note");
     check(webNote('a',"edited",digest,true).status().code()==201,"edit browser note");
     const auto saved = wait([](auto& s){return s.items.front().note=="edited";}).items.front();
+    check(body(webNote('a',"edited",digest,true))==saved.id.toLatin1(),"retry a lost edit acknowledgement");
     check(webNote('a',"old",digest,true).status().code()==409,"no overwriting newer changes");
     check(webNote('a',"edited",saved.sha.toStdString(),false).status().code()==409,"keep browser note type");
     check(body(get("/files")).contains("\"note\":\"edited\"") &&
@@ -210,6 +224,8 @@ try {
     };
     auto first = chunk("bytes 0-2/6");
     check(first.status().code()==202 && body(first)=="3","acknowledge committed prefix");
+    relay.allowUploads(true);
+    barrier(2);
     check(body(chunk("")).contains("\"offset\":3") && body(chunk("",'d')).contains("\"offset\":0") &&
           !body(get("/files")).contains("parts.bin"),"private pending upload");
     check(chunk("bytes 0-2/6").status().code()==409 && chunk("bytes 3-5/8").status().code()==409 &&

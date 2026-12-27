@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.23)
-project(RiwoDrop VERSION 0.1.0 LANGUAGES CXX)
+project(RiwoDrop VERSION 0.1.1 LANGUAGES CXX)
 
 set(RIWODROP_GITEE_REPO "jin-xiaoqiang/riwo-drop" CACHE STRING "Primary Gitee release repository (owner/repo)")
 set(RIWODROP_GITHUB_REPO "username-nullptr/riwo-drop" CACHE STRING "Trusted GitHub release mirror (owner/repo), empty disables fallback")
@@ -41,18 +41,20 @@ else()
 endif()
 
 find_package(OpenSSL 3 REQUIRED)
-add_library(drop STATIC src/relay.cpp src/tls.cpp src/network.cpp)
+add_library(drop STATIC src/relay.cpp src/tls.cpp src/network.cpp src/qr.cpp vendor/qrcodegen.cpp)
 target_compile_features(drop PUBLIC cxx_std_20)
-target_include_directories(drop PUBLIC src)
+target_include_directories(drop PUBLIC src PRIVATE vendor)
 target_compile_definitions(drop PUBLIC QT_NO_KEYWORDS RIWO_OPENSSL_SUPPORT=1)
-target_link_libraries(drop PUBLIC Riwo::websocket Riwo::system Riwo::crypto Qt6::Core Qt6::Network OpenSSL::SSL OpenSSL::Crypto)
+target_link_libraries(drop PUBLIC Riwo::websocket Riwo::system Riwo::crypto Qt6::Core Qt6::Network OpenSSL::SSL OpenSSL::Crypto
+    PRIVATE Qt6::Gui)
 if(MSVC)
     target_compile_options(drop PUBLIC /utf-8 /permissive- /bigobj)
     target_compile_definitions(drop PUBLIC _WIN32_WINNT=0x0A00 NOMINMAX)
 endif()
-qt_add_resources(drop "receiver" PREFIX "/" BASE "src" FILES src/receive.html)
+qt_add_resources(drop "receiver" PREFIX "/" BASE "src" FILES src/receive.html src/browser-share.js)
+qt_add_resources(drop "browser_hash" PREFIX "/" FILES vendor/sha256.umd.min.js licenses/hash-wasm.txt)
 add_library(drop_ui STATIC src/controller.cpp src/updates.cpp src/downloads.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
-    src/art.cpp src/scenery.cpp vendor/qrcodegen.cpp)
+    src/art.cpp src/scenery.cpp)
 set(drop_qml
     src/qml/Main.qml src/qml/TopBar.qml src/qml/Hero.qml src/qml/FilePane.qml
     src/qml/SharePanel.qml src/qml/SettingsPage.qml src/qml/AppSwitch.qml
@@ -100,7 +102,6 @@ qt_add_translations(drop_ui
     LUPDATE_OPTIONS -source-language zh_CN -locations none -no-obsolete
     RESOURCE_PREFIX "/i18n"
 )
-target_include_directories(drop_ui PRIVATE vendor)
 target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::WebSockets)
 qt_add_executable(RiwoDrop WIN32 src/main.cpp src/traymenu.cpp)
 target_link_libraries(RiwoDrop PRIVATE drop_ui Qt6::Widgets Qt6::Multimedia)

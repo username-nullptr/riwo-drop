@@ -558,7 +558,7 @@ Card {
                                     return
                                 }
                                 if (!pane.canPreview(row.modelData)) return
-                                if (page.index===2) downloads.togglePause(row.modelData.key)
+                                if (page.index===2) downloads.pauseMany([row.modelData.key],!row.modelData.paused)
                                 else preview.show(row.modelData)
                             }
                         }
@@ -670,7 +670,7 @@ Card {
                                 glyph: row.modelData.paused ? "Start" : "Pause"
                                 tip: row.modelData.paused ? qsTr("继续下载") : qsTr("暂停")
                                 kind: "pale"
-                                onClicked: downloads.togglePause(row.modelData.key)
+                                onClicked: downloads.pauseMany([row.modelData.key],!row.modelData.paused)
                             }
                             AppButton {
                                 objectName: page.index===1 ? "quickDownload"+row.index : ""
@@ -798,7 +798,7 @@ Card {
                 objectName: "forgetFile"
                 offered: actions.completed
                 text: qsTr("删除记录")
-                onClicked: { actions.close(); downloads.forget(actions.file.path) }
+                onClicked: { actions.close(); downloads.forgetMany([actions.file.recordId]) }
             }
             FileOption {
                 objectName: "removeFile"
@@ -813,7 +813,7 @@ Card {
             FileOption {
                 offered: !!actions.file.running
                 text: actions.file.paused ? qsTr("继续下载") : qsTr("暂停")
-                onClicked: { actions.close(); downloads.togglePause(actions.file.key) }
+                onClicked: { actions.close(); downloads.pauseMany([actions.file.key],!actions.file.paused) }
             }
             FileOption {
                 objectName: "cancelDownload"

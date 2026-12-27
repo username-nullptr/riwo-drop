@@ -12,6 +12,7 @@
 
 namespace drop {
 bool reveal(const QString& path);
+struct TransferState;
 
 // Snapshot of the file shown in the conflict dialog. A changed target needs a new decision.
 struct DownloadConflict {
@@ -37,6 +38,7 @@ public:
     Downloads();
     ~Downloads() override;
     void setAvailable(QList<Remote> files, CatalogChange change = CatalogChange::Manifest);
+    void setReceiverTls(std::shared_ptr<const QSslConfiguration> tls) { receiverTls = std::move(tls); }
     Remote previewSource(const QString& key, const QString& savedPath) const;
     QVariantList files() const;
     QVariantList active() const;
@@ -112,7 +114,7 @@ private:
     QSet<QString> failures;
     enum class Stop { None, Pause, Cancelled, Revoked, Offline, Requeue };
     struct Run {
-        QThread* thread;
+        std::shared_ptr<TransferState> state;
         QString folder, sha, target;
         qint64 received;
         bool checking = false;
@@ -122,9 +124,10 @@ private:
         qint64 bytesPerSecond = 0;
     };
     QTimer progressTimer;
-    bool progressPending = false;
     int capacity = defaultTransfers;
     QHash<QString,Run> running;
-    QThreadPool copies;
+    QSet<QPair<QString,QString>> pendingCopies;
+    QThreadPool workers, copies;
+    std::shared_ptr<const QSslConfiguration> receiverTls;
 };
 } // namespace drop

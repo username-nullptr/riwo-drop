@@ -685,7 +685,7 @@ Rectangle {
                             Layout.fillWidth: true
                             enabled: updater.info.configured
                             text: qsTr("自动检查更新")
-                            description: qsTr("启动约一分钟后检查，之后每 24 小时检查一次。")
+                            description: qsTr("启动约一分钟后检查，之后每 30 分钟检查一次。")
                             checked: updater.automatic
                             onClicked: updater.automatic = !checked
                         }

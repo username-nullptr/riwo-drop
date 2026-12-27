@@ -12,9 +12,12 @@
 #include <functional>
 #include <memory>
 
+class QSslConfiguration;
+
 namespace drop {
 
 QString safeName(QString name);
+QString pathKey(const QString& path);
 bool hasImageSuffix(const QString& name);
 bool hasTextSuffix(const QString& name);
 QString videoTypeForName(const QString& name);
@@ -34,6 +37,7 @@ struct Item {
     bool textFile = false;
     bool imageFile = false;
     QString videoType; // Empty for non-video files.
+    bool onDemand = false; // Browser holds the file and serves requested ranges.
     bool completeNote() const { return !note.isEmpty() && note.toUtf8().size()==bytes; }
     bool operator==(const Item&) const = default;
 };
@@ -51,6 +55,8 @@ struct Bindings {
 };
 
 struct State {
+    // Local acknowledgement. File and connection events carry the last completed command.
+    quint64 shareCommand = 0;
     QString address, link, adapterId;
     QString discoveryId;
     QMap<QString,LanEndpoint> lan;
@@ -60,6 +66,9 @@ struct State {
     QList<Item> items;
     int clients = 0, preparing = 0, receiving = 0;
     bool uploads = false;
+    // Local only. Share the active web listener's TLS identity with the
+    // download worker, never with the manifest, settings or QML.
+    std::shared_ptr<const QSslConfiguration> receiverTls;
 };
 
 // Updates originate on one I/O thread. Post a copy to the GUI event loop.
@@ -72,13 +81,13 @@ public:
     void listen(QString address, std::chrono::seconds duration, bool uploads = false,
                 quint16 preferredPort = 0, bool https = false, bool http2 = true);
     void listen(Bindings bindings, std::chrono::seconds duration, bool uploads, quint16 preferredPort,
-                bool https, bool http2);
-    void rebind(QString discoveryId, Bindings bindings);
+                bool https, bool http2, quint64 command = 0);
+    void rebind(QString discoveryId, Bindings bindings, quint64 command = 0);
     void setMaxTransfers(int count);
     void setLimits(std::shared_ptr<Bandwidth> incoming, std::shared_ptr<Bandwidth> outgoing);
     void setHost(QString id, QString name);
     void setExternal(QJsonArray files);
-    void stop();
+    void stop(quint64 command = 0);
     void setTheme(QJsonObject theme);
     void allowUploads(bool enabled);
     void share(QString path, QString id = {});

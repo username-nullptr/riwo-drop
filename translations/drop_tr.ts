@@ -623,8 +623,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Güncellemeleri otomatik denetle</translation>
     </message>
     <message>
-        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
-        <translation>Başlattıktan yaklaşık bir dakika sonra ve ardından 24 saatte bir denetle.</translation>
+        <source>启动约一分钟后检查，之后每 30 分钟检查一次。</source>
+        <translation>Başlattıktan yaklaşık bir dakika sonra ve ardından 30 dakikada bir denetle.</translation>
     </message>
     <message>
         <source>使用预览版</source>

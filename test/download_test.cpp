@@ -8,6 +8,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QWebSocket>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -64,6 +68,139 @@ struct Sender {
         });
     }
 };
+
+// Run the real relay and desktop download worker. Only the publishing tab is
+// simulated. A dropped direct socket must resume over HTTP at the exact byte.
+enum class BrowserRoute { Direct, Disconnect, Untrusted, Host };
+
+void browserDownload(BrowserRoute route, bool secure)
+{
+    const bool dropDirect = route==BrowserRoute::Disconnect;
+    const bool host = route==BrowserRoute::Host;
+    QTemporaryDir folder;
+    drop::State state;
+    QObject observer;
+    drop::Relay relay([&](const drop::State& next,QString,bool) {
+        QMetaObject::invokeMethod(&observer,[&,next] { state = next; });
+    });
+    relay.listen("127.0.0.1",std::chrono::seconds(30),true,0,secure);
+    check(QTest::qWaitFor([&] { return !state.link.isEmpty(); }),"browser test link");
+    const QByteArray owner(32,'e'),local(32,'f');
+    QWebSocket browser;
+    browser.setProxy(QNetworkProxy::NoProxy);
+    QObject::connect(&browser,&QWebSocket::sslErrors,[&](const QList<QSslError>& errors) {
+        if (browser.sslConfiguration().peerCertificate().digest(QCryptographicHash::Sha256).toHex()==state.fingerprint)
+            browser.ignoreSslErrors(errors);
+    });
+    browser.open(QUrl("ws"+state.link.mid(4)+"/live"));
+    check(QTest::qWaitFor([&] { return browser.isValid(); }),"publishing tab connected");
+    browser.sendTextMessage(QString::fromLatin1(owner));
+    constexpr qint64 batch = 8*1024*1024;
+    QByteArray bytes((host ? 3*batch : 1024*1024)+23,'X');
+    for (int pos=0; pos<bytes.size(); pos+=524288) bytes[pos]=char(pos/524288);
+    const auto sha = QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex();
+    const QString name = dropDirect ? "resumed.bin" : "direct.bin";
+    const QJsonObject meta{{"name",name},{"size",bytes.size()},{"sha256",QString::fromLatin1(sha)}};
+    QNetworkAccessManager http;
+    http.setProxy(QNetworkProxy::NoProxy);
+    QNetworkRequest publish(QUrl(state.link+"/publish"));
+    publish.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
+    publish.setRawHeader("X-Riwo-Client",owner);
+    publish.setRawHeader("X-Riwo-Item",local);
+    auto reply = http.post(publish,QJsonDocument(meta).toJson(QJsonDocument::Compact));
+    drop::verifyPeer(reply,state.fingerprint);
+    check(QTest::qWaitFor([&] { return reply->isFinished() && state.items.size()==1; }) &&
+          reply->attribute(QNetworkRequest::HttpStatusCodeAttribute)==201,"metadata-only publication");
+    const auto item = state.items.first();
+    check(item.onDemand && item.snapshot.isEmpty() && item.id==reply->readAll(),"no server snapshot");
+    browser.sendTextMessage("[\""+item.id+"\"]");
+    QWebSocket direct;
+    direct.setProxy(QNetworkProxy::NoProxy);
+    QByteArray ticket;
+    bool rejected = false;
+    drop::State receiver;
+    drop::Relay other([&](const drop::State& next,QString,bool) {
+        QMetaObject::invokeMethod(&observer,[&,next] { receiver = next; });
+    });
+    if (secure && !host) {
+        other.listen("127.0.0.1",std::chrono::seconds(30),true,0,true);
+        check(QTest::qWaitFor([&] { return receiver.receiverTls!=nullptr; }),"receiver HTTPS identity");
+        QObject::connect(&direct,&QWebSocket::sslErrors,[&](const QList<QSslError>& errors) {
+            if (route==BrowserRoute::Untrusted) {
+                rejected = true;
+                browser.sendBinaryMessage(ticket); // Report failed WSS without a plaintext retry.
+                return;
+            }
+            if (direct.sslConfiguration().peerCertificate().digest(QCryptographicHash::Sha256).toHex()==receiver.fingerprint)
+                direct.ignoreSslErrors(errors);
+        });
+    }
+    QString nonce;
+    qint64 sent = 0,firstRange = -1;
+    qint64 gate = host ? batch : bytes.size();
+    bool secureInvite = false;
+    QObject::connect(&browser,&QWebSocket::textMessageReceived,&observer,[&](const QString& text) {
+        const auto cmd = QJsonDocument::fromJson(text.toUtf8()).object();
+        const auto request = cmd["request"].toString().toLatin1();
+        if (cmd["type"]=="desktop") {
+            ticket = request;
+            nonce = cmd["nonce"].toString();
+            secureInvite = cmd["secure"].toBool();
+            direct.open(QUrl((secureInvite ? "wss://" : "ws://")+cmd["ip"].toString()+":"+QString::number(cmd["port"].toInt())+"/"+nonce));
+        } else if (cmd["type"]=="read") {
+            const auto start = cmd["start"].toInteger();
+            if (start>=gate) return; // Pause with four pending reads, before any reply.
+            if (firstRange<0) firstRange = start;
+            browser.sendBinaryMessage(request+bytes.mid(start,cmd["length"].toInt()));
+        }
+    });
+    QObject::connect(&direct,&QWebSocket::textMessageReceived,&observer,[&](const QString& token) {
+        if (token!=nonce) return;
+        if (!sent) browser.sendBinaryMessage(ticket+"ready");
+        else if (dropDirect) { direct.close(); return; }
+        const auto block = bytes.mid(sent,512*1024);
+        sent += block.size();
+        direct.sendBinaryMessage(block);
+    });
+    drop::Downloads downloads;
+    downloads.setReceiverTls(receiver.receiverTls);
+    const QUrl lan(QUrl(state.link).scheme()+"://127.0.0.1:"+QString::number(state.lan.first().port)+"/lan/"+state.discoveryId);
+    const drop::Remote source{item,host ? QUrl(state.link) : lan,"test-browser",
+                              host ? state.fingerprint : state.lan.first().fingerprint};
+    downloads.setDefaultFolder(QUrl::fromLocalFile(folder.path()));
+    downloads.setAvailable({source});
+    QSignalSpy saved(&downloads,&drop::Downloads::saved);
+    downloads.start(source.key());
+    if (host) {
+        auto current = [&] { return downloads.progress()["current"].toLongLong(); };
+        check(QTest::qWaitFor([&] { return current()==batch; }),"first four ranges written");
+        downloads.togglePause(source.key());
+        check(downloads.files().first().toMap()["paused"].toBool(),"pause button changes immediately");
+        // Resume before the previous run can post its completion to the GUI.
+        downloads.togglePause(source.key());
+        gate = 2*batch;
+        check(QTest::qWaitFor([&] { return current()==gate; }),"rapid resume while stopping");
+        downloads.togglePause(source.key());
+        check(QTest::qWaitFor([&] { return downloads.progress()["paused"].toBool(); }),"second pause");
+        const QFileInfo part(folder.filePath(".riwo-"+item.sha+".part"));
+        check(part.size()==gate && current()==gate,"flushed resume position");
+        gate = bytes.size();
+        downloads.togglePause(source.key());
+    }
+    if (!QTest::qWaitFor([&]{ return !saved.empty(); },10000)) {
+        qWarning()<<"Failed download: secure / drop / host"<<secure<<dropDirect<<host
+                  <<"direct bytes / first range"<<sent<<firstRange<<direct.errorString()<<downloads.progress();
+        check(false,"save live browser file");
+    }
+    if (host) check(ticket.isEmpty() && firstRange>=0,"host fetches from its browser");
+    else if (route==BrowserRoute::Untrusted)
+        check(secureInvite && rejected && sent==0 && firstRange==0,"untrusted WSS stays on encrypted relay");
+    else check(secureInvite==secure && (dropDirect ? sent==524288 && firstRange==sent : sent==bytes.size() && firstRange==-1),
+          "direct first, fall back only for missing bytes");
+    QFile output(folder.filePath(name));
+    check(output.open(QIODevice::ReadOnly) && output.readAll()==bytes,"browser bytes verified");
+    browser.close();
+}
 
 int main(int argc, char** argv)
 try {
@@ -191,7 +328,7 @@ try {
           "one update for batch deletion and deleted record stays forgotten");
     auto renamed = folder.filePath("renamed.bin");
     QSignalSpy copies(&restored,&drop::Downloads::copied);
-    restored.saveAs(path,QUrl::fromLocalFile(renamed));
+    for (int i=0;i<10;++i) restored.saveAs(path,QUrl::fromLocalFile(renamed));
     check(QTest::qWaitFor([&] { return copies.size()==1; }),"offline save as");
     QFile duplicate(renamed);
     check(duplicate.open(QIODevice::ReadOnly) && duplicate.readAll()==sender.bytes &&
@@ -298,13 +435,21 @@ try {
     const QStringList selected{jobs[3].key(),jobs[0].key(),jobs[2].key(),jobs[3].key()};
     batch.startMany(selected);
     check(batch.active().size()==3 && has(0) && has(2),"selected files use list order without duplicates");
+    QSignalSpy notifications(&batch,&drop::Downloads::filesChanged);
+    batch.startMany(selected);
+    check(notifications.isEmpty(),"repeated start does not refresh unchanged rows");
     batch.pauseMany(selected,true);
+    batch.pauseMany(selected,true);
+    check(notifications.size()==1,"repeated pause while flushing is a no-op");
     check(QTest::qWaitFor([&] { return running().isEmpty(); }),"pause all selected");
     batch.pauseMany(selected,true);
     check(running().isEmpty(),"pause is idempotent");
     batch.pauseMany(selected,false);
     check(running().size()==3,"resume all selected");
     batch.cancelMany(selected);
+    notifications.clear();
+    batch.cancelMany(selected);
+    check(notifications.isEmpty(),"repeated cancellation does not reschedule");
     check(QTest::qWaitFor([&] { return batch.active().isEmpty(); }),"cancel selected");
     proxy.mode = Sender::Normal;
     auto shared = proxied;
@@ -379,6 +524,12 @@ try {
     resolve(choices,"cancel");
     check(done() && added.open(QIODevice::ReadOnly) && added.readAll()=="original" && saves.size()==5,
           "a file appearing before resume is never silently replaced");
+    for (bool secure : {false,true}) {
+        browserDownload(BrowserRoute::Direct,secure);
+        browserDownload(BrowserRoute::Disconnect,secure);
+        browserDownload(BrowserRoute::Host,secure);
+    }
+    browserDownload(BrowserRoute::Untrusted,true);
     return 0;
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

@@ -623,8 +623,8 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Automatisch nach Updates suchen</translation>
     </message>
     <message>
-        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
-        <translation>Etwa eine Minute nach dem Start und dann alle 24 Stunden prüfen.</translation>
+        <source>启动约一分钟后检查，之后每 30 分钟检查一次。</source>
+        <translation>Etwa eine Minute nach dem Start und dann alle 30 Minuten prüfen.</translation>
     </message>
     <message>
         <source>使用预览版</source>

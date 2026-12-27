@@ -623,8 +623,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Rechercher automatiquement les mises à jour</translation>
     </message>
     <message>
-        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
-        <translation>Vérifier environ une minute après le démarrage, puis toutes les 24 heures.</translation>
+        <source>启动约一分钟后检查，之后每 30 分钟检查一次。</source>
+        <translation>Vérifier environ une minute après le démarrage, puis toutes les 30 minutes.</translation>
     </message>
     <message>
         <source>使用预览版</source>

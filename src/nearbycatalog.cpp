@@ -54,6 +54,7 @@ std::optional<QList<Remote>> parseManifest(const QByteArray& data, const nearby:
             file.note = noteExcerpt(excerpt);
         ids.insert(file.id);
         const auto web = row["web"].toString();
+        file.onDemand = !web.isEmpty() && row["onDemand"].toBool();
         file.source = web.isEmpty() ? (device.name.isEmpty() ? ip : device.name+" · "+ip) :
             QCoreApplication::translate("Relay","网页分享")+" · "+safeName(web.left(64))+" @ "+ip;
         result.append({file,device.endpoint(),host,device.fingerprint});

@@ -18,7 +18,7 @@
 
 namespace drop {
 namespace {
-constexpr int day = 24*60*60;
+constexpr std::chrono::minutes firstCheck{1}, checkInterval{30};
 constexpr qint64 maxPackage = 512LL*1024*1024;
 constexpr qsizetype maxReleaseData = 4*1024*1024;
 
@@ -162,8 +162,13 @@ Updates::Updates(QSettings& settings, const NetworkOptions& options, QList<Relea
     : settings(settings), options(options), sources(std::move(sources)), package(std::move(package)),
       key(std::move(key)), manager(transport ? transport : new QNetworkAccessManager(this))
 {
-    timer.setSingleShot(true);
-    connect(&timer,&QTimer::timeout,this,&Updates::checkAutomatically);
+    timer.setObjectName("automaticUpdateCheck");
+    connect(&timer,&QTimer::timeout,this,[this] {
+        // Switch the repeating timer to its normal cadence before checking.
+        // No network callback or manual check controls the next timeout.
+        if (timer.intervalAsDuration()!=checkInterval) timer.setInterval(checkInterval);
+        checkAutomatically();
+    });
     speedTimer.setInterval(500);
     connect(&speedTimer,&QTimer::timeout,this,&Updates::sampleSpeed);
     connect(&extract,&QProcess::errorOccurred,this,[this](QProcess::ProcessError error) {
@@ -182,6 +187,8 @@ Updates::Updates(QSettings& settings, const NetworkOptions& options, QList<Relea
 void Updates::start()
 {
     // Only a normal launch schedules requests. Runtime checks and QML tests stay offline.
+    if (started) return;
+    started = true;
     schedule();
     QTimer::singleShot(5000,this,[] {
         if (cacheRoot().isEmpty()) return;
@@ -234,7 +241,7 @@ void Updates::setPreviews(bool enabled)
 void Updates::schedule()
 {
     timer.stop();
-    if (automatic()) timer.start(60000);
+    if (started && automatic()) timer.start(firstCheck);
     else if (silent && phase=="checking") cancel();
 }
 
@@ -276,20 +283,24 @@ void Updates::sampleSpeed()
 
 void Updates::check()
 {
+    // A manual check can reuse a background request, even for a skipped release.
+    if (phase=="checking") {
+        silent = false;
+        return;
+    }
     checkNow(false);
 }
 
 void Updates::checkAutomatically()
 {
     if (!automatic()) return;
-    timer.start(day*1000);
     checkNow(true);
 }
 
 void Updates::checkNow(bool background)
 {
-    if (sources.isEmpty() || active || phase=="preparing" || phase=="ready") return;
-    if (!background && timer.isActive()) timer.start(day*1000);
+    if (sources.isEmpty() || active || phase=="checking" || phase=="downloading" ||
+        phase=="preparing" || phase=="ready") return;
     silent = background;
     includePreviews = previews();
     listing = includePreviews;
@@ -301,8 +312,8 @@ void Updates::checkNow(bool background)
     notes.clear();
     page.clear();
     configureProxy(*manager,options);
-    setPhase("checking");
     request(Request::Release);
+    setPhase("checking");
 }
 
 void Updates::skip()
@@ -328,8 +339,8 @@ void Updates::download()
     configureProxy(*manager,options);
     checksum.clear();
     resetProgress();
-    setPhase("downloading");
     request(Request::Checksum);
+    setPhase("downloading");
 }
 
 void Updates::cancel()
@@ -442,6 +453,7 @@ void Updates::prepareFailed(const QString& reason, const QString& detail)
 bool Updates::launchFailed(const QString& reason, const QString& detail)
 {
     // Keep the verified payload for another attempt after the user has fixed the problem.
+    launching = false;
     problems = {QVariantMap{{"reason",reason},{"detail",detail}}};
     Q_EMIT changed();
     return false;
@@ -457,12 +469,13 @@ void Updates::failed(Request kind, const QString& reason, const QString& detail)
         ++source;
         listing = includePreviews;
         resetProgress();
-        Q_EMIT changed();
         if (kind==Request::Package) {
             hash.reset();
             if (!file.open(QIODevice::WriteOnly)) return prepareFailed("disk",file.errorString());
         }
-        return request(kind);
+        request(kind);
+        Q_EMIT changed();
+        return;
     }
     if (kind==Request::Release) {
         if (partialTag.isEmpty()) return setPhase("checkFailed");
@@ -639,7 +652,8 @@ qint64 Updates::otherInstance()
 
 bool Updates::launch()
 {
-    if (phase!="ready") return false;
+    if (phase!="ready" || launching) return false;
+    launching = true;
     if (const auto pid = otherInstance()) return launchFailed("busy",QString::number(pid));
     if (portable(package)) {
         const auto root = payloadPath(work->path(),package);

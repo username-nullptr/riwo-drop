@@ -2,19 +2,18 @@
 #include <riwo/crypto/sha256.h>
 #include <riwo/system/filesystem_watcher.h>
 #include <thread>
-#include <array>
 #include <atomic>
-#include <vector>
+#include <array>
 #include <utility>
 #include <QDesktopServices>
 #include <QBuffer>
 #include <QDir>
-#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QNetworkAccessManager>
 #include <QProcess>
 #include <QSaveFile>
 #include <QSettings>
+#include <QSslConfiguration>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -22,9 +21,23 @@
 #include <QNetworkReply>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUuid>
+#include <QWebSocket>
+#include <QWebSocketServer>
 #include <algorithm>
 
 namespace drop {
+// The GUI samples one snapshot per active file. Workers never queue per-block
+// messages, and a resumed download gets a fresh cancellation flag and baseline.
+struct TransferState {
+    std::shared_ptr<const QSslConfiguration> receiverTls;
+    std::atomic<qint64> initial{-1}, received{-1};
+    std::atomic_bool checking{false}, cancelled{false};
+    bool interrupted() const {
+        return cancelled || QThread::currentThread()->isInterruptionRequested();
+    }
+};
+
 namespace {
 constexpr int blockSize = 128*1024;
 
@@ -39,141 +52,206 @@ QNetworkRequest request(const QUrl& base, const QString& path)
     return req;
 }
 
-bool interrupted()
-{
-    return QThread::currentThread()->isInterruptionRequested();
-}
-
 enum class Result { Saved, Conflict, Paused, Cancelled, Network, Disk, Changed, Corrupt, Locked };
 struct Outcome {
     Result result = Result::Paused;
     QString path;
     DownloadConflict conflict;
 };
-using Report = std::function<void(qint64,bool)>;
 
-// Only append to a known partial after validating the exact response range.
-// The worker owns the socket and file. Neither disk I/O nor SHA-256 runs in QML.
-Result fetch(const Remote& remote, QIODevice& part, const Report& report,
-             qint64 start, qint64 end, QThread* owner, bool bounded = false)
-{
-    const auto& file = remote.file;
-    auto req = request(remote.base,"/get/"+file.id);
-    const bool range = bounded || start!=0;
-    if (range) req.setRawHeader("Range","bytes="+QByteArray::number(start)+"-"+
-        (bounded ? QByteArray::number(end-1) : QByteArray{}));
-    const auto expectedRange = "bytes "+QByteArray::number(start)+"-"+
-        QByteArray::number(end-1)+"/"+QByteArray::number(file.bytes);
-
-    QNetworkAccessManager manager;
-    configureProxy(manager,remote.network);
-    auto reply = manager.get(req);
-    verifyPeer(reply,remote.fingerprint);
-    reply->setReadBufferSize(2*blockSize);
-    QEventLoop loop;
-    QTimer cancel;
-    Result result = Result::Saved;
-    qint64 received = start;
-    bool headersChecked = false;
-    QElapsedTimer tick;
-    tick.start();
-    auto drain = [&] {
-        if (result!=Result::Saved) return;
-        if (!headersChecked) {
-            const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            if (!status || status==408 || status==429 || status>=500) { result = Result::Network; return; }
-            if (status!=(range ? 206 : 200) ||
-                (range && reply->rawHeader("Content-Range")!=expectedRange) ||
-                reply->header(QNetworkRequest::ContentLengthHeader).toLongLong()!=end-start) {
-                result = Result::Changed;
-                return;
-            }
-            headersChecked = true;
-        }
-        while (reply->bytesAvailable()>0) {
-            if (owner->isInterruptionRequested()) { result = Result::Paused; return; }
-            qint64 n = std::min<qint64>(blockSize,reply->bytesAvailable());
-            if (const auto& bandwidth = remote.network.download) {
-                const auto budget = bandwidth->reserve(n);
-                n = budget.bytes;
-                std::this_thread::sleep_for(budget.wait);
-            }
-            const auto data = reply->read(n);
-            if (data.isEmpty() || data.size()>end-received) { result = Result::Network; return; }
-            if (part.write(data)!=data.size()) { result = Result::Disk; return; }
-            received += data.size();
-            if (received==start+data.size() || tick.elapsed()>=40) { report(received,false); tick.restart(); }
-        }
-    };
-    QObject::connect(reply,&QNetworkReply::readyRead,&loop,[&] {
-        drain();
-        if (result!=Result::Saved) reply->abort();
-    });
-    QObject::connect(&cancel,&QTimer::timeout,&loop,[&] {
-        if (owner->isInterruptionRequested()) reply->abort();
-    });
-    QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
-    cancel.start(50);
-    if (!reply->isFinished()) loop.exec();
-    if (reply->isOpen()) drain();
-    report(received,false);
-    if (owner->isInterruptionRequested()) return Result::Paused;
-    if (result!=Result::Saved) return result;
-    if (reply->error()!=QNetworkReply::NoError || received!=end) return Result::Network;
-    return Result::Saved;
-}
-
-// Only the coordinator writes to disk, in order. A .part always represents
-// a contiguous prefix, even if a later range finishes before an earlier one.
-Result transfer(const Remote& remote, QFile& part, const Report& report)
+// One event loop and connection pool per download, regardless of file size.
+// Only the first range writes directly. Later ranges wait in bounded buffers
+// until all previous bytes are on disk, so a .part is always a valid prefix.
+Result fetch(const Remote& remote, QIODevice& part, TransferState& progress, qint64 start)
 {
     constexpr qint64 span = 2*1024*1024;
     constexpr int lanes = 4;
-    const auto size = remote.file.bytes;
-    auto owner = QThread::currentThread();
-    if (size-part.size()<=span) return fetch(remote,part,report,part.size(),size,owner);
     struct Slice {
+        QNetworkReply* reply = nullptr;
+        qint64 first = 0, end = 0, received = 0;
         QByteArray data;
-        Result result = Result::Network;
-        std::atomic<qint64> received = 0;
+        bool checked = false;
     };
-    for (qint64 base = part.size(); base<size; base+=lanes*span) {
-        if (interrupted()) return Result::Paused;
-        std::array<Slice,lanes> slices;
-        std::atomic<int> done = 0;
-        std::vector<std::jthread> threads;
-        for (int i=0; i<lanes && base+i*span<size; ++i) {
-            threads.emplace_back([&,i] {
-                auto& slice = slices[i];
-                const auto first = base+i*span;
-                try {
-                    QBuffer output(&slice.data);
-                    output.open(QIODevice::WriteOnly);
-                    slice.result = fetch(remote,output,[&](qint64 offset,bool) {
-                        slice.received = offset-first;
-                    },first,std::min(size,first+span),owner,true);
-                } catch (const std::exception&) { slice.result = Result::Disk; }
-                ++done;
-            });
-        }
-        while (done<int(threads.size())) {
-            qint64 total = base;
-            for (const auto& slice : slices) total += slice.received.load();
-            report(total,false);
-            std::this_thread::sleep_for(std::chrono::milliseconds(25));
-        }
-        for (int i=0; i<int(threads.size()); ++i) {
-            threads[i].join();
-            const auto& slice = slices[i];
-            if (part.write(slice.data)!=slice.data.size()) return Result::Disk;
-            if (slice.result!=Result::Saved) {
-                report(part.pos(),false);
-                return slice.result;
+    const auto size = remote.file.bytes;
+    const bool bounded = size-start>span;
+    QNetworkAccessManager manager;
+    configureProxy(manager,remote.network);
+    std::array<Slice,lanes> slices;
+    while (start<size) {
+        if (progress.interrupted()) return Result::Paused;
+        QEventLoop loop;
+        QTimer cancel;
+        Result result = Result::Saved;
+        qint64 next = start, total = start;
+        int count = 0, pending = 0;
+        auto drain = [&](Slice& slice) {
+            auto reply = slice.reply;
+            if (!slice.checked) {
+                const bool range = bounded || slice.first!=0;
+                const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                if (!status || status==408 || status==429 || status>=500) return Result::Network;
+                const auto expected = "bytes "+QByteArray::number(slice.first)+"-"+
+                    QByteArray::number(slice.end-1)+"/"+QByteArray::number(size);
+                if (status!=(range ? 206 : 200) ||
+                    (range && reply->rawHeader("Content-Range")!=expected) ||
+                    reply->header(QNetworkRequest::ContentLengthHeader).toLongLong()!=slice.end-slice.first)
+                    return Result::Changed;
+                slice.checked = true;
             }
+            while (reply->bytesAvailable()>0) {
+                if (progress.interrupted()) return Result::Paused;
+                qint64 n = std::min<qint64>(blockSize,reply->bytesAvailable());
+                if (const auto& bandwidth = remote.network.download) {
+                    const auto budget = bandwidth->reserve(n);
+                    n = budget.bytes;
+                    if (budget.wait.count()>0) std::this_thread::sleep_for(budget.wait);
+                }
+                const auto data = reply->read(n);
+                if (data.isEmpty() || data.size()>slice.end-slice.first-slice.received) return Result::Network;
+                if (&slice==&slices.front()) {
+                    if (part.write(data)!=data.size()) return Result::Disk;
+                } else slice.data.append(data);
+                slice.received += data.size();
+                total += data.size();
+                progress.received = total;
+            }
+            return Result::Saved;
+        };
+        auto consume = [&](Slice& slice, bool finished) {
+            if (result!=Result::Saved) return;
+            result = drain(slice);
+            if (finished && result==Result::Saved) {
+                if (slice.reply->error()!=QNetworkReply::NoError || slice.received!=slice.end-slice.first)
+                    result = Result::Network;
+                --pending;
+            }
+            if (!pending || result!=Result::Saved) loop.quit();
+        };
+        while (count<lanes && next<size) {
+            auto& slice = slices[count++];
+            slice.first = next;
+            next += std::min(size-next,span);
+            slice.end = next;
+            slice.received = 0;
+            slice.checked = false;
+            slice.data.resize(0);
+            auto req = request(remote.base,"/get/"+remote.file.id);
+            if (bounded || slice.first) req.setRawHeader("Range","bytes="+QByteArray::number(slice.first)+"-"+
+                (bounded ? QByteArray::number(slice.end-1) : QByteArray{}));
+            auto reply = slice.reply = manager.get(req);
+            ++pending;
+            verifyPeer(reply,remote.fingerprint);
+            reply->setReadBufferSize(2*blockSize);
+            QObject::connect(reply,&QNetworkReply::readyRead,&loop,[&] { consume(slice,false); });
+            QObject::connect(reply,&QNetworkReply::finished,&loop,[&] { consume(slice,true); });
+            if (reply->isFinished()) consume(slice,true);
         }
-        report(part.pos(),false);
+        QObject::connect(&cancel,&QTimer::timeout,&loop,[&] { if (progress.interrupted()) loop.quit(); });
+        cancel.start(50);
+        if (pending && result==Result::Saved) loop.exec();
+        if (progress.interrupted()) result = Result::Paused;
+        // Commit every contiguous byte even if pause arrived just before
+        // the last reply. Never skip a gap to write a later completed range.
+        for (int i=0; i<count; ++i) {
+            auto& slice = slices[i];
+            if (i && part.write(slice.data)!=slice.data.size()) return Result::Disk;
+            if (slice.received!=slice.end-slice.first) break;
+        }
+        progress.received = part.pos();
+        if (result!=Result::Saved) return result;
+        for (int i=0; i<count; ++i) delete slices[i].reply;
+        start = next;
     }
     return Result::Saved;
+}
+
+// Browsers cannot listen for incoming TCP connections. For another desktop's
+// browser, invite it to connect back to this download only. HTTPS sources
+// require the receiver's HTTPS identity, even on a trusted LAN.
+Result directBrowser(const Remote& remote,QFile& part,TransferState& progress)
+{
+    const bool secure = remote.base.scheme()=="https";
+    if (secure && !progress.receiverTls) return Result::Network;
+    QWebSocketServer server("Riwo Drop",secure ? QWebSocketServer::SecureMode : QWebSocketServer::NonSecureMode);
+    if (secure) server.setSslConfiguration(*progress.receiverTls);
+    server.setProxy(QNetworkProxy::NoProxy);
+    if (!server.listen(QHostAddress::AnyIPv4,0)) return Result::Network;
+    const auto nonce = QUuid::createUuid().toString(QUuid::Id128);
+    QNetworkAccessManager manager;
+    configureProxy(manager,remote.network);
+    auto req = request(remote.base,"/connect/"+remote.file.id);
+    req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
+    const QJsonObject offer{{"nonce",nonce},{"port",int(server.serverPort())},{"secure",secure},
+                            {"start",part.pos()},{"sha256",remote.file.sha}};
+    QEventLoop loop;
+    QTimer timeout,cancel;
+    Result result = Result::Network;
+    QWebSocket* sender = nullptr;
+    auto reply = manager.post(req,QJsonDocument(offer).toJson(QJsonDocument::Compact));
+    verifyPeer(reply,remote.fingerprint);
+    QObject::connect(reply,&QNetworkReply::finished,&loop,[&] {
+        if (!sender && reply->error()!=QNetworkReply::NoError) loop.quit();
+    });
+    QObject::connect(&server,&QWebSocketServer::newConnection,&loop,[&] {
+        auto socket = server.nextPendingConnection();
+        if (!socket) return;
+        socket->setParent(&server);
+        if (sender || socket->requestUrl().path()!="/"+nonce) {
+            socket->abort();
+            socket->deleteLater();
+            return;
+        }
+        server.close();
+        sender = socket;
+        static constexpr qint64 block = 512*1024;
+        sender->setMaxAllowedIncomingMessageSize(block);
+        sender->setMaxAllowedIncomingFrameSize(block);
+        QObject::connect(sender,&QWebSocket::disconnected,&loop,&QEventLoop::quit);
+        QObject::connect(sender,&QWebSocket::binaryMessageReceived,&loop,[&](const QByteArray& data) {
+            if (data.size()!=std::min<qint64>(block,remote.file.bytes-part.pos())) {
+                loop.quit();
+                return;
+            }
+            if (const auto& limit = remote.network.download) {
+                for (qint64 n=data.size(); n>0 && !progress.interrupted();) {
+                    const auto budget = limit->reserve(n);
+                    std::this_thread::sleep_for(budget.wait);
+                    n -= budget.bytes;
+                }
+            }
+            if (progress.interrupted()) { loop.quit(); return; }
+            if (part.write(data)!=data.size()) { result = Result::Disk; loop.quit(); return; }
+            progress.received = part.pos();
+            if (part.pos()==remote.file.bytes) {
+                result = Result::Saved;
+                loop.quit();
+            } else {
+                timeout.start(15000);
+                sender->sendTextMessage(nonce);
+            }
+        });
+        sender->sendTextMessage(nonce);
+    });
+    QObject::connect(&timeout,&QTimer::timeout,&loop,&QEventLoop::quit);
+    QObject::connect(&cancel,&QTimer::timeout,&loop,[&] { if (progress.interrupted()) loop.quit(); });
+    timeout.start(3500);
+    cancel.start(50);
+    loop.exec();
+    if (sender) sender->abort();
+    if (!reply->isFinished()) reply->abort();
+    return progress.interrupted() ? Result::Paused : result;
+}
+
+Result transfer(const Remote& remote, QFile& part, TransferState& progress)
+{
+    if (remote.file.onDemand && remote.base.path().startsWith("/lan/") &&
+        (remote.base.scheme()=="http" || remote.base.scheme()=="https") &&
+        (remote.network.proxy=="system" || remote.network.proxy=="direct")) {
+        const auto result = directBrowser(remote,part,progress);
+        if (result!=Result::Network) return result;
+        // Fall back from the first unreceived byte, including mid-stream disconnects.
+    }
+    return fetch(remote,part,progress,part.pos());
 }
 
 // A completed record can be exported even after the source stops sharing.
@@ -191,15 +269,6 @@ bool copyFile(const QString& path, const QString& destination)
     }
 }
 
-QString pathKey(const QString& path)
-{
-#ifdef Q_OS_WIN
-    return QDir::cleanPath(path).toCaseFolded();
-#else
-    return QDir::cleanPath(path);
-#endif
-}
-
 DownloadConflict existingTarget(const QString& path)
 {
     const QFileInfo info(path);
@@ -210,7 +279,7 @@ DownloadConflict existingTarget(const QString& path)
 }
 
 Outcome download(const Remote& remote, const QDir& folder, bool number,
-                 const DownloadConflict& overwrite, const Report& report)
+                 const DownloadConflict& overwrite, TransferState& progress)
 {
     const auto& file = remote.file;
     const auto& base = remote.base;
@@ -241,16 +310,18 @@ Outcome download(const Remote& remote, const QDir& folder, bool number,
         part.close();
         return {part.rename(path+".invalid") ? Result::Corrupt : Result::Disk};
     }
-    report(start,false);
-    const auto result = start==file.bytes ? Result::Saved : transfer(remote,part,report);
+    progress.initial = start;
+    progress.received = start;
+    const auto result = start==file.bytes ? Result::Saved : transfer(remote,part,progress);
     if (!part.flush()) return {Result::Disk};
     if (result!=Result::Saved) return {result};
-    report(file.bytes,true);
+    progress.received = file.bytes;
+    progress.checking = true;
     if (!part.seek(0)) return {Result::Disk};
     riwo::crypto::sha256 digest;
     QByteArray block(blockSize,Qt::Uninitialized);
     for (;;) {
-        if (interrupted()) return {Result::Paused};
+        if (progress.interrupted()) return {Result::Paused};
         const auto n = part.read(block.data(),block.size());
         if (n<0) return {Result::Disk};
         if (!n) break;
@@ -262,7 +333,7 @@ Outcome download(const Remote& remote, const QDir& folder, bool number,
         return {Result::Corrupt};
     }
 
-    if (interrupted()) return {Result::Paused};
+    if (progress.interrupted()) return {Result::Paused};
     // The server can revoke even an empty file, or a fully resumed partial,
     // while it is being verified. Check membership before committing the file.
     QNetworkAccessManager manager;
@@ -272,10 +343,10 @@ Outcome download(const Remote& remote, const QDir& folder, bool number,
     QEventLoop loop;
     QTimer timer;
     QObject::connect(head,&QNetworkReply::finished,&loop,&QEventLoop::quit);
-    QObject::connect(&timer,&QTimer::timeout,&loop,[&] { if (interrupted()) head->abort(); });
+    QObject::connect(&timer,&QTimer::timeout,&loop,[&] { if (progress.interrupted()) head->abort(); });
     timer.start(50);
     if (!head->isFinished()) loop.exec();
-    if (interrupted()) return {Result::Paused};
+    if (progress.interrupted()) return {Result::Paused};
     const int status = head->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (status==404 || status==410 || status==403) return {Result::Changed};
     if (head->error()!=QNetworkReply::NoError || status!=200) return {Result::Network};
@@ -302,7 +373,7 @@ Outcome download(const Remote& remote, const QDir& folder, bool number,
     const auto stem = dot>0 ? file.name.left(dot) : file.name;
     const auto ext = file.name.mid(stem.size());
     for (int i=1;i<10000;++i) {
-        if (interrupted()) return {Result::Paused};
+        if (progress.interrupted()) return {Result::Paused};
         const auto destination = folder.filePath(stem+" ("+QString::number(i)+")"+ext);
         if (!existingTarget(destination).path.isEmpty()) continue;
         if (part.rename(destination)) return {Result::Saved,destination};
@@ -327,8 +398,9 @@ QUrl systemFolder()
 bool fetchPreview(const Remote& source, QByteArray& bytes)
 {
     QBuffer buffer(&bytes);
+    TransferState preview;
     return buffer.open(QIODevice::WriteOnly|QIODevice::Truncate) &&
-           fetch(source,buffer,[](qint64,bool){},0,source.file.bytes,QThread::currentThread())==Result::Saved;
+           fetch(source,buffer,preview,0)==Result::Saved;
 }
 
 bool reveal(const QString& path)
@@ -459,6 +531,7 @@ Downloads::Downloads()
     // Publish one progress update for all concurrent transfers per tick.
     progressTimer.setInterval(100);
     connect(&progressTimer,&QTimer::timeout,this,&Downloads::updateProgress);
+    workers.setMaxThreadCount(transferLimit());
     copies.setMaxThreadCount(1);
     directory = fallback = systemFolder();
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
@@ -490,8 +563,8 @@ Downloads::~Downloads()
 {
     monitor.reset();
     copies.waitForDone();
-    for (const auto& run : std::as_const(running)) run.thread->requestInterruption();
-    for (const auto& run : std::as_const(running)) run.thread->wait();
+    for (const auto& run : std::as_const(running)) run.state->cancelled = true;
+    workers.waitForDone();
 }
 
 void Downloads::persist()
@@ -566,7 +639,7 @@ void Downloads::setAvailable(QList<Remote> items, CatalogChange change)
         if (auto it = running.find(key); it!=running.end()) {
             if (!recover && it->stop!=Stop::Cancelled) it->stop = Stop::Revoked;
             else if (it->stop==Stop::None) it->stop = Stop::Offline;
-            it->thread->requestInterruption();
+            it->state->cancelled = true;
         } else if (!recover) {
             Q_EMIT failed(tr("下载失败，分享已取消")+" · "+task.remote.file.name);
             queue.removeAt(i);
@@ -605,20 +678,25 @@ QVariantMap Downloads::row(const Remote& remote) const
 {
     const auto& file = remote.file;
     const auto key = remote.key();
-    QString path;
+    QString path, recordId;
     for (const auto& entry : records) {
         const auto record = entry.toMap();
-        if (record["key"]==key) { path = record["path"].toString(); break; }
+        if (record["key"]==key) {
+            path = record["path"].toString();
+            recordId = record["recordId"].toString();
+            break;
+        }
     }
     const auto task = std::ranges::find_if(queue,[&](const Task& t) { return t.remote.key()==key; });
     const bool pending = task!=queue.end();
     return {{"key",key},{"name",file.name},{"bytes",file.bytes},{"sha",file.sha},{"size",formatSize(file.bytes)},
         {"note",file.note},{"completeNote",file.completeNote()},{"textFile",file.textFile},{"imageFile",file.imageFile},
         {"videoType",file.videoType},
-        {"source",file.source},{"path",path},{"running",pending},{"failed",failures.contains(key)},
+        {"source",file.source},{"path",path},{"recordId",recordId},{"running",pending},{"failed",failures.contains(key)},
         {"waiting",pending && (task->offline || task->retryAt>Clock::now())},
         {"conflict",pending && task->conflictId!=0},{"position",pending ? task->position : 0},
-        {"paused",pending && task->paused},{"received",pending ? task->received : 0}};
+        {"paused",pending && (task->paused || running.value(key).stop==Stop::Pause)},
+        {"received",pending ? task->received : 0}};
 }
 
 QVariantList Downloads::files() const
@@ -638,19 +716,27 @@ QVariantList Downloads::active() const
 void Downloads::updateProgress()
 {
     const auto now = Clock::now();
+    bool changed = false;
     for (auto& run : running) {
-        if (run.checking || run.stop!=Stop::None || run.sampledBytes<0) continue;
+        const bool checking = run.state->checking;
+        const auto received = run.state->received.load();
+        if (received<0) continue;
+        if (checking!=run.checking || received!=run.received) changed = true;
+        run.checking = checking;
+        run.received = received;
+        if (checking || run.stop!=Stop::None) continue;
+        if (run.sampledBytes<0) run.sampledBytes = run.state->initial;
         const auto elapsed = now-run.sampledAt;
         if (elapsed<std::chrono::milliseconds(450)) continue;
         // Keep sampling when no data arrives so a stalled connection shows zero.
         const auto bytes = std::max<qint64>(0,run.received-run.sampledBytes);
         const auto rate = qRound64(bytes/std::chrono::duration<double>(elapsed).count());
-        if (rate!=run.bytesPerSecond) progressPending = true;
+        if (rate!=run.bytesPerSecond) changed = true;
         run.bytesPerSecond = rate;
         run.sampledBytes = run.received;
         run.sampledAt = now;
     }
-    if (std::exchange(progressPending,false)) Q_EMIT progressChanged();
+    if (changed) Q_EMIT progressChanged();
 }
 
 QVariantMap Downloads::progress() const
@@ -713,6 +799,8 @@ void Downloads::show(const QString& path)
 void Downloads::saveAs(const QString& path, const QUrl& destination)
 {
     const auto target = destination.toLocalFile();
+    const auto copy = qMakePair(pathKey(path),pathKey(target));
+    if (pendingCopies.contains(copy)) return;
     const bool recorded = std::ranges::any_of(records,[&](const QVariant& record) {
         return record.toMap().value("path")==path;
     });
@@ -721,9 +809,11 @@ void Downloads::saveAs(const QString& path, const QUrl& destination)
         return;
     }
     if (QFileInfo(path)==QFileInfo(target)) return;
-    copies.start([this,path,target] {
+    pendingCopies.insert(copy);
+    copies.start([this,path,target,copy] {
         const bool ok = copyFile(path,target);
-        QMetaObject::invokeMethod(this,[this,target,ok] {
+        QMetaObject::invokeMethod(this,[this,target,ok,copy] {
+            pendingCopies.remove(copy);
             if (!ok) {
                 Q_EMIT failed(tr("无法保存，请检查磁盘空间和目录权限"));
                 return;
@@ -813,7 +903,7 @@ void Downloads::setMaxTransfers(int count)
         if (it==running.end() || it->stop!=Stop::None) continue;
         if (keep>0) { --keep; continue; }
         it->stop = Stop::Requeue;
-        it->thread->requestInterruption();
+        it->state->cancelled = true;
     }
     Q_EMIT maxTransfersChanged();
     schedule();
@@ -849,6 +939,7 @@ void Downloads::startMany(const QStringList& keys, const QUrl& target, bool all)
         failures.remove(key);
         queue.append({remote,dir.toLocalFile()});
     }
+    if (queue.size()==first) return;
     if (queue.size()-first>1) {
         ++lastBatchId;
         for (auto i=first;i<queue.size();++i) queue[i].batchId = lastBatchId;
@@ -889,25 +980,35 @@ void Downloads::resolveConflict(const QString& id, const QString& choice, bool a
 void Downloads::togglePause(const QString& key)
 {
     auto task = std::ranges::find_if(queue,[&](const Task& t) { return t.remote.key()==key; });
-    if (task!=queue.end()) pauseMany({key},!task->paused);
+    if (task!=queue.end()) pauseMany({key},!task->paused && running.value(key).stop!=Stop::Pause);
 }
 
 void Downloads::pauseMany(const QStringList& keys, bool paused)
 {
     const QSet<QString> chosen(keys.cbegin(),keys.cend());
+    bool changed = false;
     for (auto& task : queue) {
         const auto key = task.remote.key();
-        if (!chosen.contains(key) || task.paused==paused) continue;
+        if (!chosen.contains(key)) continue;
         if (auto it = running.find(key); it!=running.end()) {
             if (it->stop==Stop::Cancelled || it->stop==Stop::Revoked) continue;
-            it->stop = Stop::Pause;
-            it->thread->requestInterruption();
-        } else {
+            // Resume may arrive before flush/close completes. Keep the slot
+            // reserved and relaunch only after the old worker releases its lock.
+            if (paused && it->stop!=Stop::Pause) {
+                it->stop = Stop::Pause;
+                it->state->cancelled = true;
+                changed = true;
+            } else if (!paused && it->stop==Stop::Pause) {
+                it->stop = Stop::Requeue;
+                changed = true;
+            }
+        } else if (task.paused!=paused) {
             task.paused = paused;
             task.retryAt = {};
+            changed = true;
         }
     }
-    schedule();
+    if (changed) schedule();
 }
 
 void Downloads::cancel(const QString& key)
@@ -919,16 +1020,19 @@ void Downloads::cancelMany(const QStringList& keys)
 {
     const QSet<QString> chosen(keys.cbegin(),keys.cend());
     // Update every queued task before releasing any slots to the scheduler.
-    queue.removeIf([&](const Task& task) {
+    bool changed = false;
+    const auto removed = queue.removeIf([&](const Task& task) {
         const auto key = task.remote.key();
         if (!chosen.contains(key)) return false;
         auto it = running.find(key);
         if (it==running.end()) return true;
+        if (it->stop==Stop::Cancelled) return false;
         it->stop = Stop::Cancelled;
-        it->thread->requestInterruption();
+        it->state->cancelled = true;
+        changed = true;
         return false;
     });
-    schedule();
+    if (changed || removed) schedule();
 }
 
 void Downloads::schedule()
@@ -965,7 +1069,6 @@ void Downloads::schedule()
     }
     if (running.isEmpty()) progressTimer.stop();
     else if (!progressTimer.isActive()) progressTimer.start();
-    progressPending = false;
     Q_EMIT progressChanged();
     Q_EMIT filesChanged();
 }
@@ -974,37 +1077,17 @@ void Downloads::launch(const Task& task, const QString& target)
 {
     const auto key = task.remote.key();
     auto outcome = std::make_shared<Outcome>();
-    auto thread = QThread::create([this,task,key,outcome] {
-        try {
-            *outcome = download(task.remote,QDir(task.folder),task.number,task.overwrite,[this,key](qint64 received,bool verifying) {
-                const auto owner = QThread::currentThread();
-                QMetaObject::invokeMethod(this,[this,key,owner,received,verifying] {
-                    auto it = running.find(key);
-                    if (it==running.end() || it->thread!=owner) return;
-                    // The first report is the existing .part length, not network traffic.
-                    if (it->sampledBytes<0) {
-                        it->sampledBytes = received;
-                        it->sampledAt = Clock::now();
-                    }
-                    if (it->received==received && it->checking==verifying) return;
-                    it->received = received;
-                    it->checking = verifying;
-                    progressPending = true;
-                },Qt::QueuedConnection);
-            });
-        } catch (const std::exception&) {
-            outcome->result = Result::Disk;
-        }
-    });
-    thread->setParent(this);
-    running.insert(key,Run{thread,task.folder,task.remote.file.sha,target,task.received});
-    connect(thread,&QThread::finished,this,[this,key,outcome] {
+    auto state = std::make_shared<TransferState>();
+    if (task.remote.file.onDemand) state->receiverTls = receiverTls;
+    Run run{state,task.folder,task.remote.file.sha,target,task.received};
+    run.sampledAt = Clock::now();
+    running.insert(key,run);
+    auto finish = [this,key,outcome] {
         const auto run = running.take(key);
-        run.thread->wait();
-        run.thread->deleteLater();
         auto task = std::ranges::find_if(queue,[&](const Task& t) { return t.remote.key()==key; });
         Q_ASSERT(task!=queue.end());
-        task->received = run.received;
+        const auto received = run.state->received.load();
+        if (received>=0) task->received = received;
         QString reason, savedName;
         if (outcome->result!=Result::Saved) {
             switch (run.stop) {
@@ -1066,7 +1149,14 @@ void Downloads::launch(const Task& task, const QString& target)
         schedule();
         if (!savedName.isEmpty()) Q_EMIT saved(savedName);
         if (!reason.isEmpty()) Q_EMIT failed(reason+" · "+name);
-    },Qt::QueuedConnection);
-    thread->start();
+    };
+    workers.start([this,task,state,outcome,finish] {
+        try {
+            *outcome = download(task.remote,QDir(task.folder),task.number,task.overwrite,*state);
+        } catch (const std::exception&) {
+            outcome->result = Result::Disk;
+        }
+        QMetaObject::invokeMethod(this,finish,Qt::QueuedConnection);
+    });
 }
 } // namespace drop

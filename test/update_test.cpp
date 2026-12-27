@@ -102,6 +102,69 @@ void waitFor(drop::Updates& client,const char* phase)
     }
 }
 
+void polling(QSettings& prefs)
+{
+    const drop::NetworkOptions opts{"direct"};
+    Network net;
+    drop::Updates client(prefs,opts,{{false,"one/drop"}},asset,{},&net);
+    QSignalSpy notices(&client,&drop::Updates::newVersion);
+    client.start();
+    auto timer = client.findChild<QTimer*>("automaticUpdateCheck");
+    check(timer && !timer->isSingleShot() && timer->isActive() && timer->interval()==60000,
+          "first check after one minute on a repeating timer");
+    // Drive real timer events without waiting half an hour per release.
+    const auto tick = [&] {
+        timer->start(0);
+        check(QTest::qWaitFor([&]{ return timer->isActive() && timer->interval()==30*60000; },1000),
+              "each timeout arms the next half-hour check");
+    };
+    net.replies = {release("v0.0.0"),{503},release(),release(),release("v99.11.0")};
+    tick();
+    waitFor(client,"ahead");
+    tick();
+    waitFor(client,"checkFailed");
+    tick();
+    waitFor(client,"available");
+    tick();
+    waitFor(client,"available");
+    tick();
+    waitFor(client,"available");
+    check(net.urls.size()==5 && notices.size()==2 && notices.last().first()=="v99.11.0",
+          "detect releases while running, recover after failure and notify once per version");
+
+    const auto id = timer->timerId();
+    net.replies = {{200,{},{},10}};
+    client.start();
+    client.check();
+    client.check();
+    check(timer->timerId()==id,"repeated start and manual checks leave the schedule alone");
+    tick();
+    check(net.urls.size()==6 && client.info()["phase"]=="checking","busy tick starts no second request");
+    client.setAutomatic(false);
+    check(!timer->isActive() && client.info()["phase"]=="checking","manual request survives disabling");
+    client.cancel();
+    client.setAutomatic(true);
+    check(timer->isActive() && timer->interval()==60000,"re-enable first delay");
+    net.replies = {{200,{},{},10}};
+    tick();
+    client.setAutomatic(false);
+    check(!timer->isActive() && client.info()["phase"]=="idle","cancel only the background request");
+    client.setAutomatic(true);
+    net.replies = {release()};
+    client.checkAutomatically();
+    client.check();
+    waitFor(client,"available");
+    check(net.urls.size()==8 && notices.size()==2,"manual check reuses pending background request");
+    net.replies = {{200,digest},{200,package}};
+    client.download();
+    client.download();
+    client.check();
+    tick();
+    waitFor(client,"ready");
+    tick();
+    check(net.urls.size()==10 && client.info()["phase"]=="ready","polling preserves the verified package");
+}
+
 void previewChecks(QSettings& prefs)
 {
     const drop::NetworkOptions opts{"direct"};
@@ -361,6 +424,7 @@ try {
     QTemporaryDir temp;
     check(temp.isValid(),"temp dir");
     QSettings prefs(temp.filePath("prefs.ini"),QSettings::IniFormat);
+    polling(prefs);
     previewChecks(prefs);
     requests(prefs);
     replace(QDir(temp.path()));

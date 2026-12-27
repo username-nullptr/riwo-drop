@@ -382,8 +382,14 @@ drop::nearby::Config simulatedLan();
 void about()
 {
     Desktop ui(simulatedLan());
-    ui.startLan();
     auto& c = ui.controller;
+    auto busy = [&]{ return c.session()["busy"].toBool(); };
+    for (int i=0;i<20;++i) c.start("127.0.0.2");
+    check(busy() && !ui.item("power")->isEnabled() && !ui.item("lan")->isEnabled(),"guard pending start");
+    check(QTest::qWaitFor([&]{ return !busy() && !ui.link().isEmpty(); }) && c.history().size()==1,
+          "a burst launches one session");
+    c.setSharing(true);
+    check(!busy() && !ui.link().isEmpty(),"replaying start after acknowledgement keeps the link");
     const auto versions = c.versions();
     check(!versions["app"].toString().isEmpty() && versions["qt"].toString()==qVersion() &&
           !versions["riwo"].toString().isEmpty(),"component versions");
@@ -603,8 +609,18 @@ void about()
     Q_EMIT c.notice("已复制",false);
     check(!panel->property("error").toBool(),"next normal notification clears error style");
     check(!ui.warnings && ui.link()==link,"about preserves the session");
-    c.power();
-    check(QTest::qWaitFor([&] { return !c.session()["running"].toBool(); }),"stop the running share");
+    const auto events = c.history().size();
+    for (int i=0;i<20;++i) c.renew();
+    check(busy() && !ui.item("renew")->isEnabled() && !ui.item("copyLink")->isEnabled(),
+          "disable stale link actions during rotation");
+    check(QTest::qWaitFor([&] { return !busy() && !ui.link().isEmpty() && ui.link()!=link; }) &&
+          c.history().size()==events+1 && ui.item("power")->isEnabled(),"rotate the link only once");
+    for (int i=0;i<20;++i) c.setSharing(false);
+    c.setDuration(15);
+    check(QTest::qWaitFor([&] { return !busy() && !c.session()["running"].toBool(); }) &&
+          c.history().size()==events+2,"a settings change while stopping must not restart sharing");
+    c.setSharing(false);
+    check(!busy() && !c.session()["running"].toBool(),"replaying stop after acknowledgement stays stopped");
     drop::Controller restarted(simulatedLan());
     check(!restarted.session()["running"].toBool(),"stopped share stays stopped on restart");
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
@@ -1912,8 +1928,17 @@ void preferences(const QString& folder)
             reply->deleteLater();
             return reply->readAll();
         };
-        check(get("").contains("本机分享") && QJsonDocument::fromJson(get("/files")).object()["uploads"].toBool(),
+        const auto page = get("");
+        check(page.contains("本机分享") && QJsonDocument::fromJson(get("/files")).object()["uploads"].toBool(),
               "scanned page allows uploads immediately");
+        const QByteArray prefix = "data:image/png;base64,";
+        const auto start = page.indexOf(prefix)+prefix.size();
+        const auto png = QByteArray::fromBase64(page.mid(start,page.indexOf('"',start)-start));
+        auto art = static_cast<QQuickImageProvider*>(ui.engine.imageProvider("art"));
+        auto desktopQr = art->requestImage("qr/"+QUrl::toPercentEncoding(phoneLink),nullptr,{});
+        desktopQr.setDevicePixelRatio(1);
+        check(!desktopQr.isNull() && QImage::fromData(png,"PNG")==desktopQr,
+              "browser QR matches the desktop share image pixel for pixel");
         c.addFiles({QUrl::fromLocalFile(file.fileName())});
         check(QTest::qWaitFor([&] { return c.shared().size()==1; }),"share phone download");
         const auto path = "/get/"+c.shared().first().toMap()["id"].toString();
@@ -2454,8 +2479,9 @@ void filePreview(const QString& folder)
     QTest::qWait(animationWait);
     auto saveAs = [&](const QString& path,bool success) {
         QSignalSpy saved(&c,&drop::Controller::noteSaved);
-        c.saveNote(revised["id"].toString(),revised["sha"].toString(),{},QUrl::fromLocalFile(path));
-        check(saved.wait() && saved.first().at(1).toBool()==success,"save as completion");
+        for (int i=0;i<10;++i)
+            c.saveNote(revised["id"].toString(),revised["sha"].toString(),{},QUrl::fromLocalFile(path));
+        check(saved.wait() && saved.size()==1 && saved.first().at(1).toBool()==success,"one save as completion");
     };
     saveAs(folder+"/missing/note.txt",false);
     check(c.shared().first().toMap()==revised,"failed Save As keeps original note");
@@ -2673,11 +2699,14 @@ void nearby(const QString& folder)
     check(c.downloads.active().isEmpty() && c.downloads.finished().size()==1 && copy.exists(),
           "cancel leaves existing copy alone");
     const auto previousId = c.downloads.finished().first().toMap()["recordId"];
+    check(previousId==c.downloads.files().first().toMap()["recordId"],"external row carries the saved record ID");
     ui.click("quickDownload0");
     decide("overwriteConflict");
     check(QTest::qWaitFor([&]{ return c.downloads.active().isEmpty(); }) && c.downloads.finished().size()==1 &&
           c.downloads.finished().first().toMap()["recordId"]!=previousId && copy.exists(),
           "overwrite replaces the record at the same path");
+    c.downloads.removeMany({previousId.toString()});
+    check(copy.exists() && c.downloads.finished().size()==1,"stale delete cannot remove a replacement");
     ui.click("quickDownload0");
     decide("numberConflict");
     QFile duplicate(folder+"/report (1).txt");

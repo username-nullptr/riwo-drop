@@ -173,6 +173,7 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
     connect(&clock,&QTimer::timeout,this,&Controller::tick);
     connect(&catalog,&NearbyCatalog::interfacesChecked,this,[this](bool changed) {
         if (changed) Q_EMIT addressesChanged();
+        if (shareBusy()) return;
         if (!restoreAddress.isEmpty()) {
             if (listen(restoreAddress,restoreAdapter)) {
                 restoreAddress.clear();
@@ -471,7 +472,7 @@ void Controller::setHttps(bool enabled)
     secure = enabled;
     persist("network/https",secure);
     Q_EMIT networkChanged();
-    if (state.running()) restart();
+    restart();
 }
 
 void Controller::setHttp2(bool enabled)
@@ -480,7 +481,7 @@ void Controller::setHttp2(bool enabled)
     allowHttp2 = enabled;
     persist("network/http2",allowHttp2);
     Q_EMIT networkChanged();
-    if (state.running()) restart();
+    restart();
 }
 
 QVariantMap Controller::session() const
@@ -511,6 +512,7 @@ QVariantMap Controller::session() const
     const auto address = waiting ? restoreAddress : state.running() ? state.address : selected.web;
     const bool online = !waiting && selected.web==state.address && !state.link.isEmpty();
     return {{"link",online ? state.link : QString{}},{"appCount",catalog.advertisedCount()},
+            {"busy",shareBusy()},
             {"fingerprint",QString::fromLatin1(state.fingerprint)},{"running",state.running() || waiting},{"clients",state.clients},
             {"address",address},{"networkIcon",selectedIcon},{"adapterId",waiting ? restoreAdapter : state.adapterId},
             {"statusIcon",statusIcon},{"addresses",addresses},{"adapters",adapters},
@@ -561,9 +563,13 @@ void Controller::update(State next,const QString& message,bool error)
                              state.discoveryId!=next.discoveryId || state.adapterId!=next.adapterId;
     const bool changedLan = state.lan!=next.lan;
     const bool changedItems = state.items!=next.items;
+    const bool changedSession = changedLink || changedLan || state.shareCommand!=next.shareCommand ||
+        state.uploads!=next.uploads || state.clients!=next.clients || state.preparing!=next.preparing ||
+        state.receiving!=next.receiving;
     const bool prepared = state.preparing && !next.preparing;
     state = std::move(next);
     if (changedLink) {
+        downloads.setReceiverTls(state.link.isEmpty() ? nullptr : state.receiverTls);
         Q_EMIT tick();
         if (!state.link.isEmpty()) {
             persist("share/port",QUrl(state.link).port());
@@ -586,7 +592,11 @@ void Controller::update(State next,const QString& message,bool error)
     }
     if (changedItems || prepared) saveShares();
     if (changedItems || changedLink) merge();
-    Q_EMIT sessionChanged();
+    if (!shareBusy() && restartPending) {
+        restartPending = false;
+        restart();
+    }
+    if (changedSession) Q_EMIT sessionChanged();
     if (message.isEmpty()) return;
     addEvent(message);
     if (error || message.startsWith("链接已到期")) Q_EMIT notice(translatedEvent(message),error);
@@ -594,7 +604,9 @@ void Controller::update(State next,const QString& message,bool error)
 
 void Controller::start(const QString& address,const QString& adapterId)
 {
+    if (shareBusy()) return;
     catalog.refreshInterfaces();
+    if (shareBusy()) return; // The refresh may have resumed a saved share.
     const auto requested = bindings(address,adapterId);
     if (requested.web.isEmpty() || requested.web!=address) {
         Q_EMIT networkRequested();
@@ -603,9 +615,12 @@ void Controller::start(const QString& address,const QString& adapterId)
     restoreAddress.clear();
     restoreAdapter.clear();
     if (state.running()) {
+        if (!state.link.isEmpty() && state.address==requested.web && state.adapterId==requested.adapterId) return;
+        ++shareCommand;
         prefs.setValue("share/adapter",requested.adapterId);
         persist("share/address",requested.web);
-        relay.rebind(state.discoveryId,requested);
+        relay.rebind(state.discoveryId,requested,shareCommand);
+        Q_EMIT sessionChanged();
     } else {
         listen(address,requested.adapterId);
     }
@@ -630,20 +645,24 @@ Bindings Controller::bindings(const QString& address,const QString& adapterId) c
 bool Controller::listen(const QString& address,const QString& adapterId)
 {
     const auto requested = bindings(address,adapterId);
-    if (requested.adapterId.isEmpty()) return false;
+    if (shareBusy() || requested.adapterId.isEmpty()) return false;
+    ++shareCommand;
     // A saved web adapter can be offline while other LANs are ready for App clients.
     if (!requested.web.isEmpty()) {
         prefs.setValue("share/adapter",requested.adapterId);
         persist("share/address",requested.web);
     }
     relay.listen(requested,std::chrono::minutes(minutes),prefs.value("share/lanUploads",true).toBool(),
-                 prefs.value("share/port").toUInt(),secure,allowHttp2);
+                 prefs.value("share/port").toUInt(),secure,allowHttp2,shareCommand);
+    Q_EMIT sessionChanged();
     return true;
 }
 
 void Controller::restart()
 {
-    listen(state.address,state.adapterId);
+    // Combine settings changed during startup/renewal and never revive a stopped share.
+    if (shareBusy()) restartPending = true;
+    else if (state.running()) listen(state.address,state.adapterId);
 }
 
 void Controller::stopSharing()
@@ -653,13 +672,14 @@ void Controller::stopSharing()
     prefs.remove("share/adapter");
     prefs.remove("share/address");
     prefs.sync();
-    relay.stop();
+    relay.stop(++shareCommand);
     Q_EMIT sessionChanged();
 }
 
-void Controller::power()
+void Controller::setSharing(bool enabled)
 {
-    if (state.running() || !restoreAddress.isEmpty()) {
+    if (shareBusy() || enabled==(state.running() || !restoreAddress.isEmpty())) return;
+    if (!enabled) {
         stopSharing();
     } else {
         start(bindings(state.address,state.adapterId).web,state.adapterId);
@@ -668,7 +688,7 @@ void Controller::power()
 
 void Controller::renew()
 {
-    if (state.link.isEmpty()) return;
+    if (shareBusy() || state.link.isEmpty()) return;
     if (listen(state.address,state.adapterId)) Q_EMIT notice(tr("已请求更新链接，原链接将失效"),false);
     else Q_EMIT networkRequested();
 }
@@ -679,7 +699,7 @@ void Controller::setDuration(int value)
     minutes = value;
     persist("share/minutes",minutes);
     Q_EMIT sessionChanged();
-    if (!state.running()) return;
+    if (!state.running() && !shareBusy()) return;
     restart();
     Q_EMIT notice(tr("有效期已更改，请使用新链接"),false);
 }
@@ -687,19 +707,22 @@ void Controller::setDuration(int value)
 void Controller::allowUploads(bool enabled)
 {
     if (!state.running()) return;
-    persist("share/lanUploads",enabled);
+    if (prefs.value("share/lanUploads",true).toBool()!=enabled) persist("share/lanUploads",enabled);
     relay.allowUploads(enabled);
 }
 
 void Controller::addFiles(const QList<QUrl>& urls)
 {
-    bool added = false;
+    QSet<QString> paths;
     for (const auto& url : urls) {
         if (!url.isLocalFile()) continue;
-        relay.share(url.toLocalFile());
-        added = true;
+        const auto path = url.toLocalFile();
+        const auto key = pathKey(path);
+        if (key.isEmpty() || paths.contains(key)) continue;
+        paths.insert(key);
+        relay.share(path);
     }
-    if (added) Q_EMIT tabRequested(0);
+    if (!paths.isEmpty()) Q_EMIT tabRequested(0);
 }
 
 void Controller::note(const QString& value)
@@ -712,9 +735,13 @@ void Controller::note(const QString& value)
 void Controller::saveNote(const QString& id, const QString& sha, const QString& text, const QUrl& destination)
 {
     const auto path = destination.toLocalFile();
-    relay.saveNote(id,sha,text,path,[this,id,path](bool ok) {
-        QMetaObject::invokeMethod(this,[this,id,path,ok] {
-            Q_EMIT noteSaved(id,ok);
+    const auto write = qMakePair(id,pathKey(path));
+    if (pendingNoteWrites.contains(write)) return;
+    pendingNoteWrites.insert(write);
+    relay.saveNote(id,sha,text,path,[this,id,path,write](bool ok) {
+        QMetaObject::invokeMethod(this,[this,id,path,write,ok] {
+            pendingNoteWrites.remove(write);
+            Q_EMIT noteSaved(id,ok,!path.isEmpty());
             if (!ok) Q_EMIT notice(tr("保存失败，请检查便签和目标路径"),true);
             else Q_EMIT notice(path.isEmpty() ? tr("便签已保存") : tr("已另存到 %1").arg(path),false);
         },Qt::QueuedConnection);
@@ -830,7 +857,7 @@ void Controller::merge(CatalogChange change)
         external.append(QJsonObject{{"id",file.id},{"host",remote.host},{"source",file.source},
             {"name",file.name},{"size",file.bytes},{"sha256",file.sha},{"note",file.note},
             {"textFile",file.textFile},{"imageFile",file.imageFile},{"videoType",file.videoType},
-            {"url",remote.base.toString()+"/get/"+file.id}});
+            {"onDemand",file.onDemand},{"url",remote.base.toString()+"/get/"+file.id}});
     }
     downloads.setAvailable(std::move(list),change);
     relay.setExternal(std::move(external));

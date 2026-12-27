@@ -623,8 +623,8 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>Cerca aggiornamenti automaticamente</translation>
     </message>
     <message>
-        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
-        <translation>Controlla circa un minuto dopo l’avvio e poi ogni 24 ore.</translation>
+        <source>启动约一分钟后检查，之后每 30 分钟检查一次。</source>
+        <translation>Controlla circa un minuto dopo l’avvio e poi ogni 30 minuti.</translation>
     </message>
     <message>
         <source>使用预览版</source>

@@ -71,7 +71,9 @@ private:
     const QString package;
     const QByteArray key;
     QNetworkAccessManager* manager;
-    QTimer timer;
+    QTimer timer{this};
+    bool started = false;
+    bool launching = false;
     int source = 0;
     bool silent = false;
     bool includePreviews = false, preview = false, partialPreview = false;

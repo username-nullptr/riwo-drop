@@ -1,6 +1,6 @@
 #include "art.h"
 #include "themes.h"
-#include "qrcodegen.hpp"
+#include "qr.h"
 #include <QPainter>
 #include <QMetaEnum>
 #include <QUrl>
@@ -213,23 +213,6 @@ QPixmap logo(int size, const Theme* theme)
     return pix;
 }
 
-QPixmap qrCode(const QString& link)
-{
-    using qrcodegen::QrCode;
-    const auto qr = QrCode::encodeText(link.toUtf8().constData(), QrCode::Ecc::MEDIUM);
-    const int n = qr.getSize();
-    const int unit = 328 / (n+8);
-    auto result = surface(164,164);
-    result.fill(Qt::white);
-    QPainter p(&result);
-    p.scale(0.5,0.5);
-    p.translate((328-n*unit)/2,(328-n*unit)/2);
-    for (int y=0; y<n; ++y)
-        for (int x=0; x<n; ++x)
-            if (qr.getModule(x,y)) p.fillRect(x*unit,y*unit,unit,unit,QColor("#231e42"));
-    return result;
-}
-
 static QPixmap emptyBox(bool inbox, const Theme& t)
 {
     auto result = surface(144,96);
@@ -356,7 +339,12 @@ QImage Artwork::requestImage(const QString& id,QSize* size,const QSize& requeste
             drawLandscape(painter,QRectF(QPointF(),bounds),*t,space);
         }
     } else if (type=="logo") result = logo(64);
-    else if (type=="qr") result = qrCode(QUrl::fromPercentEncoding(id.mid(3).toUtf8()));
+    else if (type=="qr") {
+        auto image = qrCode(QUrl::fromPercentEncoding(id.mid(3).toUtf8()));
+        image.setDevicePixelRatio(2);
+        if (size) *size = image.deviceIndependentSize().toSize();
+        return image;
+    }
     else if (type=="icon") {
         bool ok = false;
         const int glyph = QMetaEnum::fromType<Glyph>().keyToValue(arg.toLatin1().constData(),&ok);

@@ -382,7 +382,7 @@ ApplicationWindow {
                         }
                         onDeleteCopy: file => root.confirm(qsTr("删除本地副本"),
                             qsTr("将 %1 移入回收站并移除下载记录？分享端的文件会保留。").arg(file.path),
-                            qsTr("删除"), function() { downloads.remove(file.path) })
+                            qsTr("删除"), function() { downloads.removeMany([file.recordId]) })
                     }
                 }
                 SharePanel {
@@ -629,6 +629,7 @@ ApplicationWindow {
                     text: prompt.action; kind: "primary"
                     onClicked: {
                         const fn = prompt.callback
+                        prompt.callback = null
                         prompt.close()
                         if (fn) fn()
                     }
@@ -665,7 +666,12 @@ ApplicationWindow {
                     objectName: "addNote"
                     text: qsTr("添加到列表"); glyph: "Plus"; kind: "primary"
                     enabled: input.text.trim().length>0
-                    onClicked: { bridge.note(input.text); noteDialog.close() }
+                    onClicked: {
+                        const text = input.text
+                        input.clear()
+                        noteDialog.close()
+                        bridge.note(text)
+                    }
                 }
             }
         }

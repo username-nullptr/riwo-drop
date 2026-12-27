@@ -40,7 +40,7 @@ ColumnLayout {
                 UiText { text: qsTr("网页链接"); font.pixelSize: 18; font.bold: true; Layout.fillWidth: true }
                 AppButton {
                     objectName: "renew"
-                    enabled: !!side.link; glyph: "Rotate"; glyphSize: 20
+                    enabled: !side.info.busy && !!side.link; glyph: "Rotate"; glyphSize: 20
                     tip: qsTr("重新生成链接，旧链接将失效")
                     onClicked: bridge.renew()
                 }
@@ -48,6 +48,7 @@ ColumnLayout {
             AppButton {
                 id: lan
                 objectName: "lan"
+                enabled: !side.info.busy
                 Layout.fillWidth: true; Layout.preferredHeight: 40
                 kind: "pale"; scale: 1
                 text: side.info.address || qsTr("选择网页地址")
@@ -183,7 +184,7 @@ ColumnLayout {
                     }
                     AppButton {
                         objectName: "copyLink"
-                        enabled: !!side.link; glyph: "Copy"; iconTint: Theme.activeIcon
+                        enabled: !side.info.busy && !!side.link; glyph: "Copy"; iconTint: Theme.activeIcon
                         tip: qsTr("复制完整链接"); onClicked: bridge.copy(side.link,true)
                     }
                 }
@@ -191,7 +192,7 @@ ColumnLayout {
             AppButton {
                 Layout.fillWidth: true; Layout.preferredHeight: 41
                 objectName: "previewShare"
-                enabled: !!side.link; text: qsTr("打开网页版"); glyph: "File"; kind: "pale"
+                enabled: !side.info.busy && !!side.link; text: qsTr("打开网页版"); glyph: "File"; kind: "pale"
                 onClicked: Qt.openUrlExternally(side.link)
             }
         }
@@ -209,6 +210,7 @@ ColumnLayout {
             AppButton {
                 id: duration
                 objectName: "duration"
+                enabled: !side.info.busy
                 anchors.fill: parent
                 text: side.interval(side.info.minutes)
                 scale: 1
@@ -332,12 +334,13 @@ ColumnLayout {
         AppButton {
             id: power
             objectName: "power"
+            enabled: !side.info.busy
             anchors { right: parent.right; rightMargin: 21; verticalCenter: parent.verticalCenter }
             width: Math.max(108, implicitWidth); height: 40
             kind: side.info.running ? "border" : "primary"
             glyph: side.info.running ? "Stop" : "Start"
             text: side.info.running ? qsTr("停止分享") : qsTr("开始分享")
-            onClicked: bridge.power()
+            onClicked: bridge.setSharing(!side.info.running)
         }
     }
 }

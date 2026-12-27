@@ -3,6 +3,7 @@
 #include "downloads.h"
 #include "relay.h"
 #include "updates.h"
+#include <QSet>
 #include <QSettings>
 #include <QTimer>
 #include <QTranslator>
@@ -79,7 +80,8 @@ public:
     QVariantList addresses() const;
     Q_INVOKABLE void refreshInterfaces() { catalog.refreshInterfaces(); }
     Q_INVOKABLE void start(const QString& address, const QString& adapterId = {});
-    Q_INVOKABLE void power();
+    void power() { setSharing(!state.running() && restoreAddress.isEmpty()); }
+    Q_INVOKABLE void setSharing(bool enabled);
     Q_INVOKABLE void renew();
     Q_INVOKABLE void setDuration(int value);
     Q_INVOKABLE void allowUploads(bool enabled);
@@ -108,7 +110,7 @@ Q_SIGNALS:
     void notice(QString text, bool error);
     void installFailed(QString reason, QString detail);
     void updateAvailable(QString message);
-    void noteSaved(QString id, bool ok);
+    void noteSaved(QString id, bool ok, bool exported);
     void tabRequested(int index);
     void networkRequested();
 
@@ -116,6 +118,7 @@ private:
     bool eventFilter(QObject*, QEvent*) override;
     void translate();
     void persist(const QString& key, const QVariant& value);
+    bool shareBusy() const { return state.shareCommand!=shareCommand; }
     bool listen(const QString& address,const QString& adapterId);
     void restart();
     void stopSharing();
@@ -139,8 +142,11 @@ private:
     bool secure = false;
     bool allowHttp2 = true;
     QString restoreAddress, restoreAdapter;
+    quint64 shareCommand = 0;
+    bool restartPending = false;
     State state;
     QVariantList outgoing;
+    QSet<QPair<QString,QString>> pendingNoteWrites;
     QString hostId;
     QJsonArray remembered;
     struct Event { QString time, message, id; };

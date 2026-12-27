@@ -622,8 +622,8 @@
         <translation>更新を自動的に確認</translation>
     </message>
     <message>
-        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
-        <translation>起動の約 1 分後に確認し、以降は 24 時間ごとに確認します。</translation>
+        <source>启动约一分钟后检查，之后每 30 分钟检查一次。</source>
+        <translation>起動の約 1 分後に確認し、以降は 30 分ごとに確認します。</translation>
     </message>
     <message>
         <source>使用预览版</source>

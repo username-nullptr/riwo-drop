@@ -623,8 +623,8 @@
         <translation>自動檢查更新</translation>
     </message>
     <message>
-        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
-        <translation>啟動約一分鐘後檢查，之後每 24 小時檢查一次。</translation>
+        <source>启动约一分钟后检查，之后每 30 分钟检查一次。</source>
+        <translation>啟動約一分鐘後檢查，之後每 30 分鐘檢查一次。</translation>
     </message>
     <message>
         <source>使用预览版</source>

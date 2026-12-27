@@ -623,8 +623,8 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Buscar actualizaciones automáticamente</translation>
     </message>
     <message>
-        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
-        <translation>Buscar actualizaciones un minuto después de iniciar y luego cada 24 horas.</translation>
+        <source>启动约一分钟后检查，之后每 30 分钟检查一次。</source>
+        <translation>Buscar actualizaciones un minuto después de iniciar y luego cada 30 minutos.</translation>
     </message>
     <message>
         <source>使用预览版</source>

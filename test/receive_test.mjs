@@ -5,12 +5,14 @@ import { webcrypto } from 'node:crypto';
 import { File } from 'node:buffer';
 import { test } from 'node:test';
 
-const html = readFileSync(new URL('../src/receive.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../src/receive.html', import.meta.url), 'utf8')
+  .replace('/*browser-share*/',() => readFileSync(new URL('../src/browser-share.js',import.meta.url),'utf8'))
+  .replace('/*sha256*/',() => readFileSync(new URL('../vendor/sha256.umd.min.js',import.meta.url),'utf8'));
 const file = {host:'pc',source:'Desktop',id:'abc', name:'演示 + #.txt', size:4, sha256:'hash'};
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 // Run the actual page scripts with a silent WebSocket and a controllable clock.
-function receiver(readyState, navigator = {}, screen = {}) {
+function receiver(readyState, navigator = {}, screen = {}, protocol = 'http:') {
   const timers = new Map(), events = {};
   const element = tag => ({
     tag, attributes:{}, style:{}, listeners:{},
@@ -31,6 +33,8 @@ function receiver(readyState, navigator = {}, screen = {}) {
     ([, id, attrs]) => [id, Object.assign(element(), {hidden:attrs.includes('hidden')})]));
   elements.preview.showModal = function() { this.open = true; };
   elements.preview.close = function() { this.open = false; this.onclose(); };
+  elements.qrDialog.showModal = function() { this.open = true; };
+  elements.qrDialog.close = function() { this.open = false; };
   elements.nameConflict.showModal = function() { assert.ok(!this.open); this.open = true; };
   elements.nameConflict.close = function(value) { this.open = false; this.returnValue = value; this.onclose(); };
   const pickers = Array.from(html.matchAll(/<button data-picker="([^"]+)"([^>]*)>/g),
@@ -41,11 +45,11 @@ function receiver(readyState, navigator = {}, screen = {}) {
     querySelectorAll:selector => selector==='[data-picker]' ? pickers : [], addEventListener:(name, fn) => events[name] = fn
   };
   const page = {
-    document, navigator, screen, pickers, location:{pathname:'/s/key', host:'localhost'},
+    document, navigator, screen, pickers, location:{pathname:'/s/key', host:'localhost',protocol},
     addEventListener:(name, fn) => events[name] = fn,
-    WebSocket:function() {
+    WebSocket:function(url) {
       return page.socket = {
-        readyState,
+        readyState,url,
         send(message) { this.sent = message; },
         close() { this.readyState = 3; }
       };
@@ -55,7 +59,7 @@ function receiver(readyState, navigator = {}, screen = {}) {
     performance:{now:() => page.now}, now:0,
     setInterval(fn,ms) { page.interval = fn; return fn; },
     clearInterval(id) { if (page.interval===id) page.interval = null; },
-    AbortController, crypto:webcrypto, TextDecoder, Blob, File, URL,
+    AbortController, crypto:webcrypto, TextDecoder, TextEncoder, Blob, File, URL,
     files:[],
     async fetch(path) {
       assert.equal(path, '/s/key/files');
@@ -76,6 +80,50 @@ function receiver(readyState, navigator = {}, screen = {}) {
     runInNewContext(script, page);
   return page;
 }
+
+for (const secure of [false,true]) {
+  test('control and desktop sockets follow '+(secure ? 'HTTPS' : 'HTTP'), () => {
+    const page = receiver(1,{}, {},secure ? 'https:' : 'http:');
+    const prefix = secure ? 'wss://' : 'ws://';
+    assert.equal(page.socket.url,prefix+'localhost/s/key/live');
+    const nonce = 'd'.repeat(32);
+    const cmd = {ip:'192.168.1.4',port:6000,start:0,nonce,secure};
+    const data = new Blob(['abc']);
+    let rejected = false;
+    page.serveDesktop({...cmd,secure:!secure},data,() => { rejected = true; });
+    assert.equal(rejected,true);
+    assert.equal(page.socket.url,prefix+'localhost/s/key/live');
+    page.serveDesktop(cmd,data,() => {});
+    assert.equal(page.socket.url,prefix+'192.168.1.4:6000/'+nonce);
+    page.stopServing();
+  });
+}
+
+test('the desktop QR enlarges even on a read-only page and closes when its link is unavailable',async () => {
+  const page = receiver(1);
+  const {shareQr,showQr,qrDialog,largeQr,qrClose} = page.elements;
+  shareQr.src = 'data:image/png;base64,desktop';
+  assert.equal(showQr.hidden,true);
+  page.fetch = async () => ({ok:true,json:async () => ({files:[],uploads:false})});
+  await page.refresh();
+  assert.equal(showQr.hidden,false);
+  showQr.onclick();
+  assert.equal(qrDialog.open,true);
+  assert.equal(largeQr.src,shareQr.src);
+  qrClose.onclick();
+  assert.equal(qrDialog.open,false);
+  showQr.onclick();
+  page.events.offline();
+  assert.equal(qrDialog.open,false);
+  assert.equal(showQr.hidden,true);
+  await page.refresh();
+  assert.equal(showQr.hidden,false);
+  showQr.onclick();
+  page.fetch = async () => ({ok:false,status:410});
+  await page.refresh();
+  assert.equal(qrDialog.open,false);
+  assert.equal(showQr.hidden,true);
+});
 
 test('a tab identifies itself privately and disconnects only when it leaves', async () => {
   const page = receiver(1);
@@ -612,6 +660,54 @@ test('one unshare button for local files, even with new uploads disabled',async 
   assert.match(page.elements.files.children[0].textContent,/暂无本机分享/);
 });
 
+test('repeated unshare joins the pending removal, permits retry and ignores a stale row',async () => {
+  const page = receiver(1);
+  await settle();
+  const mine = {...file,mine:true};
+  page.updateFiles([mine]);
+  let posts = 0, finish;
+  page.fetch = async (url,options) => {
+    if (options.method!=='POST') return {ok:true,json:async () => ({files:[]})};
+    ++posts;
+    return new Promise(resolve => finish = resolve);
+  };
+  const burst = () => Promise.all(Array.from({length:20},() => page.unshare(mine)));
+  const failed = burst();
+  assert.equal(posts,1);
+  finish({ok:false});
+  await failed;
+  const retried = burst();
+  assert.equal(posts,2);
+  finish({ok:true});
+  await retried;
+  await page.unshare(mine);
+  assert.equal(posts,2);
+});
+
+test('manual refreshes share one request and a notification burst queues one fresh manifest',async () => {
+  const page = receiver(1);
+  await settle();
+  let reads = 0, finish;
+  page.fetch = async (_, {signal}) => {
+    if (++reads===1) return new Promise(resolve => {
+      finish = () => {
+        assert.equal(signal.aborted,false);
+        resolve({ok:true,json:async () => ({files:[],uploads:false})});
+      };
+    });
+    return {ok:true,json:async () => ({files:[file],uploads:true})};
+  };
+  const clicks = Array.from({length:20},() => page.elements.refresh.onclick());
+  assert.ok(clicks.every(task => task===clicks[0]));
+  for (let i=0;i<20;++i) page.socket.onmessage();
+  assert.equal(reads,1);
+  finish();
+  await Promise.all(clicks);
+  assert.equal(reads,2);
+  assert.equal(page.elements.files.children[0].className,'file');
+  assert.equal(page.timers.size,1);
+});
+
 test('refresh works with uploads enabled and polling pauses in background', async () => {
   const page = receiver(1);
   await settle();
@@ -814,6 +910,140 @@ test('a stalled request times out and an expired link stops polling', async () =
   assert.equal(page.timers.size, 0);
 });
 
+test('upload speed spans parts, excludes the restored prefix and resets after pause and stop',async () => {
+  const page = receiver(1);
+  await settle();
+  const chunk = 1024*1024;
+  let xhr, offset = chunk;
+  page.fetch = async url => ({ok:true,json:async () =>
+    url.endsWith('/files') ? {files:[],uploads:true} : {offset}});
+  page.XMLHttpRequest = class {
+    upload = {};
+    open() {}
+    setRequestHeader() {}
+    send() { xhr = this; }
+    abort() { this.onabort(); this.onloadend(); }
+    progress(loaded) { this.upload.onprogress({lengthComputable:true,loaded}); }
+  };
+  const pending = page.upload({files:[new File([new Uint8Array(3*chunk)],'upload.bin')]});
+  await settle();
+  const {uploadSpeed,percent,totalDownloadSpeed,pauseUpload,stop} = page.elements;
+  xhr.progress(chunk/2);
+  xhr.progress(chunk);
+  xhr.status = 202;
+  offset += chunk;
+  xhr.responseText = String(offset);
+  xhr.onload();
+  xhr.onloadend();
+  await settle();
+  xhr.progress(chunk/4);
+  page.now = 500;
+  page.interval();
+  assert.equal(uploadSpeed.textContent,'↑ 2.5 MiB/s');
+  assert.equal(percent.textContent,'75% · 2.3 MiB / 3.0 MiB');
+  assert.equal(totalDownloadSpeed.textContent,'');
+  page.now = 1000;
+  page.interval();
+  assert.equal(uploadSpeed.textContent,'↑ 0 B/s');
+  pauseUpload.onclick();
+  await settle();
+  assert.equal(uploadSpeed.textContent,'');
+  assert.equal(page.interval,null);
+  page.now = 8000;
+  pauseUpload.onclick();
+  await settle();
+  xhr.progress(1024);
+  page.now += 500;
+  page.interval();
+  assert.equal(uploadSpeed.textContent,'↑ 2.0 KiB/s');
+  xhr.progress(chunk);
+  assert.equal(percent.textContent,'等待电脑确认…');
+  assert.equal(uploadSpeed.textContent,'');
+  stop.onclick();
+  assert.equal(await pending,false);
+  assert.equal(page.interval,null);
+});
+
+test('a browser node only publishes metadata, then serves requested slices and reports upload speed',async () => {
+  const page = receiver(1);
+  const sent = [], posts = [];
+  page.socket.send = message => sent.push(message);
+  const bytes = Buffer.alloc(2*1024*1024+15,0xac);
+  bytes[17] = 123;
+  const sha256 = Buffer.from(await webcrypto.subtle.digest('SHA-256',bytes)).toString('hex');
+  const id = 'b'.repeat(24), request = 't'.repeat(24);
+  page.fetch = async (url,options) => {
+    if (url.endsWith('/files'))
+      return {ok:true,json:async () => ({host:'pc',onDemand:true,uploads:true,files:page.files})};
+    if (url.endsWith('/remove/'+id)) { page.files = []; return {ok:true}; }
+    assert.equal(url,'/s/key/publish');
+    assert.ok(options.body.length<512);
+    const meta = JSON.parse(options.body);
+    posts.push(meta);
+    page.files = [{...meta,id,host:'pc',mine:true,onDemand:true}];
+    return {status:201,text:async () => id};
+  };
+  await page.refresh();
+  const blob = new File([bytes],'live.bin');
+  assert.equal(await page.upload({files:[blob]}),true);
+  await settle();
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].sha256,sha256);
+  assert.equal(posts[0].size,bytes.length);
+  assert.equal(posts[0].note,'');
+  assert.ok(sent.every(entry => typeof entry==='string'));
+  assert.deepEqual(JSON.parse(sent.at(-1)),[id]);
+  const read = extra => page.socket.onmessage({data:JSON.stringify({
+    type:'read',request,id,sha256,start:15,length:1024,...extra
+  })});
+  await read({sha256:'wrong'});
+  assert.equal(sent.at(-1).size,24);
+  await read({length:524289});
+  assert.equal(sent.at(-1).size,24);
+  await read();
+  const answer = Buffer.from(await sent.at(-1).arrayBuffer());
+  assert.equal(answer.subarray(0,24).toString(),request);
+  assert.deepEqual(answer.subarray(24),bytes.subarray(15,1039));
+  page.now = 500;
+  page.interval();
+  assert.equal(page.elements.sendSpeed.textContent,'↑ 2.0 KiB/s');
+  assert.equal(page.elements.totalDownloadSpeed.textContent,'');
+  assert.equal(page.elements.sending.hidden,false);
+  await page.unshare(page.files[0]);
+  await settle();
+  assert.equal(page.elements.sending.hidden,true);
+  await read();
+  assert.equal(sent.at(-1).size,24);
+});
+
+test('when a direct browser connection fails only the missing ranges are fetched and verified',async () => {
+  const page = receiver(1);
+  await settle();
+  const data = Buffer.alloc(1048576+13,5);
+  const sha256 = Buffer.from(await webcrypto.subtle.digest('SHA-256',data)).toString('hex');
+  const live = {...file,onDemand:true,sha256,size:data.length};
+  const ranges = [];
+  let offered = 0, saved;
+  page.RTCPeerConnection = class {
+    constructor({iceServers}) { assert.equal(iceServers.length,0); ++offered; }
+    createDataChannel() { throw Error('unsupported'); }
+    close() {}
+  };
+  page.fetch = async (url,options) => {
+    assert.equal(url,'/s/key/get/abc');
+    const [start,end] = options.headers.Range.slice(6).split('-').map(Number);
+    ranges.push([start,end]);
+    return new Response(data.subarray(start,end+1),{status:206,headers:{
+      'Content-Length':String(end-start+1),'Content-Range':'bytes '+start+'-'+end+'/'+data.length
+    }});
+  };
+  page.downloadFile = copy => { saved = copy; };
+  await page.startDownload(live);
+  assert.equal(offered,1);
+  assert.deepEqual(ranges,[[0,1048575],[1048576,data.length-1]]);
+  assert.deepEqual(Buffer.from(await saved.arrayBuffer()),data);
+});
+
 test('sliced upload reconciles a lost acknowledgement and does not replay the accepted prefix',async () => {
   const page = receiver(1);
   await settle();
@@ -843,6 +1073,7 @@ test('sliced upload reconciles a lost acknowledgement and does not replay the ac
   const upload = page.upload({files:[blob]});
   await settle();
   assert.equal(page.elements.percent.textContent,'等待重连…');
+  assert.equal(page.elements.uploadSpeed.textContent,'');
   await page.tick(1000);
   assert.equal(await upload,true);
   assert.deepEqual(ranges,['bytes 0-1048575/1048587','bytes 1048576-1048586/1048587']);

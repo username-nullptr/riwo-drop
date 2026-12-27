@@ -622,8 +622,8 @@
         <translation>Автоматически проверять обновления</translation>
     </message>
     <message>
-        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
-        <translation>Проверять примерно через минуту после запуска, затем каждые 24 часа.</translation>
+        <source>启动约一分钟后检查，之后每 30 分钟检查一次。</source>
+        <translation>Проверять примерно через минуту после запуска, затем каждые 30 минут.</translation>
     </message>
     <message>
         <source>使用预览版</source>

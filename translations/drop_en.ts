@@ -622,8 +622,8 @@
         <translation>Check for updates automatically</translation>
     </message>
     <message>
-        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
-        <translation>Check about a minute after startup, then every 24 hours.</translation>
+        <source>启动约一分钟后检查，之后每 30 分钟检查一次。</source>
+        <translation>Check about a minute after startup, then every 30 minutes.</translation>
     </message>
     <message>
         <source>使用预览版</source>

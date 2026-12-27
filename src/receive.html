@@ -35,6 +35,13 @@ header{margin-bottom:20px;font-size:22px;font-weight:700;letter-spacing:-.5px;wh
 #status{margin-left:auto;color:var(--muted);font-size:13px;font-weight:500;letter-spacing:0;display:flex;align-items:center;gap:7px}
 #status::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}
 #status[data-online=true]::before{background:var(--success)}
+#showQr{padding:0;overflow:hidden;background:white;cursor:zoom-in}
+#showQr img{width:82px;height:82px;image-rendering:pixelated}
+#qrDialog{width:min(92vw,362px);padding:16px;border:1px solid var(--border);border-radius:18px;
+  background:var(--panel);color:var(--ink)}
+#qrDialog .row{justify-content:space-between;margin:-6px -6px 10px 0}
+#qrDialog img{display:block;width:100%;max-width:60vh;margin:auto;border-radius:10px;image-rendering:pixelated}
+#qrDialog p{text-align:center;margin:14px 0 0}
 section{background:var(--panel);border:1px solid var(--line);border-radius:18px;margin-bottom:16px}
 h1{font-size:17px;line-height:1.45;margin:0}
 p,footer{color:var(--muted);font-size:13px}
@@ -52,12 +59,13 @@ button:disabled{opacity:.5;cursor:default;transition:none}
 #transfers:empty{display:none}
 #transfers .row{padding:14px 16px;gap:6px}
 #transfers .detail div{color:var(--muted);font-size:13px}
-.download-speed{display:block;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
-.download-speed:empty{display:none}
+.speed{display:block;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.speed:empty{display:none}
 #transfers button,#transfers a{padding:0 10px}
 #transfers button:last-child{color:var(--accent);background:var(--tint)}
 .send-title{flex-wrap:wrap;gap:4px 10px;justify-content:space-between}
 #send p{margin:0}
+#sending{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;color:var(--muted);font-size:13px}
 #choices{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;margin-top:16px}
 #choices button{min-width:0;padding:10px;gap:10px;background:var(--field);color:var(--ink)}
 #choices svg{width:44px;height:44px;padding:10px;border-radius:14px;background:var(--tint);color:var(--accent)}
@@ -75,7 +83,8 @@ button:disabled{opacity:.5;cursor:default;transition:none}
 #current .detail{min-width:130px}
 #pauseUpload{background:var(--tint);color:var(--accent)}
 #info,#message{overflow-wrap:anywhere}
-#percent{font-size:13px;color:var(--muted)}
+.upload-stats{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;
+  font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 progress{display:block;width:100%;height:7px;margin:8px 0;accent-color:var(--brand);border:0;border-radius:8px;overflow:hidden}
 progress::-webkit-progress-bar{background:var(--tint)}
 progress::-webkit-progress-value{background:var(--brand)}
@@ -159,7 +168,7 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
 .file p{margin:0;line-height:1.5;font-size:12px;font-variant-numeric:tabular-nums}
 .quick,#pager button{background:var(--tint);color:var(--accent);gap:6px}
 .quick{padding:0 14px}
-.quick.unshare,.actions summary,#previewClose{color:var(--muted);background:none;padding:0;width:44px;height:44px}
+.quick.unshare,.actions summary,#previewClose,#qrClose{color:var(--muted);background:none;padding:0;width:44px;height:44px}
 .actions{position:relative;flex:none}
 .actions summary{display:flex;align-items:center;justify-content:center;list-style:none;border-radius:11px;letter-spacing:1px;font-size:14px}
 .actions summary::-webkit-details-marker{display:none}
@@ -180,7 +189,7 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
   border-radius:18px;background:var(--panel);color:var(--ink)}
 #preview[open]{display:flex;flex-direction:column}
 #preview>.row{flex:none}
-#preview::backdrop,#nameConflict::backdrop{background:#08081999}
+dialog::backdrop{background:#08081999}
 #nameConflict{width:min(94vw,500px);padding:20px;border:1px solid var(--border);border-radius:18px;
   background:var(--panel);color:var(--ink);font:inherit}
 #conflictPath{margin:16px 0;overflow-wrap:anywhere}
@@ -215,7 +224,9 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
 @media(max-width:600px){
   main{padding-top:14px}
   header{gap:9px;font-size:21px;margin-bottom:14px}
-  #refresh{padding:0;background:none;border:none;color:var(--muted);margin-right:-8px}
+  #refresh{padding:0;background:none;border:none;color:var(--muted)}
+  #showQr{border-radius:7px}
+  #showQr img{width:48px;height:48px}
   #refresh span,.file .quick span{display:none}
   #send{padding:16px 8px 14px}
   .send-title{padding:0 8px}
@@ -226,6 +237,8 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
   #choices svg{width:48px;height:48px;padding:11px;border-radius:15px}
   #choices button:enabled:active svg{transform:scale(.94)}
   #current,#results,#send #message{padding-inline:8px}
+  #current .detail{flex-basis:100%;min-width:0}
+  #current button{flex:1}
   #panel{padding:0 14px}
   /* Keep the source line clear of the action buttons, including on small phones. */
   .file{display:grid;grid-template-columns:42px minmax(0,1fr) auto 44px 44px;gap:0;padding:12px 0;margin-right:-8px}
@@ -283,9 +296,13 @@ Riwo Drop <span id="status" role="status">正在连接</span>
   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6M20 10a8 8 0 1 0-.5 5"/></svg>
   <span>刷新</span>
 </button>
+<button id="showQr" aria-label="放大分享二维码" title="放大分享二维码" aria-haspopup="dialog" hidden>
+  <img id="shareQr" src="data:image/png;base64,{{share-qr}}" alt="">
+</button>
 </header>
 <section id="send">
 <div class="send-title"><h1>添加分享</h1><p id="hint">正在检查分享权限…</p></div>
+<div id="sending" hidden><span>正在发送</span><span class="speed" id="sendSpeed"></span></div>
 <div id="choices" hidden>
   <button data-picker="album" hidden title="选择照片或视频">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 4-4 3 3 5-6 5 5"/></svg>
@@ -311,7 +328,7 @@ Riwo Drop <span id="status" role="status">正在连接</span>
   <div class="detail">
     <strong id="info"></strong>
     <progress id="progress" aria-label="当前文件上传进度" max="100" value="0"></progress>
-    <span id="percent"></span>
+    <div class="upload-stats"><span id="percent"></span><span id="uploadSpeed" class="speed" aria-label="上传速度"></span></div>
   </div>
   <button id="pauseUpload">暂停</button>
   <button id="stop">停止上传</button>
@@ -326,7 +343,7 @@ Riwo Drop <span id="status" role="status">正在连接</span>
 </section>
 <div id="taskBar" class="row" hidden>
   <button id="selectTasks" hidden>全选</button>
-  <div class="task-summary"><span id="taskCount">下载进度</span><span id="totalDownloadSpeed" class="download-speed"></span></div>
+  <div class="task-summary"><span id="taskCount">下载进度</span><span id="totalDownloadSpeed" class="speed"></span></div>
   <button id="multiTasks">多选</button><button id="pauseTasks" hidden>暂停</button>
   <button id="resumeTasks" hidden>继续</button><button id="cancelTasks" hidden>取消下载</button>
   <button id="endTasks" hidden aria-label="退出多选">✕</button>
@@ -364,6 +381,14 @@ Riwo Drop <span id="status" role="status">正在连接</span>
 </section>
 <footer>断网恢复后自动继续传输，保存位置由浏览器管理</footer>
 </main>
+<dialog id="qrDialog" aria-labelledby="qrTitle">
+  <div class="row">
+    <h1 id="qrTitle">分享二维码</h1>
+    <button id="qrClose" aria-label="关闭">✕</button>
+  </div>
+  <img id="largeQr" alt="电脑端当前分享链接的二维码">
+  <p>其他设备连接同一网络后，扫码打开此分享页</p>
+</dialog>
 <dialog id="nameConflict" aria-labelledby="conflictTitle" aria-describedby="conflictPath">
   <h1 id="conflictTitle">存在同名文件</h1>
   <div id="conflictPath"></div>
@@ -395,10 +420,22 @@ Riwo Drop <span id="status" role="status">正在连接</span>
     <button class="quick" id="previewNext">下一页</button>
   </div>
 </dialog>
+<script>/*sha256*/</script>
 <script>
 const $ = id => document.getElementById(id);
 const base = location.pathname.replace(/\/$/, '');
 const size = n => n < 1024 ? n+' B' : n < 1048576 ? (n/1024).toFixed(1)+' KiB' : (n/1048576).toFixed(1)+' MiB';
+const qrDialog = $('qrDialog');
+$('showQr').onclick = () => {
+  $('largeQr').src = $('shareQr').src;
+  qrDialog.showModal();
+};
+$('qrClose').onclick = () => qrDialog.close();
+function hideQr() {
+  $('showQr').hidden = true;
+  if (qrDialog.open) qrDialog.close();
+}
+
 function node(tag, text, cls) {
   const el = document.createElement(tag);
   if (text) el.textContent = text;
@@ -421,7 +458,9 @@ const identity = (() => {
 })();
 const headers = {'X-Riwo-Client':identity};
 const shares = new Map();
+const removals = new Map();
 let files = [], tab = 1, host, pending, fallback, restored = false;
+let refreshing, refreshAgain = false;
 const notice = text => { $('notice').textContent = text; };
 const db = new Promise(resolve => {
   if (!window.indexedDB) return resolve();
@@ -471,6 +510,7 @@ async function loadShares() {
   });
 }
 const loaded = loadShares().catch(() => notice('无法读取本机分享记录。'));
+/*browser-share*/
 
 const previewDialog = $('preview'), previewBody = $('previewBody');
 function hasTouchScreen() {
@@ -616,12 +656,12 @@ $('previewClose').onclick = () => { if (canClose()) previewDialog.close(); };
 previewDialog.oncancel = event => { if (!canClose()) event.preventDefault(); };
 previewDialog.onclose = () => { if (!previewDialog.open) clearPreview(); };
 
-function imageType(data) {
+function imageType(data,fileSize = data.length) {
   const header = String.fromCharCode(...data.subarray(0,12));
   if (header.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
   if (header.startsWith('\xff\xd8\xff')) return 'image/jpeg';
   if (/^GIF8[79]a/.test(header)) return 'image/gif';
-  if (header.startsWith('BM') && data.length>=26 && new DataView(data.buffer).getUint32(2,true)===data.length)
+  if (header.startsWith('BM') && data.length>=26 && new DataView(data.buffer).getUint32(2,true)===fileSize)
     return 'image/bmp';
   if (header.startsWith('RIFF') && header.endsWith('WEBP')) return 'image/webp';
   if (header.startsWith('\0\0\x01\0')) return 'image/x-icon';
@@ -747,6 +787,23 @@ function previewText(text) {
 async function readFile(file,request = new AbortController()) {
   if (!Number.isSafeInteger(file.size) || file.size<0 || (!file.note && file.size>32*1024*1024))
     throw new RangeError();
+  const local = localBlob(file);
+  if (local) return new Uint8Array(await local.arrayBuffer());
+  if (file.onDemand && file.size) {
+    const meter = {bytes:0}, signal = request.signal;
+    const direct = browserDownload(file,signal,meter);
+    try {
+      const data = new Uint8Array(file.size);
+      for (let start=0; start<file.size; start+=chunkSize) {
+        const last = Math.min(file.size,start+chunkSize)-1;
+        const part = await direct.read(start,last);
+        if (signal.aborted) throw Error();
+        const blob = part || await readChunk(file,start,last,signal,meter);
+        data.set(new Uint8Array(await blob.arrayBuffer()),start);
+      }
+      return data;
+    } finally { direct.close(); }
+  }
   const timeout = setTimeout(() => request.abort(),30000);
   try {
     // Peers receive neither the browser's owner ID nor the sharing page URL.
@@ -849,7 +906,8 @@ function previewVideo(file) {
   // Let the browser stream and seek with Range requests, including large files.
   previewBody.className = 'video';
   previewBody.append(video);
-  video.src = (file.url || base+'/get/'+file.id)+'?play=1';
+  const local = localBlob(file);
+  video.src = local ? (imageURL = URL.createObjectURL(local)) : (file.url || base+'/get/'+file.id)+'?play=1';
   return video.play().catch(error => {
     if (activeVideo!==video || error.name==='AbortError') return;
     if (error.name==='NotAllowedError') {
@@ -921,7 +979,7 @@ document.addEventListener('click',event => {
     if (!menu.contains(event.target)) menu.open = false;
 });
 document.addEventListener('keydown',event => {
-  if ($('nameConflict').open || $('preview').open || event.target?.closest?.('input,textarea,[contenteditable]')) return;
+  if (qrDialog.open || $('nameConflict').open || $('preview').open || event.target?.closest?.('input,textarea,[contenteditable]')) return;
   const target = event.target;
   const scope = target?.closest?.('#transfers,#taskBar') ? tasks :
     target?.closest?.('#results,#errorBar') ? uploadErrors :
@@ -1172,7 +1230,7 @@ function updateErrors() {
     $('dismissErrors').hidden = !uploadErrors.active;
   $('copyErrors').disabled = $('dismissErrors').disabled = !count;
   $('selectErrors').textContent = count===rows.length ? '取消全选' : '全选';
-  $('errorCount').textContent = uploadErrors.active ? '已选 '+count : '上传失败 '+rows.length;
+  $('errorCount').textContent = uploadErrors.active ? '已选 '+count : (onDemand ? '分享失败 ' : '上传失败 ')+rows.length;
   for (const row of rows)
     selectionRow(row,'error',uploadErrors.active,uploadErrors.chosen.has(row));
 }
@@ -1390,12 +1448,26 @@ async function writeDownload(folder,copy,batch) {
   return handle.name;
 }
 
-// Count streamed bytes across range readers, excluding restored browser chunks.
+// One clock for both directions. Only streamed bytes count, never a resume offset.
 const meters = new Map();
+const uploadSpeed = $('uploadSpeed');
 let rateTimer;
+function startMeter(label) {
+  const meter = {since:performance.now(),bytes:0,rate:0};
+  meters.set(label,meter);
+  if (meters.size===1) rateTimer = setInterval(() => showRates(true),500);
+  showRates();
+  return meter;
+}
+function stopMeter(label) {
+  if (!meters.delete(label)) return;
+  label.textContent = '';
+  if (!meters.size) clearInterval(rateTimer);
+  showRates();
+}
 function showRates(sample = false) {
   const now = performance.now();
-  let total = 0;
+  let total = 0, downloading = false;
   for (const [label,meter] of meters) {
     const elapsed = now-meter.since;
     if (sample && elapsed>=250) {
@@ -1403,10 +1475,14 @@ function showRates(sample = false) {
       meter.bytes = 0;
       meter.since = now;
     }
-    label.textContent = '↓ '+size(meter.rate)+'/s';
-    total += meter.rate;
+    const sending = label===uploadSpeed || label===$('sendSpeed');
+    label.textContent = (sending ? '↑ ' : '↓ ')+size(meter.rate)+'/s';
+    if (!sending) {
+      downloading = true;
+      total += meter.rate;
+    }
   }
-  $('totalDownloadSpeed').textContent = meters.size ? '↓ '+size(total)+'/s' : '';
+  $('totalDownloadSpeed').textContent = downloading ? '↓ '+size(total)+'/s' : '';
 }
 
 function startDownload(file,batch = false,folder = null,conflicts = null) {
@@ -1417,7 +1493,7 @@ function startDownload(file,batch = false,folder = null,conflicts = null) {
   const status = node('div'), progress = node('progress');
   const toggle = node('button','暂停'), cancel = node('button','取消');
   progress.max = file.size || 1;
-  const speed = node('span','','download-speed');
+  const speed = node('span','','speed');
   detail.append(node('strong',file.name),progress,status,speed);
   row.append(detail,toggle,cancel);
   $('transfers').append(row);
@@ -1492,7 +1568,7 @@ function startDownload(file,batch = false,folder = null,conflicts = null) {
     control = new AbortController();
     const signal = control.signal;
     const count = Math.ceil(file.size/chunkSize);
-    const meter = {since:performance.now(),bytes:0,rate:0};
+    let meter, direct;
     let cursor = 0, received = 0, retry = false;
     function update() {
       progress.value = received;
@@ -1508,7 +1584,11 @@ function startDownload(file,batch = false,folder = null,conflicts = null) {
         if (signal.aborted) return;
         if (blob?.size!==last-first+1) {
           try {
-            blob = await readChunk(file,first,last,signal,meter);
+            if (file.onDemand) {
+              direct ??= browserDownload(file,signal,meter);
+              blob = await direct.read(first,last);
+            }
+            if (!blob && !signal.aborted) blob = await readChunk(file,first,last,signal,meter);
           } catch (error) {
             if (error.permanent) throw error;
             if (!signal.aborted) retry = true;
@@ -1534,9 +1614,7 @@ function startDownload(file,batch = false,folder = null,conflicts = null) {
         try { await readChunk(file,0,-1,signal,meter); }
         catch (error) { if (error.permanent) throw error; retry = true; }
       }
-      meters.set(speed,meter);
-      if (meters.size===1) rateTimer = setInterval(() => showRates(true),500);
-      showRates();
+      meter = startMeter(speed);
       const tasks = Array.from({length:Math.min(3,count)},worker);
       try { await Promise.all(tasks); }
       catch (error) {
@@ -1544,10 +1622,8 @@ function startDownload(file,batch = false,folder = null,conflicts = null) {
         await Promise.allSettled(tasks);
         throw error;
       } finally {
-        meters.delete(speed);
-        speed.textContent = '';
-        if (!meters.size) clearInterval(rateTimer);
-        showRates();
+        direct?.close();
+        stopMeter(speed);
       }
       if (signal.aborted) { status.textContent = '已暂停'; return; }
       if (retry) {
@@ -1568,9 +1644,11 @@ function startDownload(file,batch = false,folder = null,conflicts = null) {
       const copy = new File(chunks,file.name,{type:'application/octet-stream'});
       if (copy.size!==file.size) throw Error('文件长度不匹配');
       // WebCrypto digest needs a contiguous buffer. Bound the extra allocation.
-      if (crypto.subtle && copy.size<=32*1024*1024) {
-        const hash = await crypto.subtle.digest('SHA-256',await copy.arrayBuffer());
-        if (Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==file.sha256) {
+      if (file.onDemand || (crypto.subtle && copy.size<=32*1024*1024)) {
+        status.textContent = '正在校验…';
+        const digest = file.onDemand ? await fileDigest(copy,signal) :
+          Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await copy.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+        if (digest!==file.sha256) {
           chunks.length = 0;
           await clearChunks(database,cacheKey);
           throw Error('校验失败，请重新下载');
@@ -1581,7 +1659,11 @@ function startDownload(file,batch = false,folder = null,conflicts = null) {
       completedDownloads.add(key);
       status.textContent = '下载完成';
       toggle.textContent = '保存';
-      toggle.onclick = () => { downloadFile(copy); remove(); };
+      toggle.onclick = () => {
+        if (removing || job.saving) return;
+        downloadFile(copy);
+        remove();
+      };
       cancel.textContent = '关闭';
       if (folder) {
         job.saving = toggle.disabled = cancel.disabled = true;
@@ -1744,15 +1826,27 @@ function render() {
   }
 }
 
-async function unshare(f,refreshAfter = true) {
+function unshare(f,refreshAfter = true) {
+  if (removals.has(f.id)) return removals.get(f.id);
+  if (!files.some(row => row.mine && downloadKey(row)===downloadKey(f))) return;
+  const task = removeShare(f,refreshAfter).finally(() => removals.delete(f.id));
+  removals.set(f.id,task);
+  return task;
+}
+
+async function removeShare(f,refreshAfter) {
+  const ownerHost = host;
   try {
     const res = await fetch(base+'/remove/'+f.id,{method:'POST',headers});
     if (!res.ok) throw Error();
     for (const row of shares.values()) {
-      if (row.host!==host || row.id!==f.id) continue;
+      if (row.host!==ownerHost || row.id!==f.id) continue;
       shares.delete(row.key);
+      stopServing(row.id);
       await storeShare(row,true);
     }
+    if (ownerHost!==host) return;
+    updateFiles(files.filter(row => !row.mine || row.id!==f.id));
     if (refreshAfter) refresh();
   } catch { notice('无法取消分享，请刷新后重试。'); }
 }
@@ -1763,11 +1857,20 @@ function updateFiles(next) {
   render();
 }
 
-async function refresh() {
+function refresh() {
   if (away) return;
+  // A burst of change notifications needs only one follow-up manifest.
+  if (pending) {
+    refreshAgain = true;
+    return refreshing;
+  }
   clearTimeout(fallback);
-  if (pending) pending.abort();
-  const request = pending = new AbortController();
+  pending = new AbortController();
+  refreshAgain = false;
+  return refreshing = readManifest(pending);
+}
+
+async function readManifest(request) {
   const timeout = setTimeout(() => request.abort(),10000);
   let delay = 5000;
   try {
@@ -1777,13 +1880,15 @@ async function refresh() {
     const data = await res.json();
     if (!Array.isArray(data.files)) throw Error();
     await loaded;
-    if (request!==pending) return;
+    if (request!==pending || refreshAgain) return;
     const returning = host===data.host;
     host = data.host;
+    onDemand = data.onDemand===true;
     applyTheme(data.theme);
     permission(data.uploads);
     $('status').textContent = '已连接';
     $('status').setAttribute('data-online','true');
+    $('showQr').hidden = false;
     delay = !data.files.length ? 3000 : socket?.readyState===1 ? 15000 : 5000;
     // The sharing desktop has already applied its CPU-dependent ceiling.
     if (Number.isSafeInteger(data.maxTransfers) && data.maxTransfers>=1 &&
@@ -1792,22 +1897,30 @@ async function refresh() {
       scheduleDownloads();
     }
     updateFiles(data.files);
+    if (onDemand) {
+      if (!busy && files.some(f => f.mine && f.onDemand && !localBlob(f))) {
+        await loadShares().catch(() => notice('无法读取本机分享记录。'));
+        if (request!==pending || refreshAgain) return;
+      }
+      advertise();
+    }
     if (enabled && !restored && !busy && host && !document.hidden) {
-      const missing = row => row.host===host && !files.some(f => f.mine && f.id===row.id);
+      const missing = row => row.host===host && !removals.has(row.id) && !files.some(f => f.mine && f.id===row.id);
       // Recheck saved copies only when the server actually lost a share.
       if (returning && [...shares.values()].some(missing)) {
         try { await loadShares(); }
         catch { notice('无法读取本机分享记录。'); return; }
-        if (request!==pending || busy || document.hidden) return;
+        if (request!==pending || refreshAgain || busy || document.hidden) return;
       }
       restored = true;
       const copies = [...shares.values()].filter(missing);
       if (copies.length) upload({files:copies},true);
     }
   } catch {
-    if (request!==pending) return;
+    if (request!==pending || refreshAgain) return;
     $('status').textContent = delay ? '正在重试' : '链接已失效';
     $('status').setAttribute('data-online','false');
+    hideQr();
     if (!delay) {
       disconnect();
       updateFiles([]);
@@ -1822,6 +1935,7 @@ async function refresh() {
     clearTimeout(timeout);
     if (request===pending) {
       pending = null;
+      if (refreshAgain) return refresh();
       if (delay && !away && (!document.hidden || needsPolling())) fallback = setTimeout(refresh,delay);
     }
   }
@@ -1832,6 +1946,7 @@ function needsPolling() {
 }
 function disconnect() {
   clearTimeout(retry);
+  stopServing();
   if (!socket) return;
   socket.onclose = socket.onopen = socket.onmessage = null;
   socket.close();
@@ -1840,7 +1955,7 @@ function disconnect() {
 function connect() {
   if (away || !window.WebSocket) return;
   try {
-    socket = new WebSocket((location.protocol==='https:' ? 'wss://' : 'ws://')+location.host+base+'/live');
+    socket = new WebSocket(webSocketPrefix()+location.host+base+'/live');
   } catch (error) {
     socket = null;
     return;
@@ -1850,11 +1965,15 @@ function connect() {
     attempts = 0;
     refresh();
   };
-  socket.onmessage = refresh;
+  socket.onmessage = event => {
+    if (typeof event?.data==='string' && event.data.startsWith('{')) return serveRequest(socket,event.data);
+    return refresh();
+  };
   socket.onclose = () => {
+    stopServing();
     restored = false;
     refresh();
-    if (++attempts < 5) retry = setTimeout(connect, 1500 * attempts);
+    if (++attempts < 5 || onDemand) retry = setTimeout(connect, Math.min(10000,1500 * attempts));
   };
 }
 let enabled = false, busy = false, current = null, uploadControl, resumeUpload;
@@ -1872,12 +1991,16 @@ $('pauseUpload').onclick = () => {
   current?.abort();
 };
 function permission(allowed, hint) {
-  enabled = allowed;
+  const waiting = onDemand && allowed && socket?.readyState!==1;
+  enabled = allowed && !waiting;
   $('choices').hidden = !enabled || busy;
-  $('hint').textContent = hint || (enabled ? '选择后同网段设备即可下载'
+  $('stop').textContent = onDemand ? '取消添加' : '停止上传';
+  $('progress').setAttribute('aria-label',onDemand ? '准备文件进度' : '当前文件上传进度');
+  $('hint').textContent = hint || (waiting ? '等待连接，暂时无法添加分享' :
+                                  enabled ? onDemand ? '分享期间请保持此页在线' : '选择后同网段设备即可下载'
                                           : '此链接仅支持下载。');
 }
-function sendPart(file, localId, note, replace, offset, sliced, signal) {
+function sendPart(file, localId, note, replace, offset, sliced, signal, meter) {
   return new Promise((resolve,reject) => {
     const xhr = current = new XMLHttpRequest();
     const end = sliced ? Math.min(offset+chunkSize,file.size) : file.size;
@@ -1890,18 +2013,24 @@ function sendPart(file, localId, note, replace, offset, sliced, signal) {
     const abort = () => xhr.abort();
     signal.addEventListener('abort',abort,{once:true});
     xhr.onloadend = () => signal.removeEventListener('abort',abort);
+    let sent = 0;
     xhr.upload.onprogress = event => {
-      if (!event.lengthComputable || !file.size) return;
+      if (!file.size || event.loaded<=sent) return;
+      meter.bytes += event.loaded-sent;
+      sent = event.loaded;
       const loaded = offset+event.loaded;
       const percent = Math.floor(loaded*100/file.size);
       $('progress').value = percent;
+      if (percent===100) stopMeter(uploadSpeed);
       $('percent').textContent = percent===100 ? '等待电脑确认…' :
         percent+'% · '+size(loaded)+' / '+size(file.size);
     };
     xhr.onload = () => {
       if (xhr.status===201) return resolve({id:xhr.responseText});
-      if (xhr.status===202 && sliced && Number(xhr.responseText)===end && end<file.size)
+      if (xhr.status===202 && sliced && Number(xhr.responseText)===end && end<file.size) {
+        meter.bytes += end-offset-sent;
         return resolve({offset:end});
+      }
       if ((xhr.status===409 && sliced) || [408,429,502,503,504].includes(xhr.status))
         return reject(Error());
       if (xhr.status===403) permission(false);
@@ -1936,12 +2065,13 @@ async function uploadStatus(localId,signal) {
 async function send(file,localId,note,replace) {
   const signal = uploadControl.signal;
   const sliced = !replace && file.size>chunkSize;
-  let offset = 0, attempts = 0, sync = sliced;
+  let attempts = 0;
   while (!signal.aborted) {
     try {
       if (resumeUpload) await pausePromise;
       if (signal.aborted) break;
-      if (sync) {
+      let offset = 0;
+      if (sliced) {
         const progress = await uploadStatus(localId,signal);
         if (progress.id) return progress.id;
         offset = progress.offset;
@@ -1950,16 +2080,21 @@ async function send(file,localId,note,replace) {
         if (signal.aborted) break;
       }
       if (resumeUpload) continue;
-      const result = await sendPart(file,localId,note,replace,offset,sliced,signal);
-      if (result.id) return result.id;
-      offset = result.offset;
-      sync = false;
-      attempts = 0;
+      const meter = startMeter(uploadSpeed);
+      try {
+        while (!signal.aborted && !resumeUpload) {
+          const result = await sendPart(file,localId,note,replace,offset,sliced,signal,meter);
+          if (result.id) return result.id;
+          offset = result.offset;
+          attempts = 0;
+        }
+      } finally {
+        stopMeter(uploadSpeed);
+      }
     } catch (error) {
       if (error.permanent) throw error;
       if (signal.aborted) break;
       // The last acknowledgement may have been lost after the write.
-      sync = sliced;
       if (resumeUpload) continue;
       $('percent').textContent = '等待重连…';
       await backoff(attempts++,signal);
@@ -1985,7 +2120,7 @@ async function upload(input, restoring = false) {
       if (!enabled || uploadControl.signal.aborted) break;
       $('info').textContent = ++attempted+' / '+files.length+' · '+file.name;
       $('progress').value = 0;
-      $('percent').textContent = '0% · '+size(file.size);
+      $('percent').textContent = (onDemand ? '正在准备 · ' : '0% · ')+size(file.size);
       try {
         const previous = input.replace && [...shares.values()].find(row =>
           row.host===host && row.id===input.replace.id);
@@ -1993,10 +2128,13 @@ async function upload(input, restoring = false) {
         const localId = restoring ? entry.localId : previous?.localId || randomId();
         const note = restoring ? entry.note : input.note;
         const pending = {key:host+'/'+localId, host, localId, blob:file, note};
-        if (!restoring && !input.replace) await storeShare(pending);
+        if (!onDemand && !restoring && !input.replace) await storeShare(pending);
         let id;
         try {
-          id = await send(file, localId, note, input.replace);
+          if (onDemand) {
+            pending.sha256 = restoring && entry.sha256 || await fileDigest(file,uploadControl.signal,true);
+            id = await publishFile(pending,input.replace,uploadControl.signal);
+          } else id = await send(file, localId, note, input.replace);
         } catch (error) {
           if (!input.replace && (!restoring || !entry.id)) {
             shares.delete(pending.key);
@@ -2004,13 +2142,14 @@ async function upload(input, restoring = false) {
           }
           throw error;
         }
-        const record = {key:host+'/'+localId, host, localId, id, blob:file, note};
+        const record = {...pending,id};
         shares.set(record.key,record);
-        await storeShare(record);
+        if (onDemand) advertise(id);
         if (!restoring) {
           currentPages[0] = 1;
           selectTab(0);
         }
+        if (!restoring || !entry.sha256 || entry.id!==id) await storeShare(record);
         ++delivered;
 
       } catch (e) {
@@ -2046,8 +2185,11 @@ $('stop').onclick = () => {
   uploadControl?.abort();
   continueUpload();
 };
-window.addEventListener('offline', () => { if (busy) current?.abort(); });
-$('refresh').onclick = refresh;
+window.addEventListener('offline', () => {
+  hideQr();
+  if (busy) current?.abort();
+});
+$('refresh').onclick = () => pending ? refreshing : refresh();
 function isMobileDevice() {
   const {userAgent, userAgentData, platform, maxTouchPoints} = navigator;
   const device = [userAgent, userAgentData?.platform, platform].join(' ');
@@ -2080,6 +2222,8 @@ function resume() {
   away = suspended = false;
   // An old WebSocket may still report OPEN after the OS suspended networking.
   disconnect();
+  pending?.abort();
+  pending = null;
   attempts = 0;
   restored = false;
   connect();
@@ -2089,6 +2233,7 @@ connect();
 refresh();
 window.addEventListener('pagehide', () => {
   away = true;
+  hideQr();
   if (previewDialog.open) previewDialog.close();
   clearPreview();
   clearTimeout(fallback);

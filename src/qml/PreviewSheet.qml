@@ -98,8 +98,8 @@ Sheet {
     }
     Connections {
         target: bridge
-        function onNoteSaved(id,ok) {
-            if (!sheet.saving || sheet.noteId!==id) return
+        function onNoteSaved(id,ok,exported) {
+            if (exported || !sheet.saving || sheet.noteId!==id) return
             sheet.saving = false
             if (ok) sheet.close()
         }
