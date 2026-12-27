@@ -1,4 +1,5 @@
 #include "network.h"
+#include <QLocale>
 #include <QNetworkAccessManager>
 #include <QNetworkProxyFactory>
 #include <QNetworkReply>
@@ -8,6 +9,12 @@
 #include <algorithm>
 
 namespace drop {
+QString formatSize(qint64 bytes)
+{
+    if (bytes<1024) return QString::number(bytes)+" B";
+    return QLocale::c().formattedDataSize(bytes,1,QLocale::DataSizeIecFormat);
+}
+
 int maxTransferLimit()
 {
     // Use the same ceiling for the UI, queue and relay throughout this run.

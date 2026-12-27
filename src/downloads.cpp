@@ -28,12 +28,6 @@ namespace drop {
 namespace {
 constexpr int blockSize = 128*1024;
 
-QString formatSize(qint64 bytes)
-{
-    if (bytes<1024) return QString::number(bytes)+" B";
-    return QLocale::c().formattedDataSize(bytes,1,QLocale::DataSizeIecFormat);
-}
-
 QNetworkRequest request(const QUrl& base, const QString& path)
 {
     QUrl url(base);

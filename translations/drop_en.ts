@@ -52,10 +52,6 @@
         <source>Qt 第三方声明</source>
         <translation>Qt third-party notices</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>Check for updates automatically</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -594,6 +590,26 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>Updates</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Check for updates automatically</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>Check about a minute after startup, then every 24 hours.</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>Use preview releases</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>Include previews when checking for updates. They offer early access to new features but may be unstable.</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>File transfers</translation>
     </message>
@@ -982,6 +998,14 @@
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>Sharing will stop automatically during installation.</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>Preview</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>Version %1 is available</translation>
     </message>
@@ -994,8 +1018,8 @@
         <translation>You’re up to date</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>Couldn’t fetch the latest stable release. Try again later.</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>Couldn’t fetch releases. Try again later.</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1018,8 +1042,8 @@
         <translation>Extracting…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>Stop sharing and pause downloads before installing.</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>Pause downloads before installing.</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

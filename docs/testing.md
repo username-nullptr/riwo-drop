@@ -106,7 +106,7 @@ RIWODROP_SHOTS=1 ctest --test-dir build -C Release -R '^tray$' --output-on-failu
 | [设备发现](../test/nearby_test.cpp) | `nearby` | 多个回环地址、独立端口、来源区分、HTTP 版本切换和网卡变化 |
 | [清单](../test/catalog_test.cpp) | `catalog` | 请求次数、版本乱序、并发刷新、失败恢复和离线清理 |
 | [后台下载](../test/download_test.cpp) | `download` | 暂停续传、错误区间、校验、另存为、历史恢复和外部删除 |
-| [软件更新](../test/update_test.cpp) | `updates`、`about` | 模拟发行版、主备切换、跳过版本、重定向、摘要和签名校验、文件回滚及更新界面 |
+| [软件更新](../test/update_test.cpp) | `updates`、`about` | 模拟正式版与预览版、更新设置、主备切换、跳过版本、下载进度与速度、分享中的安装入口、重定向、摘要和签名校验、文件回滚及更新界面 |
 | [网页](../test/receive_test.mjs) | `mobile_receive` | 上传、撤销、预览、下载、分页、页面恢复与重试 |
 | 桌面主流程 | `desktop`、`download_ui`、`preferences` | 拖放、分享恢复、下载交互、设置持久化 |
 | 预览 | `preview`、`video` | 文本、图片、取消请求、[测试视频](../test/colors.mp4)的播放与跳转 |

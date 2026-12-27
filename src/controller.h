@@ -117,6 +117,7 @@ private:
     void persist(const QString& key, const QVariant& value);
     bool listen(const QString& address,const QString& adapterId);
     void restart();
+    void stopSharing();
     Bindings bindings(const QString& address,const QString& adapterId) const;
     void merge(CatalogChange change = CatalogChange::Manifest);
     void restoreShares();

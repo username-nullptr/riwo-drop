@@ -21,6 +21,7 @@ struct Response {
     int code;
     QByteArray data;
     QUrl location;
+    qint64 pendingTotal = 0;
 };
 
 class Reply : public QNetworkReply {
@@ -35,10 +36,14 @@ public:
         setAttribute(QNetworkRequest::HttpStatusCodeAttribute,result.code);
         if (!result.location.isEmpty()) setAttribute(QNetworkRequest::RedirectionTargetAttribute,result.location);
         open(ReadOnly);
-        QTimer::singleShot(0,this,[this] {
+        QTimer::singleShot(0,this,[this,total=result.pendingTotal] {
             if (isFinished()) return;
             Q_EMIT readyRead();
             if (isFinished()) return;
+            if (total) {
+                Q_EMIT downloadProgress(body.size(),total);
+                return;
+            }
             setFinished(true);
             Q_EMIT finished();
         });
@@ -95,6 +100,45 @@ void waitFor(drop::Updates& client,const char* phase)
     }
 }
 
+void previewChecks(QSettings& prefs)
+{
+    const drop::NetworkOptions opts{"direct"};
+    const drop::ReleaseSource gitee{false,"one/drop"}, github{true,"two/drop"};
+    Network net;
+    drop::Updates client(prefs,opts,{gitee,github},asset,{},&net);
+    const auto list = [](std::initializer_list<Response> entries) {
+        QJsonArray items;
+        for (const auto& entry : entries) items.append(QJsonDocument::fromJson(entry.data).object());
+        items.append(QJsonObject{{"tag_name","v999.0.0"},{"draft",true}});
+        return Response{200,QJsonDocument(items).toJson()};
+    };
+    check(!client.previews(),"stable by default");
+    client.setPreviews(true);
+    check(prefs.value("updates/previews").toBool(),"preview preference persisted");
+    net.replies = {list({release("v99.1.0-beta.2",true),release("v99.1.0-beta.10",true),
+                         release("v99.0.1"),release("update.test")})};
+    client.checkAutomatically();
+    waitFor(client,"available");
+    check(net.urls.last().path().endsWith("/releases") && client.info()["version"]=="v99.1.0-beta.10" &&
+          client.info()["preview"].toBool(),"newest preview even when not first");
+    net.replies = {{500},list({release("v99.1.0-rc.1"),release("v99.1.0")})};
+    client.check();
+    waitFor(client,"available");
+    check(net.urls.last().host()=="api.github.com" && net.urls.last().path().endsWith("/releases") &&
+          client.info()["version"]=="v99.1.0" && !client.info()["preview"].toBool(),"final outranks rc on mirror");
+    net.replies = {list({release("v99.2.0",true,false)}),
+                   list({release("v99.3.0",true),release("v99.2.0",true)})};
+    client.check();
+    waitFor(client,"available");
+    check(client.info()["preview"].toBool() && client.info()["version"]=="v99.2.0",
+          "numeric preview and matching tag on mirror");
+    client.setPreviews(false);
+    check(client.info()["version"].toString().isEmpty(),"disable previews clears cached preview");
+    net.replies = {release("v99.1.0-alpha.1"),release("v99.0.1",true)};
+    client.check();
+    waitFor(client,"checkFailed");
+}
+
 void requests(QSettings& prefs)
 {
     const drop::NetworkOptions opts{"direct"};
@@ -107,7 +151,7 @@ void requests(QSettings& prefs)
     client.start();
     client.checkAutomatically();
     check(!client.automatic() && net.urls.isEmpty(),"disable background requests");
-    net.replies = {release("v" DROP_VERSION)};
+    net.replies = {release(QStringLiteral(DROP_VERSION).contains('-') ? "v0.0.0" : "v" DROP_VERSION)};
     client.check();
     client.check();
     waitFor(client,"current");
@@ -167,6 +211,18 @@ void requests(QSettings& prefs)
     client.check();
     waitFor(client,"available");
     check(client.info()["source"]=="Gitee","manual checks override skip, restart on primary");
+    net.replies = {{200,digest},{200,QByteArray(4096,'a'),{},8192}};
+    client.download();
+    check(QTest::qWaitFor([&]{return client.info()["speed"].toString()!="0 B/s";},2500) &&
+          client.info()["percent"]==50 && client.info()["amount"]=="4.0 KiB / 8.0 KiB","live bytes and speed");
+    check(QTest::qWaitFor([&]{return client.info()["speed"]=="0 B/s";},2500),"speed decays while stalled");
+    client.cancel();
+    check(client.info()["received"]==0 && client.info()["percent"]==-1,"clear progress after cancel");
+    net.replies = {{200,digest},{200,QByteArray(256,'a'),{},-1}};
+    client.download();
+    check(QTest::qWaitFor([&]{return client.info()["received"]==256;}) &&
+          client.info()["percent"]==-1 && client.info()["amount"]=="256 B","bytes without total size");
+    client.cancel();
     net.replies = {{302,{},QUrl("https://foruda.gitee.com/check")},{200,digest},
                    {200,"corrupt"},{302,{},QUrl("https://release-assets.githubusercontent.com/file")},{200,package}};
     client.download();
@@ -250,6 +306,7 @@ try {
     QTemporaryDir temp;
     check(temp.isValid(),"temp dir");
     QSettings prefs(temp.filePath("prefs.ini"),QSettings::IniFormat);
+    previewChecks(prefs);
     requests(prefs);
     replace(QDir(temp.path()));
     return 0;

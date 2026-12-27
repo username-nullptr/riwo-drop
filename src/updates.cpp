@@ -19,6 +19,43 @@ namespace drop {
 namespace {
 constexpr int day = 24*60*60;
 constexpr qint64 maxPackage = 512LL*1024*1024;
+constexpr qsizetype maxReleaseData = 4*1024*1024;
+
+// A repository can mark a plain numeric tag as a preview, or publish a
+// version such as v1.2.0-rc.2. The latter sorts before the final release.
+struct Version {
+    QString text;
+    QVersionNumber core;
+    QStringList suffix;
+
+    static Version parse(const QString& tag)
+    {
+        static const QRegularExpression pattern(
+            R"(^v?([0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9})(?:-([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*))?\z)");
+        if (tag.size()>128) return {};
+        const auto match = pattern.match(tag);
+        if (!match.hasMatch()) return {};
+        return {tag.mid(match.capturedStart(1)),QVersionNumber::fromString(match.captured(1)),
+                match.captured(2).split('.',Qt::SkipEmptyParts)};
+    }
+
+    bool operator<(const Version& other) const
+    {
+        if (core!=other.core) return core<other.core;
+        if (suffix.isEmpty() || other.suffix.isEmpty()) return !suffix.isEmpty();
+        static const QRegularExpression number("^[0-9]+$");
+        for (qsizetype i=0;i<qMin(suffix.size(),other.suffix.size());++i) {
+            const auto& a = suffix.at(i);
+            const auto& b = other.suffix.at(i);
+            if (a==b) continue;
+            const bool numeric = number.match(a).hasMatch();
+            if (numeric!=number.match(b).hasMatch()) return numeric;
+            if (numeric && a.size()!=b.size()) return a.size()<b.size();
+            return a<b;
+        }
+        return suffix.size()<other.suffix.size();
+    }
+};
 
 QString cacheRoot()
 {
@@ -65,9 +102,10 @@ QString ReleaseSource::site() const
     return (github ? "https://github.com/" : "https://gitee.com/")+repo+"/releases";
 }
 
-QUrl ReleaseSource::latest() const
+QUrl ReleaseSource::latest(bool includePreviews) const
 {
-    return QUrl((github ? "https://api.github.com/repos/" : "https://gitee.com/api/v5/repos/")+repo+"/releases/latest");
+    return QUrl((github ? "https://api.github.com/repos/" : "https://gitee.com/api/v5/repos/")+repo+
+                (includePreviews ? "/releases?per_page=30" : "/releases/latest"));
 }
 
 QUrl ReleaseSource::asset(const QString& tag, const QString& name) const
@@ -125,6 +163,8 @@ Updates::Updates(QSettings& settings, const NetworkOptions& options, QList<Relea
 {
     timer.setSingleShot(true);
     connect(&timer,&QTimer::timeout,this,&Updates::checkAutomatically);
+    speedTimer.setInterval(500);
+    connect(&speedTimer,&QTimer::timeout,this,&Updates::sampleSpeed);
     connect(&extract,&QProcess::errorOccurred,this,[this](QProcess::ProcessError error) {
         if (error==QProcess::FailedToStart) setPhase("prepareFailed");
     });
@@ -165,6 +205,30 @@ void Updates::setAutomatic(bool enabled)
     Q_EMIT automaticChanged();
 }
 
+bool Updates::previews() const
+{
+    return settings.value("updates/previews",false).toBool();
+}
+
+void Updates::setPreviews(bool enabled)
+{
+    if (enabled==previews() || phase=="downloading" || phase=="preparing") return;
+    settings.setValue("updates/previews",enabled);
+    settings.sync();
+    if (phase=="checking") cancel();
+    // A cached offer must not bypass the newly selected channel.
+    if (phase!="ready" || (preview && !enabled)) {
+        work.reset();
+        preview = false;
+        tag.clear();
+        notes.clear();
+        page.clear();
+        setPhase("idle");
+    }
+    if (timer.isActive()) schedule();
+    Q_EMIT previewsChanged();
+}
+
 void Updates::schedule()
 {
     timer.stop();
@@ -174,15 +238,36 @@ void Updates::schedule()
 
 void Updates::setPhase(QString value)
 {
+    if (value!="downloading") resetProgress();
     phase = std::move(value);
     Q_EMIT changed();
 }
 
 QVariantMap Updates::info() const
 {
+    const int percent = total>0 ? int(qMin<qint64>(100,received*100/total)) : -1;
     return {{"phase",phase},{"version",tag},{"notes",notes},{"page",page},{"percent",percent},
+            {"preview",preview && !tag.isEmpty()},{"received",received},{"total",total},
+            {"amount",formatSize(received)+(total>0 ? " / "+formatSize(total) : QString{})},
+            {"speed",formatSize(bytesPerSecond)+"/s"},
             {"source",sources.value(source).github ? "GitHub" : "Gitee"},
             {"portable",portable(package)},{"configured",!sources.isEmpty()}};
+}
+
+void Updates::resetProgress()
+{
+    speedTimer.stop();
+    received = sampled = bytesPerSecond = 0;
+    total = -1;
+}
+
+void Updates::sampleSpeed()
+{
+    const auto elapsed = sampleTime.restart();
+    if (elapsed<=0) return;
+    bytesPerSecond = (received-sampled)*1000/elapsed;
+    sampled = received;
+    Q_EMIT changed();
 }
 
 void Updates::check()
@@ -202,6 +287,8 @@ void Updates::checkNow(bool background)
     if (sources.isEmpty() || active || phase=="preparing" || phase=="ready") return;
     if (!background && timer.isActive()) timer.start(day*1000);
     silent = background;
+    includePreviews = previews();
+    preview = false;
     source = 0;
     partialTag.clear();
     tag.clear();
@@ -234,7 +321,7 @@ void Updates::download()
     file.setFileName(work->filePath(package.contains("%1") ? package.arg(tag.startsWith('v') ? tag.mid(1) : tag) : package));
     configureProxy(*manager,options);
     checksum.clear();
-    percent = -1;
+    resetProgress();
     setPhase("downloading");
     request(Request::Checksum);
 }
@@ -254,7 +341,7 @@ void Updates::request(Request kind, QUrl url, int redirects)
 {
     const auto& origin = sources.at(source);
     if (url.isEmpty()) {
-        if (kind==Request::Release) url = origin.latest();
+        if (kind==Request::Release) url = origin.latest(includePreviews);
         else {
             auto name = QFileInfo(file).fileName();
             if (kind==Request::Checksum) name += ".sha256";
@@ -265,6 +352,7 @@ void Updates::request(Request kind, QUrl url, int redirects)
     QNetworkRequest req(url);
     req.setRawHeader("User-Agent","RiwoDrop/" DROP_VERSION);
     req.setRawHeader("Accept",kind==Request::Release ? "application/json" : "application/octet-stream");
+    if (kind==Request::Package) req.setRawHeader("Accept-Encoding","identity");
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
     req.setAttribute(QNetworkRequest::CookieLoadControlAttribute,QNetworkRequest::Manual);
     req.setAttribute(QNetworkRequest::CookieSaveControlAttribute,QNetworkRequest::Manual);
@@ -286,20 +374,20 @@ void Updates::request(Request kind, QUrl url, int redirects)
                 return;
             }
             hash.addData(data);
+            received = file.pos();
         } else {
             buffer += data;
-            if (buffer.size()>(kind==Request::Release ? 1024*1024 : 4096)) reply->abort();
+            if (buffer.size()>(kind==Request::Release ? maxReleaseData : 4096)) reply->abort();
         }
     };
     connect(reply,&QIODevice::readyRead,this,read);
     if (kind==Request::Package) {
-        connect(reply,&QNetworkReply::downloadProgress,this,[this,reply](qint64 count,qint64 total) {
-            if (active!=reply || total<=0) return;
-            int value = int(100.0*count/total);
-            if (value!=percent) {
-                percent = value;
-                Q_EMIT changed();
-            }
+        sampleTime.start();
+        speedTimer.start();
+        connect(reply,&QNetworkReply::downloadProgress,this,[this,reply](qint64,qint64 size) {
+            if (active!=reply || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()!=200) return;
+            if (size>0) total = size;
+            Q_EMIT changed();
         });
     }
     connect(reply,&QNetworkReply::finished,this,[this,reply,kind,redirects,read] {
@@ -326,7 +414,7 @@ void Updates::failed(Request kind)
     // Keep the original tag and digest when retrying a package on the mirror.
     if (source+1<sources.size()) {
         ++source;
-        percent = -1;
+        resetProgress();
         Q_EMIT changed();
         if (kind==Request::Package) {
             hash.reset();
@@ -338,6 +426,7 @@ void Updates::failed(Request kind)
         if (partialTag.isEmpty()) return setPhase("checkFailed");
         source = 0;
         tag = partialTag;
+        preview = partialPreview;
         notes = partialNotes;
         return offer(false);
     }
@@ -362,18 +451,30 @@ void Updates::offer(bool complete)
 void Updates::finish(Request kind)
 {
     if (kind==Request::Release) {
-        const auto json = QJsonDocument::fromJson(buffer).object();
-        auto candidate = json["tag_name"].toString();
-        static const QRegularExpression stable(R"(^v?([0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9})\z)");
-        const auto match = stable.match(candidate);
-        if (buffer.size()>1024*1024 || !match.hasMatch() ||
-            (json.contains("prerelease") && json["prerelease"].toBool(true)) ||
-            (json.contains("draft") && json["draft"].toBool(true)))
-            return failed(kind);
-        const auto version = match.captured(1);
-        const auto newer = QVersionNumber::fromString(version).normalized() >
-                           QVersionNumber::fromString(QStringLiteral(DROP_VERSION)).normalized();
-        const auto name = package.contains("%1") ? package.arg(version) : package;
+        if (buffer.size()>maxReleaseData) return failed(kind);
+        const auto document = QJsonDocument::fromJson(buffer);
+        const auto releases = includePreviews ? document.array() : QJsonArray{document.object()};
+        Version best;
+        QJsonObject json;
+        for (const auto& entry : releases) {
+            const auto item = entry.toObject();
+            const auto label = item["tag_name"].toString();
+            if ((!partialTag.isEmpty() && label!=partialTag) || item["draft"].toBool(false) ||
+                (item.contains("draft") && !item["draft"].isBool()) ||
+                (item.contains("prerelease") && !item["prerelease"].isBool())) continue;
+            const auto version = Version::parse(label);
+            if (version.text.isEmpty()) continue;
+            const bool isPreview = item["prerelease"].toBool() || !version.suffix.isEmpty();
+            if (isPreview && !includePreviews) continue;
+            if (!json.isEmpty() && !(best<version)) continue;
+            json = item;
+            best = version;
+            preview = isPreview;
+        }
+        if (json.isEmpty()) return failed(kind);
+        const auto candidate = json["tag_name"].toString();
+        const auto newer = Version::parse(QStringLiteral(DROP_VERSION))<best;
+        const auto name = package.contains("%1") ? package.arg(best.text) : package;
         bool binary = false, digest = false, signature = key.isEmpty();
         for (const auto& item : json["assets"].toArray()) {
             const auto asset = item.toObject()["name"].toString();
@@ -386,6 +487,7 @@ void Updates::finish(Request kind)
         if (!newer) return setPhase("current");
         if (!complete && source+1<sources.size()) {
             partialTag = candidate;
+            partialPreview = preview;
             partialNotes = json["body"].toString().trimmed().left(8192);
             return failed(kind);
         }

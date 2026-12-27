@@ -108,14 +108,6 @@ Sheet {
                         }
                     }
                 }
-                AppSwitch {
-                    objectName: "automaticUpdates"
-                    visible: updater.info.configured
-                    Layout.fillWidth: true
-                    text: qsTr("自动检查更新")
-                    checked: updater.automatic
-                    onClicked: updater.automatic = !checked
-                }
                 UiText {
                     objectName: "noticesTitle"
                     text: qsTr("开源组件与许可")

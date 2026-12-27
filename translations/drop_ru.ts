@@ -52,10 +52,6 @@
         <source>Qt 第三方声明</source>
         <translation>Сторонние компоненты Qt</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>Автоматически проверять обновления</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -594,6 +590,26 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>Обновления</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Автоматически проверять обновления</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>Проверять примерно через минуту после запуска, затем каждые 24 часа.</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>Использовать предварительные версии</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>Включать в поиск предварительные версии. В них можно попробовать новые функции, но возможны сбои.</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>Передача файлов</translation>
     </message>
@@ -982,6 +998,14 @@
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>При установке общий доступ автоматически отключится.</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>Предварительная версия</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>Доступна версия %1</translation>
     </message>
@@ -994,8 +1018,8 @@
         <translation>Установлена последняя версия</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>Не удалось получить стабильную версию. Повторите попытку позже.</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>Не удалось получить список версий. Повторите попытку позже.</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1018,8 +1042,8 @@
         <translation>Распаковка…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>Остановите раздачу и приостановите загрузки перед установкой.</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>Приостановите загрузки перед установкой.</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

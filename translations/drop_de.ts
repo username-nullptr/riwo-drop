@@ -53,10 +53,6 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <source>Qt 第三方声明</source>
         <translation>Qt-Drittanbieterhinweise</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>Automatisch nach Updates suchen</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -595,6 +591,26 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>Updates</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Automatisch nach Updates suchen</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>Etwa eine Minute nach dem Start und dann alle 24 Stunden prüfen.</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>Vorabversionen verwenden</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>Bei der Suche auch Vorabversionen berücksichtigen. Sie bieten neue Funktionen, können aber instabil sein.</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>Dateiübertragung</translation>
     </message>
@@ -983,6 +999,14 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>Die Freigabe wird bei der Installation automatisch beendet.</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>Vorabversion</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>Version %1 verfügbar</translation>
     </message>
@@ -995,8 +1019,8 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Auf dem neuesten Stand</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>Stabile Version nicht abrufbar. Später erneut versuchen.</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>Versionen konnten nicht abgerufen werden. Später erneut versuchen.</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1019,8 +1043,8 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Entpacken…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>Vor der Installation die Freigabe beenden und Downloads pausieren.</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>Downloads vor der Installation pausieren.</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

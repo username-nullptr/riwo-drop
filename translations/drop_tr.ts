@@ -53,10 +53,6 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <source>Qt 第三方声明</source>
         <translation>Qt üçüncü taraf bildirimleri</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>Güncellemeleri otomatik denetle</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -595,6 +591,26 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>Güncelleme</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Güncellemeleri otomatik denetle</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>Başlattıktan yaklaşık bir dakika sonra ve ardından 24 saatte bir denetle.</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>Önizleme sürümlerini kullan</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>Güncellemeleri denetlerken önizleme sürümlerini de ekle. Bu sürümler yeni özellikler sunar ancak kararsız olabilir.</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>Dosya aktarımı</translation>
     </message>
@@ -983,6 +999,14 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>Yükleme sırasında paylaşım otomatik olarak durdurulacak.</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>Önizleme</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>%1 sürümü mevcut</translation>
     </message>
@@ -995,8 +1019,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>En son sürümü kullanıyorsunuz</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>Kararlı sürüm alınamadı. Daha sonra tekrar deneyin.</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>Sürümler alınamadı. Daha sonra tekrar deneyin.</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1019,8 +1043,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Dosyalar çıkarılıyor…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>Kurulumdan önce paylaşımı durdurun ve indirmeleri duraklatın.</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>Yüklemeden önce indirmeleri duraklatın.</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

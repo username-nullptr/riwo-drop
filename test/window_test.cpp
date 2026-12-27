@@ -377,9 +377,12 @@ void titleButtons(Desktop& ui)
     ui.waitHidden();
 }
 
+drop::nearby::Config simulatedLan();
+
 void about()
 {
-    Desktop ui;
+    Desktop ui(simulatedLan());
+    ui.startLan();
     auto& c = ui.controller;
     const auto versions = c.versions();
     check(!versions["app"].toString().isEmpty() && versions["qt"].toString()==qVersion() &&
@@ -388,18 +391,27 @@ void about()
     ui.menuAction("preferences");
     QTest::qWait(animationWait);
     check(!ui.find("aboutSettings"),"no about action on settings page");
+    ui.click("updatesTab");
+    ui.settle("qml-update-settings");
+    if (!drop::Updates::repositories().isEmpty()) {
+        auto automatic = ui.item("automaticUpdates");
+        auto preview = ui.item("previewUpdates");
+        check(automatic->isVisible() && automatic->property("checked").toBool() &&
+              preview->isVisible() && !preview->property("checked").toBool(),"update defaults");
+        ui.click("automaticUpdates");
+        ui.click("previewUpdates");
+        QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+        check(!automatic->property("checked").toBool() && !prefs.value("updates/automatic",true).toBool() &&
+              preview->property("checked").toBool() && prefs.value("updates/previews").toBool(),
+              "preview channel independent of automatic checking");
+    }
+    ui.click("generalTab");
+    QTest::qWait(animationWait);
     ui.menuAction("about");
     ui.settle("qml-about");
     ui.checkCorners(true);
     check(ui.item("appVersion")->property("text").toString()=="v"+versions["app"].toString(),"about version");
-    if (!drop::Updates::repositories().isEmpty()) {
-        auto automatic = ui.item("automaticUpdates");
-        check(automatic->property("checked").toBool(),"automatic check enabled by default");
-        ui.click("automaticUpdates");
-        QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
-        check(!automatic->property("checked").toBool() && !prefs.value("updates/automatic",true).toBool(),
-              "update opt-out persisted");
-    }
+    check(!ui.item("automaticUpdates")->isVisible(),"no automatic setting in about");
     auto has = [&](const QString& text) {
         return ui.item("licenseBody")->property("text").toString().contains(text);
     };
@@ -447,7 +459,7 @@ void about()
     QVariantMap update{{"version","v0.2.0"},{"source","Gitee"},{"notes","New features\n\n• File sharing\n• Downloads"},
                        {"phase","available"},{"configured",true},{"portable",true}};
     const auto render = [&] {
-        context->setContextProperty("updater",QVariantMap{{"automatic",false},{"info",update}});
+        context->setContextProperty("updater",QVariantMap{{"automatic",false},{"previews",true},{"info",update}});
         QTest::qWait(50);
     };
     render();
@@ -457,11 +469,25 @@ void about()
     check(ui.item("updateAction")->property("text")=="Download update","translated update sheet");
     update["phase"] = "downloading";
     update["percent"] = 63;
+    update["amount"] = "14.9 MiB / 23.6 MiB";
+    update["speed"] = "3.2 MiB/s";
     render();
-    check(ui.item("updateStatus")->property("text").toString().endsWith("63%"),"update progress");
+    ui.shot("qml-update-progress");
+    check(ui.item("updateStatus")->property("text").toString().endsWith("63%") &&
+          ui.item("updateProgress")->isVisible() && qFuzzyCompare(ui.item("updateProgress")->property("value").toDouble(),0.63) &&
+          ui.item("updateSpeed")->property("text")=="↓ 3.2 MiB/s" && ui.item("updateAmount")->property("text")==update["amount"],
+          "update progress and transfer rate");
+    update["percent"] = -1;
+    update["amount"] = "14.9 MiB";
+    render();
+    check(ui.item("updateProgress")->property("indeterminate").toBool() &&
+          !ui.item("updateStatus")->property("text").toString().contains('%'),"unknown size");
     update["phase"] = "ready";
     render();
-    check(ui.item("updateAction")->property("text")=="Quit and install","explicit update confirmation");
+    check(ui.item("updateAction")->property("text")=="Quit and install" && ui.item("updateAction")->isEnabled() &&
+          !ui.item("updateSpeed")->isVisible() && c.session()["running"].toBool(),"install allowed during sharing");
+    c.installUpdate();
+    check(ui.link()==link,"failed launch does not stop share");
     ui.click("closeUpdate");
     QTest::qWait(animationWait);
     ui.click("back");
@@ -484,13 +510,28 @@ void about()
     ui.click("updateBadge");
     QTest::qWait(animationWait);
     check(ui.item("updateAction")->isVisible(),"open update from title badge");
+    update["phase"] = "downloading";
+    update["preview"] = true;
+    update["percent"] = 63;
+    update["amount"] = "14.9 MiB / 23.6 MiB";
+    update["notes"] = "更新测试";
+    render();
+    ui.shot("qml-update-progress-zh");
+    update["phase"] = "ready";
+    render();
+    check(ui.item("updateAction")->isEnabled() &&
+          ui.item("updateStatus")->property("text").toString().contains("自动停止分享"),"explain share shutdown");
     ui.click("closeUpdate");
     QTest::qWait(animationWait);
     context->setContextProperty("updater",updater);
     check(!ui.warnings && ui.link()==link,"about preserves the session");
+    c.power();
+    check(QTest::qWaitFor([&] { return !c.session()["running"].toBool(); }),"stop the running share");
+    drop::Controller restarted(simulatedLan());
+    check(!restarted.session()["running"].toBool(),"stopped share stays stopped on restart");
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    check(!prefs.contains("share/address") && !prefs.contains("share/adapter"),"clear share restore settings");
 }
-
-drop::nearby::Config simulatedLan();
 
 void titleMenu()
 {
@@ -1905,6 +1946,7 @@ void preferences(const QString& folder)
 void progressActions(const QString& folder)
 {
     Desktop ui(offline());
+    const auto originalTheme = ui.controller.theme();
     if (shots) ui.controller.setTheme("Aurora");
     QTcpServer sender;
     check(sender.listen(QHostAddress::LocalHost),"slow sender");
@@ -2004,6 +2046,7 @@ void progressActions(const QString& folder)
     downloads.setAvailable({});
     check(QTest::qWaitFor([&] { return downloads.active().isEmpty(); }),"clear revoked batch");
     check(!ui.item("totalDownloadSpeed")->isVisible() && !ui.warnings,"clear revoked download rates");
+    if (shots) ui.controller.setTheme(originalTheme);
 }
 
 void filePreview(const QString& folder)

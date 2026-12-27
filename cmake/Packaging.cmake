@@ -2,7 +2,7 @@
 set(CPACK_PACKAGE_NAME "RiwoDrop")
 set(CPACK_PACKAGE_VENDOR "Riwo")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Riwo Drop - local network file sharing")
-set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_VERSION "${drop_version}")
 set(CPACK_PACKAGE_CHECKSUM SHA256)
 set(CPACK_PACKAGE_DIRECTORY "${PROJECT_BINARY_DIR}/packages")
 set(drop_modules core system crypto http websocket)

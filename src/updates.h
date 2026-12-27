@@ -1,6 +1,7 @@
 #pragma once
 #include "network.h"
 #include <QCryptographicHash>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QNetworkAccessManager>
 #include <QProcess>
@@ -15,7 +16,7 @@ struct ReleaseSource {
     bool github;
     QString repo;
     QString site() const;
-    QUrl latest() const;
+    QUrl latest(bool includePreviews = false) const;
     QUrl asset(const QString& tag, const QString& name) const;
     bool allows(const QUrl& url) const;
 };
@@ -24,6 +25,7 @@ class Updates final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap info READ info NOTIFY changed)
     Q_PROPERTY(bool automatic READ automatic WRITE setAutomatic NOTIFY automaticChanged)
+    Q_PROPERTY(bool previews READ previews WRITE setPreviews NOTIFY previewsChanged)
 public:
     static QList<ReleaseSource> repositories();
     static QString nativePackage();
@@ -35,6 +37,8 @@ public:
     void checkAutomatically();
     bool automatic() const;
     void setAutomatic(bool enabled);
+    bool previews() const;
+    void setPreviews(bool enabled);
     QVariantMap info() const;
     Q_INVOKABLE void check();
     Q_INVOKABLE void skip();
@@ -44,6 +48,7 @@ public:
 Q_SIGNALS:
     void changed();
     void automaticChanged();
+    void previewsChanged();
     void newVersion(QString version);
 private:
     enum class Request { Release, Checksum, Signature, Package };
@@ -55,6 +60,8 @@ private:
     void setPhase(QString value);
     void schedule();
     void checkNow(bool background);
+    void resetProgress();
+    void sampleSpeed();
     QSettings& settings;
     const NetworkOptions& options;
     const QList<ReleaseSource> sources;
@@ -64,11 +71,14 @@ private:
     QTimer timer;
     int source = 0;
     bool silent = false;
+    bool includePreviews = false, preview = false, partialPreview = false;
     QString phase = "idle", tag, notes, partialTag, partialNotes, lastOffered;
     QUrl page;
     QNetworkReply* active = nullptr;
     QByteArray buffer, checksum;
-    int percent = -1;
+    QTimer speedTimer;
+    QElapsedTimer sampleTime;
+    qint64 received = 0, total = -1, sampled = 0, bytesPerSecond = 0;
     QCryptographicHash hash{QCryptographicHash::Sha256};
     std::unique_ptr<QTemporaryDir> work;
     QFile file;

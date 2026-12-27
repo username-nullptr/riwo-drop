@@ -53,10 +53,6 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <source>Qt 第三方声明</source>
         <translation>Avisos de terceros de Qt</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>Buscar actualizaciones automáticamente</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -595,6 +591,26 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>Actualizar</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Buscar actualizaciones automáticamente</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>Buscar actualizaciones un minuto después de iniciar y luego cada 24 horas.</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>Usar versiones preliminares</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>Incluir versiones preliminares al buscar actualizaciones. Ofrecen nuevas funciones, pero pueden ser inestables.</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>Transferencia de archivos</translation>
     </message>
@@ -983,6 +999,14 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>El uso compartido se detendrá automáticamente durante la instalación.</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>Preliminar</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>Versión %1 disponible</translation>
     </message>
@@ -995,8 +1019,8 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Ya tienes la última versión</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>No se pudo consultar la versión estable. Inténtalo más tarde.</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>No se pudieron obtener las versiones. Inténtalo más tarde.</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1019,8 +1043,8 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Extrayendo…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>Deja de compartir y pausa las descargas antes de instalar.</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>Pausa las descargas antes de instalar.</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

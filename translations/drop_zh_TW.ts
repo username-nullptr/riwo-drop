@@ -53,10 +53,6 @@
         <source>Qt 第三方声明</source>
         <translation>Qt 第三方聲明</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>自動檢查更新</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -595,6 +591,26 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>自動檢查更新</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>啟動約一分鐘後檢查，之後每 24 小時檢查一次。</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>使用預覽版</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>檢查更新時包含預覽版。預覽版提供新功能，但可能不夠穩定。</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>檔案傳輸</translation>
     </message>
@@ -983,6 +999,14 @@
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>安裝時將自動停止分享。</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>預覽版</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>有新版本 %1</translation>
     </message>
@@ -995,8 +1019,8 @@
         <translation>已是最新版本</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>無法取得正式版，請稍後再試。</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>無法取得發行版，請稍後重試。</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1019,8 +1043,8 @@
         <translation>正在解壓縮…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>請停止分享並暫停下載後再安裝。</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>請先暫停下載再安裝。</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

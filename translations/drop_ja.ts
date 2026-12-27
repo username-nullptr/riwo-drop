@@ -52,10 +52,6 @@
         <source>Qt 第三方声明</source>
         <translation>Qt のサードパーティ通知</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>更新を自動的に確認</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -594,6 +590,26 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>更新を自動的に確認</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>起動の約 1 分後に確認し、以降は 24 時間ごとに確認します。</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>プレビュー版を使用する</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>更新の確認にプレビュー版も含めます。新機能を試せますが、動作が不安定な場合があります。</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>ファイル転送</translation>
     </message>
@@ -982,6 +998,14 @@
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>インストール時に共有を自動的に停止します。</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>プレビュー版</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>新しいバージョン %1</translation>
     </message>
@@ -994,8 +1018,8 @@
         <translation>最新版です</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>正式版を取得できません。後でもう一度お試しください。</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>リリースを取得できませんでした。後でもう一度お試しください。</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1018,8 +1042,8 @@
         <translation>展開中…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>共有を停止し、ダウンロードを一時停止してからインストールしてください。</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>インストールする前にダウンロードを一時停止してください。</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

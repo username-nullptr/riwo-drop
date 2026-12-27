@@ -53,10 +53,6 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <source>Qt 第三方声明</source>
         <translation>Avisos de terceiros do Qt</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>Verificar atualizações automaticamente</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -595,6 +591,26 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>Atualizações</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Verificar atualizações automaticamente</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>Verificar cerca de um minuto após iniciar e depois a cada 24 horas.</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>Usar versões de prévia</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>Incluir prévias ao verificar atualizações. Elas têm novos recursos, mas podem ser instáveis.</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>Transferência de arquivos</translation>
     </message>
@@ -983,6 +999,14 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>O compartilhamento será interrompido automaticamente na instalação.</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>Prévia</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>Versão %1 disponível</translation>
     </message>
@@ -995,8 +1019,8 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Você está na versão mais recente</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>Não foi possível obter a versão estável. Tente mais tarde.</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>Não foi possível obter as versões. Tente novamente mais tarde.</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1019,8 +1043,8 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Extraindo…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>Pare de compartilhar e pause os downloads antes de instalar.</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>Pause os downloads antes de instalar.</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

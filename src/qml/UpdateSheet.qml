@@ -12,20 +12,22 @@ Sheet {
     readonly property bool fetching: phase==="downloading"
     readonly property bool busy: checking || fetching || phase==="preparing"
     readonly property bool ready: phase==="ready"
-    readonly property bool blocked: bridge.session.running || bridge.session.confirmQuit
-                                    || downloads.progress.busy || downloads.progress.waiting
+    readonly property bool blocked: downloads.progress.busy || downloads.progress.waiting
+    signal installRequested()
     function status() {
         switch (phase) {
         case "checking": return qsTr("正在检查更新…")
         case "current": return qsTr("已是最新版本")
-        case "checkFailed": return qsTr("未能获取正式发行版，请稍后重试。")
+        case "checkFailed": return qsTr("未能获取发行版，请稍后重试。")
         case "manual": return qsTr("缺少适用的更新包或校验文件，请查看发行页。")
         case "downloadFailed": return qsTr("下载或校验失败，未安装更新。")
         case "prepareFailed": return qsTr("无法准备安装，请查看发行页。")
         case "downloading": return qsTr("正在下载并校验…") + (info.percent<0 ? "" : "  "+info.percent+"%")
         case "preparing": return qsTr("正在解压…")
-        case "ready": return blocked ? qsTr("请停止分享并暂停下载后再安装。") :
-                       info.portable ? qsTr("安装后将重新启动 Riwo Drop。") : qsTr("将退出 Riwo Drop 并打开安装包。")
+        case "ready":
+            if (blocked) return qsTr("请先暂停下载再安装。")
+            return (bridge.session.running ? qsTr("安装时将自动停止分享。")+" " : "")
+                + (info.portable ? qsTr("安装后将重新启动 Riwo Drop。") : qsTr("将退出 Riwo Drop 并打开安装包。"))
         default: return ""
         }
     }
@@ -49,6 +51,8 @@ Sheet {
             UiText {
                 Layout.fillWidth: true; color: Theme.muted
                 text: "Riwo Drop  v"+bridge.versions.app+"   ·   "+sheet.info.source
+                      + (sheet.info.preview ? "   ·   "+qsTr("预览版") : "")
+                elide: Text.ElideRight
             }
             AppButton {
                 visible: !!sheet.info.version
@@ -77,6 +81,50 @@ Sheet {
             Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.text
             visible: !!text; text: sheet.status()
         }
+        ColumnLayout {
+            visible: sheet.fetching
+            Layout.fillWidth: true
+            spacing: 10
+            ProgressBar {
+                id: progress
+                objectName: "updateProgress"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 7
+                padding: 0
+                indeterminate: sheet.info.percent < 0
+                value: sheet.info.percent > 0 ? sheet.info.percent / 100 : 0
+                Accessible.name: qsTr("正在下载并校验…")
+                background: Rectangle { radius: 4; color: Theme.line }
+                contentItem: Item {
+                    Rectangle {
+                        radius: 4; color: Theme.accent
+                        width: parent.width * (progress.indeterminate ? .24 : progress.visualPosition)
+                        height: parent.height
+                        x: progress.indeterminate ? (parent.width-width)*offset : 0
+                        property real offset: 0
+                        SequentialAnimation on offset {
+                            running: progress.visible && progress.indeterminate
+                            loops: Animation.Infinite
+                            NumberAnimation { to: 1; duration: 850; easing.type: Easing.InOutSine }
+                            NumberAnimation { to: 0; duration: 850; easing.type: Easing.InOutSine }
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                UiText {
+                    objectName: "updateAmount"
+                    Layout.fillWidth: true; color: Theme.muted
+                    text: sheet.info.amount || ""
+                }
+                UiText {
+                    objectName: "updateSpeed"
+                    color: Theme.accent; font.weight: Font.DemiBold
+                    text: sheet.info.speed ? "↓ "+sheet.info.speed : ""
+                }
+            }
+        }
         RowLayout {
             spacing: 10
             AppButton {
@@ -103,7 +151,7 @@ Sheet {
                 kind: "primary"
                 text: sheet.ready ? qsTr("退出并安装") : sheet.info.version ? qsTr("下载更新") : qsTranslate("TopBar","检查更新")
                 onClicked: {
-                    if (sheet.ready) bridge.installUpdate()
+                    if (sheet.ready) sheet.installRequested()
                     else if (sheet.info.version) updater.download()
                     else updater.check()
                 }

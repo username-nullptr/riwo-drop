@@ -189,6 +189,10 @@ ApplicationWindow {
     function showAvailableUpdate() {
         if (updater.info.version && !updateSheet.visible) updateSheet.open()
     }
+    function openUpdates() {
+        if (!updater.info.version) updater.check()
+        updateSheet.open()
+    }
     function confirm(title, message, action, callback, showAbout = false) {
         prompt.showAbout = showAbout
         prompt.heading = title
@@ -284,7 +288,7 @@ ApplicationWindow {
             top.closeMenu()
         }
     }
-    Shortcut { sequence: "Escape"; enabled: !root.transitioning && !top.menuOpen && root.settingsOpen && !conflictDialog.visible && !prompt.visible && !closeChoice.visible && !about.visible; onActivated: root.settingsOpen = false }
+    Shortcut { sequence: "Escape"; enabled: !root.transitioning && !top.menuOpen && root.settingsOpen && !conflictDialog.visible && !prompt.visible && !closeChoice.visible && !about.visible && !updateSheet.visible; onActivated: root.settingsOpen = false }
     Shortcut { sequence: "Ctrl+O"; enabled: !root.transitioning && !top.menuOpen && !root.settingsOpen && !conflictDialog.visible; onActivated: chooseDialog.open() }
     Shortcut { sequence: "Ctrl+N"; enabled: !root.transitioning && !top.menuOpen && !root.settingsOpen && !conflictDialog.visible; onActivated: noteDialog.begin() }
     Connections {
@@ -314,10 +318,7 @@ ApplicationWindow {
         onPreferences: root.settingsOpen = true
         onHelp: root.help()
         onAbout: about.open()
-        onUpdatesRequested: {
-            if (!updater.info.version) updater.check()
-            updateSheet.open()
-        }
+        onUpdatesRequested: root.openUpdates()
         onExitRequested: root.requestExit()
         onMinimizeRequested: root.minimizeToTaskbar()
         onToggleMaximized: root.toggleMaximized()
@@ -388,6 +389,7 @@ ApplicationWindow {
         }
         SettingsPage {
             trayAvailable: root.trayAvailable
+            onUpdatesRequested: root.openUpdates()
             // Leave the curved bottom edge to the window surface, even while sliding.
             width: parent.width; height: parent.height - Theme.windowRadius
             enabled: root.settingsOpen
@@ -437,7 +439,15 @@ ApplicationWindow {
         }
     }
     AboutSheet { id: about }
-    UpdateSheet { id: updateSheet }
+    UpdateSheet {
+        id: updateSheet
+        onInstallRequested: {
+            if (root.session.confirmQuit)
+                root.confirm(qsTr("退出 Riwo Drop"), qsTr("仍有文件正在处理，退出会中断操作。确定退出吗？"),
+                             qsTranslate("UpdateSheet","退出并安装"), () => bridge.installUpdate())
+            else bridge.installUpdate()
+        }
+    }
     Sheet {
         id: conflictDialog
         objectName: "downloadConflict"

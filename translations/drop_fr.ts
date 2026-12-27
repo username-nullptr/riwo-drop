@@ -53,10 +53,6 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <source>Qt 第三方声明</source>
         <translation>Mentions des tiers de Qt</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>Rechercher automatiquement les mises à jour</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -595,6 +591,26 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>Mises à jour</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Rechercher automatiquement les mises à jour</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>Vérifier environ une minute après le démarrage, puis toutes les 24 heures.</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>Utiliser les préversions</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>Inclure les préversions dans la recherche. Elles proposent de nouvelles fonctionnalités, mais peuvent être instables.</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>Transfert de fichiers</translation>
     </message>
@@ -983,6 +999,14 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>Le partage sera automatiquement arrêté lors de l’installation.</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>Préversion</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>Version %1 disponible</translation>
     </message>
@@ -995,8 +1019,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Votre version est à jour</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>Version stable inaccessible. Réessayez plus tard.</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>Impossible de récupérer les versions. Réessayez plus tard.</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1019,8 +1043,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Extraction…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>Arrêtez le partage et mettez les téléchargements en pause avant l’installation.</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>Suspendez les téléchargements avant l’installation.</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

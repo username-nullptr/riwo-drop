@@ -53,10 +53,6 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <source>Qt 第三方声明</source>
         <translation>Avvisi di terze parti di Qt</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>Cerca aggiornamenti automaticamente</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -595,6 +591,26 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Cerca aggiornamenti automaticamente</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>Controlla circa un minuto dopo l’avvio e poi ogni 24 ore.</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>Usa versioni di anteprima</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>Includi le anteprime nella ricerca di aggiornamenti. Offrono nuove funzionalità ma possono essere instabili.</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>Trasferimento file</translation>
     </message>
@@ -983,6 +999,14 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>La condivisione si interromperà automaticamente durante l’installazione.</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>Anteprima</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>Disponibile la versione %1</translation>
     </message>
@@ -995,8 +1019,8 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>Versione aggiornata</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>Impossibile ottenere la versione stabile. Riprova più tardi.</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>Impossibile recuperare le versioni. Riprova più tardi.</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1019,8 +1043,8 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>Estrazione…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>Interrompi la condivisione e sospendi i download prima di installare.</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>Sospendi i download prima di installare.</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

@@ -103,11 +103,6 @@ QString translatedEvent(const QString& message)
     return split<0 ? translated : translated+message.mid(split);
 }
 
-QString fileSize(qint64 n)
-{
-    if (n<1024) return QString::number(n)+" B";
-    return QLocale::c().formattedDataSize(n,1,QLocale::DataSizeIecFormat);
-}
 } // namespace
 
 Controller::Controller(nearby::Config network, QSettings* loginItems)
@@ -170,6 +165,8 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
         persist("download/last",downloads.folder().toLocalFile());
     });
     translate();
+    connect(&updates,&Updates::automaticChanged,this,&Controller::savedChanged);
+    connect(&updates,&Updates::previewsChanged,this,&Controller::savedChanged);
     connect(&updates,&Updates::newVersion,this,[this](const QString& version) {
         Q_EMIT updateAvailable(QCoreApplication::translate("UpdateSheet","发现新版本 %1").arg(version));
     });
@@ -269,11 +266,11 @@ void Controller::startUpdates()
 void Controller::installUpdate()
 {
     const auto progress = downloads.progress();
-    if (state.running() || !restoreAddress.isEmpty() || state.receiving || state.preparing ||
-        progress["busy"].toBool() || progress["waiting"].toBool()) return;
-    // The user chose Quit and install. Do not let the normal close-to-tray
-    // policy keep the process alive while the updater waits for it.
-    if (updates.launch()) QCoreApplication::exit(0);
+    if (progress["busy"].toBool() || progress["waiting"].toBool()) return;
+    // Leave the share intact if the updater cannot start.
+    if (!updates.launch()) return;
+    stopSharing();
+    QCoreApplication::exit(0);
 }
 
 // Choose the input mode before Qt Quick delivers the press to a Flickable.
@@ -570,7 +567,7 @@ void Controller::update(State next,const QString& message,bool error)
         for (const auto& item : std::as_const(state.items)) {
             if (!item.source.isEmpty()) continue;
             outgoing.append(QVariantMap{{"id",item.id},{"name",item.name},{"sha",item.sha},
-                {"size",fileSize(item.bytes)},{"path",item.path},
+                {"size",formatSize(item.bytes)},{"path",item.path},
                 {"note",item.note},{"completeNote",item.completeNote()},{"textFile",item.textFile},
                 {"imageFile",item.imageFile},{"videoType",item.videoType}});
         }
@@ -638,15 +635,21 @@ void Controller::restart()
     listen(state.address,state.adapterId);
 }
 
+void Controller::stopSharing()
+{
+    restoreAddress.clear();
+    restoreAdapter.clear();
+    prefs.remove("share/adapter");
+    prefs.remove("share/address");
+    prefs.sync();
+    relay.stop();
+    Q_EMIT sessionChanged();
+}
+
 void Controller::power()
 {
     if (state.running() || !restoreAddress.isEmpty()) {
-        restoreAddress.clear();
-        restoreAdapter.clear();
-        prefs.remove("share/adapter");
-        prefs.remove("share/address");
-        relay.stop();
-        Q_EMIT sessionChanged();
+        stopSharing();
     } else {
         start(bindings(state.address,state.adapterId).web,state.adapterId);
     }

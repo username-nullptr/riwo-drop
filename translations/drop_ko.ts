@@ -52,10 +52,6 @@
         <source>Qt 第三方声明</source>
         <translation>Qt 타사 고지 사항</translation>
     </message>
-    <message>
-        <source>自动检查更新</source>
-        <translation>자동으로 업데이트 확인</translation>
-    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -594,6 +590,26 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>更新</source>
+        <translation>업데이트</translation>
+    </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>자동으로 업데이트 확인</translation>
+    </message>
+    <message>
+        <source>启动约一分钟后检查，之后每 24 小时检查一次。</source>
+        <translation>시작 약 1분 후에 확인하고 이후 24시간마다 확인합니다.</translation>
+    </message>
+    <message>
+        <source>使用预览版</source>
+        <translation>미리 보기 버전 사용</translation>
+    </message>
+    <message>
+        <source>检查更新时包含预览版。预览版提供新功能，但可能不够稳定。</source>
+        <translation>업데이트 확인 시 미리 보기 버전을 포함합니다. 새 기능을 먼저 사용할 수 있지만 불안정할 수 있습니다.</translation>
+    </message>
+    <message>
         <source>文件传输</source>
         <translation>파일 전송</translation>
     </message>
@@ -982,6 +998,14 @@
 <context>
     <name>UpdateSheet</name>
     <message>
+        <source>安装时将自动停止分享。</source>
+        <translation>설치 시 공유가 자동으로 중지됩니다.</translation>
+    </message>
+    <message>
+        <source>预览版</source>
+        <translation>미리 보기</translation>
+    </message>
+    <message>
         <source>发现新版本 %1</source>
         <translation>새 버전 %1 사용 가능</translation>
     </message>
@@ -994,8 +1018,8 @@
         <translation>최신 버전입니다</translation>
     </message>
     <message>
-        <source>未能获取正式发行版，请稍后重试。</source>
-        <translation>정식 버전을 가져올 수 없습니다. 나중에 다시 시도하세요.</translation>
+        <source>未能获取发行版，请稍后重试。</source>
+        <translation>릴리스를 가져올 수 없습니다. 나중에 다시 시도하세요.</translation>
     </message>
     <message>
         <source>缺少适用的更新包或校验文件，请查看发行页。</source>
@@ -1018,8 +1042,8 @@
         <translation>압축 푸는 중…</translation>
     </message>
     <message>
-        <source>请停止分享并暂停下载后再安装。</source>
-        <translation>설치하기 전에 공유를 중지하고 다운로드를 일시 정지하세요.</translation>
+        <source>请先暂停下载再安装。</source>
+        <translation>설치하기 전에 다운로드를 일시 중지하세요.</translation>
     </message>
     <message>
         <source>安装后将重新启动 Riwo Drop。</source>

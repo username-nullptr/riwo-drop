@@ -10,6 +10,7 @@ Rectangle {
     required property bool trayAvailable
     readonly property bool compactStyle: height < 622
     signal back()
+    signal updatesRequested()
     FolderDialog {
         id: folderDialog
         title: qsTr("默认下载路径")
@@ -374,7 +375,7 @@ Rectangle {
         id: tabs
         objectName: "settingsTabs"
         anchors.centerIn: header
-        width: 336; height: 42
+        width: Math.min(448, header.width - 390); height: 42
         padding: 4; spacing: 0
         background: Rectangle {
             radius: 12; color: Theme.panel; border.color: Theme.line
@@ -405,6 +406,7 @@ Rectangle {
         SettingsTab { objectName: "generalTab"; text: qsTr("常规") }
         SettingsTab { objectName: "networkTab"; text: qsTr("网络") }
         SettingsTab { objectName: "styleTab"; text: qsTr("风格") }
+        SettingsTab { objectName: "updatesTab"; text: qsTr("更新") }
     }
 
     Flickable {
@@ -434,7 +436,8 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             width: header.width
             currentIndex: tabs.currentIndex
-            height: currentIndex===0 ? general.implicitHeight : currentIndex===1 ? (networkPage.item?.implicitHeight || 0) : style.implicitHeight
+            height: currentIndex===0 ? general.implicitHeight : currentIndex===1 ? (networkPage.item?.implicitHeight || 0)
+                    : currentIndex===2 ? style.implicitHeight : updatePage.implicitHeight
             onCurrentIndexChanged: {
                 scroll.cancelFlick()
                 scroll.contentY = 0
@@ -639,6 +642,65 @@ Rectangle {
                     ThemeChoice { objectName: "Ocean"; text: qsTr("深海灯塔") }
                     ThemeChoice { objectName: "Rose"; text: qsTr("霓虹都市") }
                     ThemeChoice { objectName: "Aurora"; text: qsTr("极光松林") }
+                }
+            }
+            ColumnLayout {
+                id: updatePage
+                spacing: 16
+                Card {
+                    Layout.fillWidth: true
+                    implicitHeight: 88
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: 24; rightMargin: 24 }
+                        spacing: 14
+                        Image {
+                            source: "image://art/logo/"+Theme.mode
+                            Layout.preferredWidth: 44; Layout.preferredHeight: 44
+                            fillMode: Image.PreserveAspectFit
+                        }
+                        UiText { text: "Riwo Drop"; font.pixelSize: 19; font.bold: true }
+                        UiText { text: "v"+bridge.versions.app; color: Theme.muted }
+                        Item { Layout.fillWidth: true }
+                        AppButton {
+                            objectName: "settingsCheckUpdates"
+                            visible: updater.info.configured
+                            text: updater.info.version ? qsTranslate("UpdateSheet","发现新版本 %1").arg(updater.info.version)
+                                                       : qsTranslate("TopBar","检查更新")
+                            glyph: updater.info.version ? "Download" : "Rotate"
+                            kind: updater.info.version ? "primary" : "pale"
+                            onClicked: page.updatesRequested()
+                        }
+                    }
+                }
+                Card {
+                    Layout.fillWidth: true
+                    implicitHeight: updateChoices.implicitHeight + 44
+                    ColumnLayout {
+                        id: updateChoices
+                        anchors.centerIn: parent
+                        width: Math.max(1,(parent.width || header.width)-48)
+                        spacing: 20
+                        AppSwitch {
+                            objectName: "automaticUpdates"
+                            Layout.fillWidth: true
+                            enabled: updater.info.configured
+                            text: qsTr("自动检查更新")
+                            description: qsTr("启动约一分钟后检查，之后每 24 小时检查一次。")
+                            checked: updater.automatic
+                            onClicked: updater.automatic = !checked
+                        }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+                        AppSwitch {
+                            objectName: "previewUpdates"
+                            Layout.fillWidth: true
+                            enabled: updater.info.configured && updater.info.phase!=="downloading" && updater.info.phase!=="preparing"
+                            opacity: enabled ? 1 : .5
+                            text: qsTr("使用预览版")
+                            description: qsTr("检查更新时包含预览版。预览版提供新功能，但可能不够稳定。")
+                            checked: updater.previews
+                            onClicked: updater.previews = !checked
+                        }
+                    }
                 }
             }
         }

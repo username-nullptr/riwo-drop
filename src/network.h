@@ -17,6 +17,7 @@ constexpr int transferLimitForCores(int cores)
     return 2*qBound(4,cores,32);
 }
 int maxTransferLimit();
+QString formatSize(qint64 bytes);
 
 // All readers in the same direction share one clock. Reserve at most 50 ms
 // per read, so changing a limit or cancelling a transfer stays responsive.
