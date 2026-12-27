@@ -3,18 +3,51 @@
 #include "traymenu.h"
 #include <QApplication>
 #include <QFileInfo>
+#include <QLibraryInfo>
+#include <QMediaPlayer>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
+#include <QSslSocket>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QQuickStyle>
 #include <QSystemTrayIcon>
 #include <QWindow>
 
+// Exercise the installed plugins without opening a window or restoring a share.
+static int checkRuntime()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir config;
+    if (!config.isValid()) return 1;
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,config.path());
+    drop::Controller controller({[] { return QList<drop::nearby::Network>{}; }});
+    QQmlApplicationEngine engine;
+    engine.setInitialProperties({{"visible",false}});
+    controller.load(engine);
+    if (engine.rootObjects().isEmpty()) return 2;
+    QQmlComponent video(&engine,QUrl("qrc:/qml/VideoPreview.qml"));
+    if (!video.isReady()) {
+        qWarning().noquote() << video.errorString();
+        return 3;
+    }
+    if (!QMediaPlayer().isAvailable()) return 4;
+    if (!QSslSocket::supportsSsl()) return 5;
+    QTranslator qt;
+    if (!qt.load("qt_zh_CN",QLibraryInfo::path(QLibraryInfo::TranslationsPath))) return 6;
+    return 0;
+}
+
 int main(int argc, char** argv)
 {
+    const bool check = argc==2 && qstrcmp(argv[1],"--check-runtime")==0;
+    if (check) qputenv("QT_QPA_PLATFORM","offscreen");
     QApplication app(argc,argv);
     app.setApplicationName("RiwoDrop");
     app.setApplicationDisplayName("Riwo Drop");
     app.setWindowIcon(QIcon(drop::logo(64)));
     QQuickStyle::setStyle("Basic");
+    if (check) return checkRuntime();
 #ifdef Q_OS_WIN
     QSettings loginItems(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
                          QSettings::NativeFormat);

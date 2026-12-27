@@ -1,6 +1,12 @@
 /build*/
 /dist/
 /RiwoDrop-Windows-*.zip
+/RiwoDrop-Windows-*.exe
+/RiwoDrop-Linux-*.tar.gz
+/riwodrop_*.deb
+/RiwoDrop-*.dmg
+/_CPack_Packages/
+/packages/
 /RiwoDrop-Qt-*-sources.zip
 /qml-*.png
 

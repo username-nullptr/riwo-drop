@@ -1,0 +1,15 @@
+Riwo Drop for Linux
+
+This build dynamically loads Qt libraries from lib/riwodrop/lib. The matching
+runtime plugins, QML modules and translations are in the adjacent plugins,
+qml and translations directories. See LGPL-3.0-only.txt, GPL-3.0-only.txt
+and Qt-ThirdParty.txt for the included notices and license texts.
+
+To use a modified, ABI-compatible Qt build, stop Riwo Drop and replace the
+corresponding shared objects and runtime plugins in a copy of the extracted
+tree. Keep the same SONAMEs and directory structure.
+
+The Linux package uses the Qt FFmpeg multimedia backend. The Windows Qt
+source archive does not cover the Linux runtime. When distributing the
+Linux build, supply the corresponding sources and third-party notices for
+the actual Qt build, multimedia backend, codecs and ICU libraries shipped.

@@ -1,0 +1,16 @@
+# CPack runs this against the staged tree, before writing each archive.
+# Limit environment changes to the child process so later generators still
+# have access to their own tools (e.g. makensis).
+set(root "${CPACK_TEMPORARY_DIRECTORY}")
+set(env --unset=QTDIR --unset=QT_PLUGIN_PATH --unset=QT_QPA_PLATFORM_PLUGIN_PATH
+    --unset=QML_IMPORT_PATH --unset=QML2_IMPORT_PATH --unset=LD_LIBRARY_PATH
+    --unset=QT_MEDIA_BACKEND QT_QUICK_BACKEND=software)
+if(CMAKE_HOST_WIN32)
+    set(executable "${root}/RiwoDrop.exe")
+    list(APPEND env "QT_QPA_FONTDIR=$ENV{SystemRoot}/Fonts" "PATH=$ENV{SystemRoot}/System32")
+else()
+    set(executable "${root}${CPACK_PACKAGING_INSTALL_PREFIX}/bin/RiwoDrop")
+endif()
+message(STATUS "Checking packaged runtime: ${executable}")
+execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${env} "${executable}" --check-runtime
+    WORKING_DIRECTORY "${root}" TIMEOUT 30 COMMAND_ERROR_IS_FATAL ANY)
