@@ -20,6 +20,30 @@
         <translation>由 Project Nayuki 提供，用來產生分享 QR 碼</translation>
     </message>
     <message>
+        <source>加密通信</source>
+        <translation>加密通訊</translation>
+    </message>
+    <message>
+        <source>HTTP/2 协议支持</source>
+        <translation>HTTP/2 通訊協定支援</translation>
+    </message>
+    <message>
+        <source>Wayland 窗口与输入支持</source>
+        <translation>Wayland 視窗與輸入支援</translation>
+    </message>
+    <message>
+        <source>音视频解码与播放</source>
+        <translation>音訊與視訊解碼及播放</translation>
+    </message>
+    <message>
+        <source>Unicode 文本处理与本地化</source>
+        <translation>Unicode 文字處理與在地化</translation>
+    </message>
+    <message>
+        <source>第三方声明</source>
+        <translation>第三方聲明</translation>
+    </message>
+    <message>
         <source>返回</source>
         <translation>返回</translation>
     </message>

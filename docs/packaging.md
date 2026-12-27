@@ -138,10 +138,14 @@ if ($check.ExitCode -ne 0) { throw "Riwo Drop runtime check failed ($($check.Exi
 - [ ] 核对 [CMake 项目版本](../CMakeLists.txt)、生成的文件名、架构及「关于」页版本。Windows 和 TGZ 的文件名没有版本号，归档时按版本分目录保存。
 - [ ] 保存每个平台的 [CTest 结果](testing.md#运行测试)。确认没有漏掉网页测试，使用实际交付文件完成解压和自检。
 - [ ] 在目标系统验证首次启动、安装与卸载、托盘、文件选择、中文与其他语言、音视频播放和[跨设备传输](testing.md#跨设备验收)。记录尚未执行的项目。
-- [ ] 核对随包分发的[许可文件](../licenses/)，包括 [Riwo](../licenses/Riwo.txt)、[OpenSSL](../licenses/OpenSSL.txt)、[nghttp2](../licenses/nghttp2.txt) 和 [Qt 第三方声明](../licenses/Qt-ThirdParty.txt)。准备匹配的组件源码并记录校验和。
+- [ ] 核对随包分发的[许可文件](../licenses/)，包括 [Riwo](../licenses/Riwo.txt)、[OpenSSL](../licenses/OpenSSL.txt)、[nghttp2](../licenses/nghttp2.txt) 和 [Qt 第三方声明](../licenses/Qt-ThirdParty.txt)。核对第三方组件的构建版本、上游源码链接和对应的分发许可。
 
-CPack 只生成应用包，配套源码归档需要另外准备。
+## 第三方组件与上游源码
 
-Windows 便携包使用动态链接的 Qt 6.5.2。发布此版本时请在同一下载位置提供 `RiwoDrop-Windows-x64.zip` 和 `RiwoDrop-Qt-6.5.2-sources.zip`，保留 [Qt 声明和替换说明](../licenses/Qt.txt)。配套源码包包含 Qt Base、Qt Declarative、Qt SVG、Qt Translations、Qt WebSockets 的[官方源码归档](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/)、Qt 6.5.2 SDK 中的 Qt Multimedia 模块源码及各归档的校验和。更换 Qt 版本、组件或构建方式后，需重新核对授权、第三方声明和对应源码。详见 [Qt 开源许可说明](https://www.qt.io/development/open-source-lgpl-obligations)。
+应用发行版上传各平台的程序包和对应的 `.sha256`。发行说明可使用下面的链接。
 
-Linux 安装时会将 [Qt-Linux.txt](../cmake/Qt-Linux.txt) 作为 `licenses/Qt.txt` 放入应用目录。Windows 版的 Qt 源码归档未覆盖全部 Linux 组件。发布 Linux 包前，按实际分发的 Qt、媒体后端、编解码器和 ICU 逐项核对对应源码及声明。
+> Riwo Drop 使用 [Qt 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/)。Linux 版还使用 [Qt Wayland 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/qtwayland-everywhere-src-6.5.2.tar.xz)、[FFmpeg 6.0](https://github.com/FFmpeg/FFmpeg/tree/n6.0) 和 [ICU4C 56.1](https://github.com/unicode-org/icu/releases/tag/release-56-1)。在「关于」中选择组件可以查看许可并访问上游源码。
+
+Qt 的通用模块包括 Qt Base、Declarative、Multimedia、SVG、Translations 和 WebSockets。Linux 的 Qt 多媒体插件静态链接 FFmpeg。对应的配置参数、上游归档地址和校验值见[插件重建说明](linux-sources.md)，随 Linux 包安装到 `licenses/linux-sources.md`。
+
+更换 SDK、组件或编译选项时，核对实际分发内容，更新[Windows 说明](../licenses/Qt.txt)、[Linux 说明](../cmake/Qt-Linux.txt)、[Linux 组件声明](../licenses/linux/) 和[关于页](../src/qml/AboutSheet.qml)。上游链接便于查阅源码。分发前仍需核对所用许可对源码可用性和重新链接的要求，参见 [Qt 许可 FAQ](https://www.qt.io/faq/qt-open-source-licensing) 和 [FFmpeg 许可说明](https://ffmpeg.org/legal.html)。

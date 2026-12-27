@@ -20,6 +20,30 @@
         <translation>Project Nayuki ile paylaşım QR kodları oluşturulur</translation>
     </message>
     <message>
+        <source>加密通信</source>
+        <translation>Şifreli bağlantılar</translation>
+    </message>
+    <message>
+        <source>HTTP/2 协议支持</source>
+        <translation>HTTP/2 desteği</translation>
+    </message>
+    <message>
+        <source>Wayland 窗口与输入支持</source>
+        <translation>Wayland pencere ve giriş desteği</translation>
+    </message>
+    <message>
+        <source>音视频解码与播放</source>
+        <translation>Ses ve video kod çözme ve oynatma</translation>
+    </message>
+    <message>
+        <source>Unicode 文本处理与本地化</source>
+        <translation>Unicode metin işleme ve yerelleştirme</translation>
+    </message>
+    <message>
+        <source>第三方声明</source>
+        <translation>Üçüncü taraf bildirimleri</translation>
+    </message>
+    <message>
         <source>返回</source>
         <translation>Geri</translation>
     </message>

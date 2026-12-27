@@ -20,6 +20,30 @@
         <translation>共有用 QR コードの生成（Project Nayuki 提供）</translation>
     </message>
     <message>
+        <source>加密通信</source>
+        <translation>暗号化通信</translation>
+    </message>
+    <message>
+        <source>HTTP/2 协议支持</source>
+        <translation>HTTP/2 のサポート</translation>
+    </message>
+    <message>
+        <source>Wayland 窗口与输入支持</source>
+        <translation>Wayland のウィンドウと入力処理</translation>
+    </message>
+    <message>
+        <source>音视频解码与播放</source>
+        <translation>音声と動画のデコードおよび再生</translation>
+    </message>
+    <message>
+        <source>Unicode 文本处理与本地化</source>
+        <translation>Unicode テキスト処理とローカライズ</translation>
+    </message>
+    <message>
+        <source>第三方声明</source>
+        <translation>第三者の権利表記</translation>
+    </message>
+    <message>
         <source>返回</source>
         <translation>戻る</translation>
     </message>

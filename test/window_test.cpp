@@ -422,10 +422,27 @@ void about()
         check(!label.isEmpty() && (lang=="zh_CN")== (label=="开源组件与许可"),"translated license header");
         if (shots) ui.shot("qml-about-"+lang);
     }
+    check(c.licenseText("OpenSSL").contains("Apache License") &&
+          c.licenseText("nghttp2").contains("Tatsuhiro"),"network library notices");
+    const auto sourceUrl = [&] { return ui.item("sourceLink")->property("targetUrl").toUrl().toString(); };
     ui.click("license0");
     ui.settle("qml-qt-license");
     check(has("GNU LESSER GENERAL PUBLIC LICENSE"),"LGPL text");
     ui.checkTextWheel("licenseScroll");
+    check(sourceUrl().startsWith("https://download.qt.io/archive/qt/") &&
+          sourceUrl().endsWith("/"+versions["qtBuild"].toString()+"/submodules/"),"upstream Qt sources");
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+    if (versions["qtBuild"]=="6.5.2") {
+        ui.click("Qt");
+        ui.settle("qml-qt-notice");
+        check(has(sourceUrl()),"Qt notice and source button agree");
+#ifdef Q_OS_LINUX
+        check(has("FFmpeg/FFmpeg") && has("unicode-org/icu"),"Linux upstream sources");
+#else
+        check(!has("FFmpeg") && c.licenseText("FFmpeg").isEmpty(),"Windows notices");
+#endif
+    }
+#endif
     ui.click("GPL-3.0-only");
     check(has("GNU GENERAL PUBLIC LICENSE"),"GPL text");
     ui.click("Qt-ThirdParty");
@@ -438,6 +455,32 @@ void about()
     check(has("MIT License") && has("Xiaoqiang") && has("THE SOFTWARE IS PROVIDED"),"Riwo notice");
     check(c.licenseText("Asio").contains("Boost Software License") &&
           c.licenseText("Nayuki").contains("Project Nayuki"),"additional notices");
+#ifdef Q_OS_LINUX
+    if (versions["qtBuild"]=="6.5.2") {
+        ui.click("licenseBack");
+        QTest::qWait(animationWait);
+        auto view = ui.item("componentScroll")->property("contentItem").value<QQuickItem*>();
+        check(view && view->property("contentHeight").toReal()>view->height(),"scrollable components");
+        view->setProperty("contentY",view->property("contentHeight").toReal()-view->height());
+        ui.settle("qml-linux-components");
+        ui.click("license7");
+        ui.settle("qml-ffmpeg");
+        check(sourceUrl()=="https://github.com/FFmpeg/FFmpeg/tree/n6.0","FFmpeg source tag");
+        check(has("FFmpeg 6.0") && has("LGPL"),"FFmpeg notice");
+        ui.click("LGPL-2.1-only");
+        check(has("GNU LESSER GENERAL PUBLIC LICENSE") && has("Version 2.1"),"FFmpeg license");
+        ui.click("FFmpeg-ThirdParty");
+        check(has("Additional third-party notices"),"FFmpeg third-party notices");
+        ui.click("licenseBack");
+        QTest::qWait(animationWait);
+        ui.click("license8");
+        QTest::qWait(animationWait);
+        check(sourceUrl()=="https://github.com/unicode-org/icu/releases/tag/release-56-1","ICU release");
+        check(has("ICU4C 56.1") && has("Third-Party Software Licenses"),"ICU notices");
+        check(c.licenseText("QtWayland").contains("Wayland Protocol"),"Wayland notices");
+        view->setProperty("contentY",0);
+    }
+#endif
     ui.click("closeAbout");
     QTest::qWait(animationWait);
     ui.window->resize(916,654);

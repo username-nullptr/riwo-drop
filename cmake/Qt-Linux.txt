@@ -1,15 +1,36 @@
-Riwo Drop for Linux
+Riwo Drop for Linux | Qt 6.5.2
 
-This build dynamically loads Qt libraries from lib/riwodrop/lib. The matching
-runtime plugins, QML modules and translations are in the adjacent plugins,
-qml and translations directories. See LGPL-3.0-only.txt, GPL-3.0-only.txt
-and Qt-ThirdParty.txt for the included notices and license texts.
+Copyright (C) 2023 The Qt Company Ltd and other contributors.
+Qt is a trademark of The Qt Company Ltd. This build uses Qt under
+the GNU Lesser General Public License version 3 (LGPLv3).
 
-To use a modified, ABI-compatible Qt build, stop Riwo Drop and replace the
-corresponding shared objects and runtime plugins in a copy of the extracted
-tree. Keep the same SONAMEs and directory structure.
+Upstream sources
 
-The Linux package uses the Qt FFmpeg multimedia backend. The Windows Qt
-source archive does not cover the Linux runtime. When distributing the
-Linux build, supply the corresponding sources and third-party notices for
-the actual Qt build, multimedia backend, codecs and ICU libraries shipped.
+Qt 6.5.2 (Base, Declarative, Multimedia, SVG, Translations,
+WebSockets and Wayland)
+https://download.qt.io/archive/qt/6.5/6.5.2/submodules/
+
+FFmpeg 6.0
+https://github.com/FFmpeg/FFmpeg/tree/n6.0
+
+ICU4C 56.1
+https://github.com/unicode-org/icu/releases/tag/release-56-1
+
+Qt Wayland protocol copyrights and terms are in QtWayland.txt.
+ICU.txt includes the ICU permission notice and third-party data licenses.
+
+Riwo Drop loads Qt libraries at runtime from lib/riwodrop/lib.
+The plugins, qml and translations directories are next to lib.
+See LGPL-3.0-only.txt, GPL-3.0-only.txt and Qt-ThirdParty.txt for
+the license texts and notices.
+
+To use a modified, ABI-compatible Qt build, stop Riwo Drop. Replace
+the shared objects and plugins in a copy of the extracted tree.
+Keep the same SONAMEs and directory structure. You may modify the
+libraries and reverse engineer the application to debug those changes.
+
+Qt Multimedia loads plugins/multimedia/libffmpegmediaplugin.so.
+It contains FFmpeg 6.0 under LGPL version 2.1 or later. See FFmpeg.txt,
+FFmpeg-ThirdParty.txt and LGPL-2.1-only.txt. To change FFmpeg, rebuild
+the Qt plugin as described in linux-sources.md and replace
+that plugin in a copy of the application.

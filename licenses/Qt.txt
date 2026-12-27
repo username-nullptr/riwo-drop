@@ -13,14 +13,7 @@ These terms apply to their respective components.
 
 Source and replacement
 
-The accompanying archive RiwoDrop-Qt-6.5.2-sources.zip contains the Qt
-6.5.2 source archives for these modules, including their build files.
-The qtmultimedia archive contains the module sources from the Qt 6.5.2
-SDK (revision ca330332aae05023983dcf445f0b388070289c51), excluding examples
-and tests. Build the module with examples and tests disabled.
-Obtain it alongside RiwoDrop-Windows-x64.zip. SHA256SUMS.txt in
-the source archive lists the SHA-256 digests of the individual archives.
-Qt also publishes the sources at
+Qt 6.5.2 module sources and build files are available from Qt.
 https://download.qt.io/archive/qt/6.5/6.5.2/submodules/
 
 You may modify Qt, replace it with a compatible version and reverse

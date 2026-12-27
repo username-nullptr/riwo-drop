@@ -76,7 +76,16 @@ set_source_files_properties(src/updates.cpp PROPERTIES COMPILE_DEFINITIONS
     "DROP_GITEE=\"${RIWODROP_GITEE_REPO}\";DROP_GITHUB=\"${RIWODROP_GITHUB_REPO}\";DROP_UPDATE_KEY=\"${RIWODROP_UPDATE_KEY}\";DROP_PROCESSOR=\"${CMAKE_SYSTEM_PROCESSOR}\"")
 qt_add_resources(drop_ui "notices" PREFIX "/licenses" BASE "licenses" FILES
     licenses/Riwo.txt licenses/Asio.txt licenses/Nayuki.txt
+    licenses/OpenSSL.txt licenses/nghttp2.txt
     licenses/LGPL-3.0-only.txt licenses/GPL-3.0-only.txt licenses/Qt-ThirdParty.txt)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set_source_files_properties(cmake/Qt-Linux.txt PROPERTIES QT_RESOURCE_ALIAS "Qt.txt")
+    qt_add_resources(drop_ui "linux_notices" PREFIX "/licenses" BASE "licenses/linux" FILES
+        cmake/Qt-Linux.txt licenses/linux/QtWayland.txt licenses/linux/ICU.txt
+        licenses/linux/FFmpeg.txt licenses/linux/FFmpeg-ThirdParty.txt licenses/linux/LGPL-2.1-only.txt)
+elseif(WIN32)
+    qt_add_resources(drop_ui "windows_notices" PREFIX "/licenses" BASE "licenses" FILES licenses/Qt.txt)
+endif()
 qt_add_resources(drop_ui "desktop" PREFIX "/" BASE "src" FILES ${drop_qml} src/qml/qmldir)
 set_target_properties(drop_ui PROPERTIES AUTOMOC ON)
 qt_add_translations(drop_ui

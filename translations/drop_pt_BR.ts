@@ -20,6 +20,30 @@
         <translation>Geração de códigos QR pelo Project Nayuki</translation>
     </message>
     <message>
+        <source>加密通信</source>
+        <translation>Conexões criptografadas</translation>
+    </message>
+    <message>
+        <source>HTTP/2 协议支持</source>
+        <translation>Suporte a HTTP/2</translation>
+    </message>
+    <message>
+        <source>Wayland 窗口与输入支持</source>
+        <translation>Janelas e entrada no Wayland</translation>
+    </message>
+    <message>
+        <source>音视频解码与播放</source>
+        <translation>Decodificação e reprodução de áudio e vídeo</translation>
+    </message>
+    <message>
+        <source>Unicode 文本处理与本地化</source>
+        <translation>Processamento de texto Unicode e localização</translation>
+    </message>
+    <message>
+        <source>第三方声明</source>
+        <translation>Avisos de terceiros</translation>
+    </message>
+    <message>
         <source>返回</source>
         <translation>Voltar</translation>
     </message>

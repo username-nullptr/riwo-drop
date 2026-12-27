@@ -20,6 +20,30 @@
         <translation>Sharing QR codes by Project Nayuki</translation>
     </message>
     <message>
+        <source>加密通信</source>
+        <translation>Encrypted connections</translation>
+    </message>
+    <message>
+        <source>HTTP/2 协议支持</source>
+        <translation>HTTP/2 support</translation>
+    </message>
+    <message>
+        <source>Wayland 窗口与输入支持</source>
+        <translation>Window and input handling on Wayland</translation>
+    </message>
+    <message>
+        <source>音视频解码与播放</source>
+        <translation>Audio and video decoding and playback</translation>
+    </message>
+    <message>
+        <source>Unicode 文本处理与本地化</source>
+        <translation>Unicode text processing and localization</translation>
+    </message>
+    <message>
+        <source>第三方声明</source>
+        <translation>Third-party notices</translation>
+    </message>
+    <message>
         <source>返回</source>
         <translation>Back</translation>
     </message>

@@ -10,6 +10,7 @@ Sheet {
     property bool reading: false
     property string documentName: ""
     readonly property var version: bridge.versions
+    readonly property bool packagedKit: version.qtBuild==="6.5.2" && (Qt.platform.os==="windows" || Qt.platform.os==="linux")
     readonly property string qtArchive: "https://download.qt.io/archive/qt/"
         + version.qtBuild.split(".").slice(0,2).join(".") + "/" + version.qtBuild + "/submodules/"
     readonly property var components: [
@@ -20,9 +21,31 @@ Sheet {
         { name: "Asio", version: version.asio, license: "Boost 1.0", file: "Asio",
           summary: qsTr("为 Riwo 提供异步网络通信"), url: "https://github.com/chriskohlhoff/asio" },
         { name: "QR Code generator", version: "1.8.0", license: "MIT", file: "Nayuki",
-          summary: qsTr("由 Project Nayuki 提供，用于生成分享二维码"), url: "https://www.nayuki.io/page/qr-code-generator-library" }
-    ]
+          summary: qsTr("由 Project Nayuki 提供，用于生成分享二维码"), url: "https://www.nayuki.io/page/qr-code-generator-library" },
+        { name: "OpenSSL", version: "", license: "Apache 2.0", file: "OpenSSL",
+          summary: qsTr("加密通信"), url: "https://github.com/openssl/openssl" },
+        { name: "nghttp2", version: "", license: "MIT", file: "nghttp2",
+          summary: qsTr("HTTP/2 协议支持"), url: "https://github.com/nghttp2/nghttp2" }
+    ].concat(packagedKit && Qt.platform.os==="linux" ? [
+        { name: "Qt Wayland", version: version.qtBuild, license: "LGPL v3", file: "QtWayland",
+          summary: qsTr("Wayland 窗口与输入支持"), url: qtArchive+"qtwayland-everywhere-src-"+version.qtBuild+".tar.xz" },
+        { name: "FFmpeg", version: "6.0", license: "LGPL v2.1+", file: "FFmpeg",
+          summary: qsTr("音视频解码与播放"), url: "https://github.com/FFmpeg/FFmpeg/tree/n6.0" },
+        { name: "ICU", version: "56.1", license: "ICU", file: "ICU",
+          summary: qsTr("Unicode 文本处理与本地化"), url: "https://github.com/unicode-org/icu/releases/tag/release-56-1" }
+    ] : [])
     readonly property var current: components[entry]
+    readonly property var documents: {
+        if (current.file==="FFmpeg")
+            return [["FFmpeg","FFmpeg"],["LGPL v2.1","LGPL-2.1-only"],[qsTr("第三方声明"),"FFmpeg-ThirdParty"]]
+        if (entry===0 || current.file==="QtWayland") {
+            const tabs = [["LGPL v3","LGPL-3.0-only"],["GPL v3","GPL-3.0-only"]]
+            if (entry===0 && packagedKit) tabs.unshift(["Qt","Qt"])
+            tabs.push(entry===0 ? [qsTr("Qt 第三方声明"),"Qt-ThirdParty"] : ["Wayland","QtWayland"])
+            return tabs
+        }
+        return []
+    }
     property real slide: reading ? 1 : 0
     Behavior on slide { NumberAnimation { duration: Theme.ms; easing.type: Easing.InOutCubic } }
     function read(name) {
@@ -41,7 +64,12 @@ Sheet {
         reading = false
         buttons.itemAt(entry).forceActiveFocus()
     }
-    onClosed: { reading = false; licenseBody.text = ""; documentName = "" }
+    onClosed: {
+        reading = false
+        licenseBody.text = ""
+        documentName = ""
+        componentScroll.contentItem.contentY = 0
+    }
     closePolicy: reading ? Popup.NoAutoClose : Popup.CloseOnEscape
     Shortcut { sequence: "Escape"; enabled: sheet.visible && sheet.reading; onActivated: sheet.returnToList() }
 
@@ -63,8 +91,9 @@ Sheet {
             }
             AppButton {
                 objectName: "sourceLink"
+                readonly property url targetUrl: sheet.current.url
                 visible: sheet.reading; kind: "border"; glyph: "Open"; text: qsTr("项目源码")
-                onClicked: Qt.openUrlExternally(sheet.current.url)
+                onClicked: Qt.openUrlExternally(targetUrl)
             }
             AppButton {
                 objectName: "closeAbout"
@@ -116,51 +145,65 @@ Sheet {
                 Card {
                     Layout.fillWidth: true; Layout.fillHeight: true
                     color: Theme.field; radius: 14
-                    Column {
-                        id: list
+                    DesktopScrollView {
+                        id: componentScroll
+                        objectName: "componentScroll"
                         anchors.fill: parent; anchors.margins: 7
-                        Repeater {
-                            id: buttons
-                            model: sheet.components
-                            delegate: AbstractButton {
-                                id: row
-                                required property var modelData
-                                required property int index
-                                objectName: "license"+index
-                                width: list.width; height: list.height/buttons.count
-                                hoverEnabled: enabled
-                                Accessible.name: modelData.name+" "+modelData.version+" "+modelData.license
-                                onClicked: sheet.openEntry(index)
-                                HoverHandler { enabled: row.enabled; cursorShape: Qt.PointingHandCursor }
-                                background: Rectangle {
-                                    radius: 9; color: "transparent"
-                                    border.color: row.visualFocus ? Theme.focus : "transparent"
-                                    HoverFill { anchors.margins: 1; active: row.hovered || row.down }
-                                    Rectangle {
-                                        visible: row.index>0
-                                        anchors { left: parent.left; right: parent.right; margins: 11 }
-                                        height: 1; color: Theme.line
+                        contentHeight: list.implicitHeight
+                        Column {
+                            id: list
+                            width: componentScroll.availableWidth-10
+                            Repeater {
+                                id: buttons
+                                model: sheet.components
+                                delegate: AbstractButton {
+                                    id: row
+                                    required property var modelData
+                                    required property int index
+                                    objectName: "license"+index
+                                    width: list.width
+                                    height: Math.max(59,componentScroll.availableHeight/sheet.components.length)
+                                    onActiveFocusChanged: {
+                                        if (!activeFocus) return
+                                        const view = componentScroll.contentItem
+                                        if (y<view.contentY) view.contentY = y
+                                        else if (y+height>view.contentY+view.height)
+                                            view.contentY = y+height-view.height
                                     }
-                                }
-                                contentItem: RowLayout {
-                                    spacing: 12
-                                    ColumnLayout {
-                                        Layout.leftMargin: 12; Layout.fillWidth: true; spacing: 4
-                                        RowLayout {
-                                            spacing: 9
-                                            UiText { text: row.modelData.name; font.weight: Font.DemiBold; font.pixelSize: 16 }
-                                            UiText { text: row.modelData.version; color: Theme.muted; font.pixelSize: 13 }
-                                        }
-                                        UiText {
-                                            Layout.fillWidth: true
-                                            text: row.modelData.summary; wrapMode: Text.Wrap
-                                            font.pixelSize: 13; color: Theme.muted
+                                    hoverEnabled: enabled
+                                    Accessible.name: modelData.name+" "+modelData.version+" "+modelData.license
+                                    onClicked: sheet.openEntry(index)
+                                    HoverHandler { enabled: row.enabled; cursorShape: Qt.PointingHandCursor }
+                                    background: Rectangle {
+                                        radius: 9; color: "transparent"
+                                        border.color: row.visualFocus ? Theme.focus : "transparent"
+                                        HoverFill { anchors.margins: 1; active: row.hovered || row.down }
+                                        Rectangle {
+                                            visible: row.index>0
+                                            anchors { left: parent.left; right: parent.right; margins: 11 }
+                                            height: 1; color: Theme.line
                                         }
                                     }
-                                    UiText { text: row.modelData.license; font.pixelSize: 13; color: Theme.accent }
-                                    Glyph {
-                                        Layout.rightMargin: 10; name: "Chevron"; rotation: -90
-                                        Layout.preferredWidth: 17; Layout.preferredHeight: 17
+                                    contentItem: RowLayout {
+                                        spacing: 12
+                                        ColumnLayout {
+                                            Layout.leftMargin: 12; Layout.fillWidth: true; spacing: 4
+                                            RowLayout {
+                                                spacing: 9
+                                                UiText { text: row.modelData.name; font.weight: Font.DemiBold; font.pixelSize: 16 }
+                                                UiText { text: row.modelData.version; color: Theme.muted; font.pixelSize: 13 }
+                                            }
+                                            UiText {
+                                                Layout.fillWidth: true
+                                                text: row.modelData.summary; wrapMode: Text.Wrap
+                                                font.pixelSize: 13; color: Theme.muted
+                                            }
+                                        }
+                                        UiText { text: row.modelData.license; font.pixelSize: 13; color: Theme.accent }
+                                        Glyph {
+                                            Layout.rightMargin: 10; name: "Chevron"; rotation: -90
+                                            Layout.preferredWidth: 17; Layout.preferredHeight: 17
+                                        }
                                     }
                                 }
                             }
@@ -174,17 +217,17 @@ Sheet {
                 enabled: sheet.reading; visible: sheet.slide>0
                 spacing: 12
                 UiText {
-                    visible: sheet.entry===0
+                    visible: sheet.entry===0 || sheet.current.file==="QtWayland"
                     Layout.fillWidth: true; wrapMode: Text.Wrap
                     font.pixelSize: 13; color: Theme.text; lineHeight: 1.2
                     text: "© 2023 The Qt Company Ltd and other contributors.\n"
                         +qsTr("本应用按 LGPLv3 动态链接 Qt。你可以替换兼容的 Qt 库，并为调试修改后的库进行逆向工程。")
                 }
                 RowLayout {
-                    visible: sheet.entry===0
+                    visible: sheet.documents.length>0
                     spacing: 8
                     Repeater {
-                        model: [["LGPL v3","LGPL-3.0-only"],["GPL v3","GPL-3.0-only"],[qsTr("Qt 第三方声明"),"Qt-ThirdParty"]]
+                        model: sheet.documents
                         delegate: AppButton {
                             required property var modelData
                             objectName: modelData[1]

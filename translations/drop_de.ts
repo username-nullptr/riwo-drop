@@ -20,6 +20,30 @@
         <translation>QR-Codes für Freigaben von Project Nayuki</translation>
     </message>
     <message>
+        <source>加密通信</source>
+        <translation>Verschlüsselte Verbindungen</translation>
+    </message>
+    <message>
+        <source>HTTP/2 协议支持</source>
+        <translation>Unterstützung für HTTP/2</translation>
+    </message>
+    <message>
+        <source>Wayland 窗口与输入支持</source>
+        <translation>Fenster und Eingaben unter Wayland</translation>
+    </message>
+    <message>
+        <source>音视频解码与播放</source>
+        <translation>Audio und Video dekodieren und abspielen</translation>
+    </message>
+    <message>
+        <source>Unicode 文本处理与本地化</source>
+        <translation>Unicode-Textverarbeitung und Lokalisierung</translation>
+    </message>
+    <message>
+        <source>第三方声明</source>
+        <translation>Hinweise zu Drittanbietern</translation>
+    </message>
+    <message>
         <source>返回</source>
         <translation>Zurück</translation>
     </message>
