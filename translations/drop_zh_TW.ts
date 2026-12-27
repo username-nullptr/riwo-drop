@@ -1070,6 +1070,102 @@
         <source>下载更新</source>
         <translation>下載更新</translation>
     </message>
+    <message>
+        <source>仅找到预览版 %1。可在「设置 → 更新」中开启「使用预览版」。</source>
+        <translation>僅找到預覽版 %1。可在「設定 → 更新」中開啟「使用預覽版」。</translation>
+    </message>
+    <message>
+        <source>暂无公开发行版。</source>
+        <translation>暫無公開發行版。</translation>
+    </message>
+    <message>
+        <source>未找到可访问的发行版。</source>
+        <translation>找不到可存取的發行版。</translation>
+    </message>
+    <message>
+        <source>无法识别版本标签 %1。</source>
+        <translation>無法辨識版本標籤 %1。</translation>
+    </message>
+    <message>
+        <source>发行版数据格式错误。</source>
+        <translation>發行版資料格式錯誤。</translation>
+    </message>
+    <message>
+        <source>网络连接失败，请检查网络或代理。</source>
+        <translation>網路連線失敗，請檢查網路或代理伺服器。</translation>
+    </message>
+    <message>
+        <source>连接超时，请稍后重试。</source>
+        <translation>連線逾時，請稍後再試。</translation>
+    </message>
+    <message>
+        <source>请求过于频繁，请稍后重试。</source>
+        <translation>請求過於頻繁，請稍後再試。</translation>
+    </message>
+    <message>
+        <source>服务器请求失败。</source>
+        <translation>伺服器請求失敗。</translation>
+    </message>
+    <message>
+        <source>下载内容超过大小限制。</source>
+        <translation>下載內容超過大小限制。</translation>
+    </message>
+    <message>
+        <source>更新包或校验文件未通过 SHA-256 校验。</source>
+        <translation>更新套件或校驗檔未通過 SHA-256 驗證。</translation>
+    </message>
+    <message>
+        <source>更新签名无效。</source>
+        <translation>更新簽章無效。</translation>
+    </message>
+    <message>
+        <source>无法解压更新包，请检查文件和磁盘空间。</source>
+        <translation>無法解壓縮更新套件，請檢查檔案和磁碟空間。</translation>
+    </message>
+    <message>
+        <source>请从托盘或菜单退出另一个 Riwo Drop（PID %1），再重试。</source>
+        <translation>請從系統匣或選單結束另一個 Riwo Drop（PID %1），再重試。</translation>
+    </message>
+    <message>
+        <source>程序仍在运行或正在更新，请稍后重试。</source>
+        <translation>程式仍在執行或正在更新，請稍後重試。</translation>
+    </message>
+    <message>
+        <source>无法启动安装程序。</source>
+        <translation>無法啟動安裝程式。</translation>
+    </message>
+    <message>
+        <source>安装包版本与发行标签不一致。</source>
+        <translation>安裝套件版本與發行標籤不一致。</translation>
+    </message>
+    <message>
+        <source>运行时自检失败，已回滚。</source>
+        <translation>執行階段自我檢查失敗，已還原。</translation>
+    </message>
+    <message>
+        <source>无法替换文件，请检查文件占用和写入权限。</source>
+        <translation>無法取代檔案，請檢查檔案占用和寫入權限。</translation>
+    </message>
+    <message>
+        <source>回滚失败，请保留备份目录。</source>
+        <translation>還原失敗，請保留備份目錄。</translation>
+    </message>
+    <message>
+        <source>更新已安装，请手动启动 Riwo Drop。</source>
+        <translation>更新已安裝，請手動啟動 Riwo Drop。</translation>
+    </message>
+    <message>
+        <source>请退出其他实例，并检查文件占用和安装目录权限。</source>
+        <translation>請結束其他執行個體，並檢查檔案占用和安裝目錄權限。</translation>
+    </message>
+    <message>
+        <source>安装更新失败。</source>
+        <translation>安裝更新失敗。</translation>
+    </message>
+    <message>
+        <source>当前版本高于已发布的 %1。</source>
+        <translation>目前版本高於已發行的 %1。</translation>
+    </message>
 </context>
 <context>
     <name>VideoPreview</name>
@@ -1182,10 +1278,6 @@
     <message>
         <source>已另存到 %1</source>
         <translation>已另存至 %1</translation>
-    </message>
-    <message>
-        <source>安装更新失败，请查看发行页。</source>
-        <translation>安裝更新失敗，請查看發行頁面。</translation>
     </message>
 </context>
 <context>

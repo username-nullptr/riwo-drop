@@ -13,11 +13,51 @@ Sheet {
     readonly property bool busy: checking || fetching || phase==="preparing"
     readonly property bool ready: phase==="ready"
     readonly property bool blocked: downloads.progress.busy || downloads.progress.waiting
+    readonly property var problems: info.problems || []
+    readonly property bool hasProblem: phase==="checkFailed" || phase==="downloadFailed" ||
+                                      phase==="prepareFailed" || (ready && problems.length>0)
+    readonly property bool error: phase==="manual" || (hasProblem && problems.some(
+        p => !["preview","empty","notFound"].includes(p.reason)))
     signal installRequested()
+    function problemText(reason, detail) {
+        const extra = detail ? " · "+detail : ""
+        switch (reason) {
+        case "preview": return qsTr("仅找到预览版 %1。可在「设置 → 更新」中开启「使用预览版」。").arg(detail)
+        case "empty": return qsTr("暂无公开发行版。")
+        case "notFound": return qsTr("未找到可访问的发行版。")+" (HTTP 404)"
+        case "tag": return qsTr("无法识别版本标签 %1。").arg(detail)
+        case "invalid": return qsTr("发行版数据格式错误。")
+        case "network": return qsTr("网络连接失败，请检查网络或代理。")+extra
+        case "timeout": return qsTr("连接超时，请稍后重试。")
+        case "limit": return qsTr("请求过于频繁，请稍后重试。")+" (HTTP "+detail+")"
+        case "http": return qsTr("服务器请求失败。")+" (HTTP "+detail+")"
+        case "size": return qsTr("下载内容超过大小限制。")
+        case "checksum": return qsTr("更新包或校验文件未通过 SHA-256 校验。")
+        case "signature": return qsTr("更新签名无效。")
+        case "missing": return qsTr("缺少适用的更新包或校验文件，请查看发行页。")
+        case "extract": return qsTr("无法解压更新包，请检查文件和磁盘空间。")+extra
+        case "busy": return qsTr("请从托盘或菜单退出另一个 Riwo Drop（PID %1），再重试。").arg(detail)
+        case "locked": return qsTr("程序仍在运行或正在更新，请稍后重试。")
+        case "disk": return qsTranslate("drop::Downloads","无法保存，请检查磁盘空间和目录权限")+extra
+        case "start": return qsTr("无法启动安装程序。")+extra
+        case "version": return qsTr("安装包版本与发行标签不一致。")+extra
+        case "runtime": return qsTr("运行时自检失败，已回滚。")+extra
+        case "replace": return qsTr("无法替换文件，请检查文件占用和写入权限。")+extra
+        case "restore": return qsTr("回滚失败，请保留备份目录。")+extra
+        case "restart": return qsTr("更新已安装，请手动启动 Riwo Drop。")
+        default: return qsTr("请退出其他实例，并检查文件占用和安装目录权限。")+extra
+        }
+    }
+    function installFailure(reason, detail) {
+        return (reason==="restart" ? "" : qsTr("安装更新失败。")+" ")+problemText(reason,detail)
+    }
     function status() {
+        if (hasProblem && problems.length)
+            return problems.map(p => (p.source ? p.source+" · " : "")+problemText(p.reason,p.detail)).join("\n")
         switch (phase) {
         case "checking": return qsTr("正在检查更新…")
         case "current": return qsTr("已是最新版本")
+        case "ahead": return qsTr("当前版本高于已发布的 %1。").arg(info.published)
         case "checkFailed": return qsTr("未能获取发行版，请稍后重试。")
         case "manual": return qsTr("缺少适用的更新包或校验文件，请查看发行页。")
         case "downloadFailed": return qsTr("下载或校验失败，未安装更新。")
@@ -50,7 +90,8 @@ Sheet {
         RowLayout {
             UiText {
                 Layout.fillWidth: true; color: Theme.muted
-                text: "Riwo Drop  v"+bridge.versions.app+"   ·   "+sheet.info.source
+                text: "Riwo Drop  v"+bridge.versions.app
+                      + (sheet.hasProblem && sheet.problems.some(p => !!p.source) ? "" : "   ·   "+sheet.info.source)
                       + (sheet.info.preview ? "   ·   "+qsTr("预览版") : "")
                 elide: Text.ElideRight
             }
@@ -63,7 +104,7 @@ Sheet {
         Card {
             visible: !!sheet.info.notes
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(220,notes.implicitHeight+32)
+            Layout.preferredHeight: Math.min(sheet.hasProblem ? 128 : 220,notes.implicitHeight+32)
             color: Theme.field
             DesktopScrollView {
                 objectName: "updateNotesScroll"
@@ -76,10 +117,23 @@ Sheet {
                 }
             }
         }
-        UiText {
-            objectName: "updateStatus"
-            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.text
-            visible: !!text; text: sheet.status()
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: statusText.implicitHeight + (sheet.error ? 22 : 0)
+            visible: !!statusText.text
+            color: sheet.error ? Theme.errorPanel : "transparent"
+            radius: 9
+            border.width: sheet.error ? 1 : 0
+            border.color: Theme.errorBorder
+            UiText {
+                id: statusText
+                objectName: "updateStatus"
+                anchors.centerIn: parent
+                width: parent.width-(sheet.error ? 28 : 0)
+                wrapMode: Text.Wrap; lineHeight: 1.25
+                color: sheet.error ? Theme.errorText : Theme.text
+                text: sheet.status()
+            }
         }
         ColumnLayout {
             visible: sheet.fetching
@@ -146,7 +200,7 @@ Sheet {
             }
             AppButton {
                 objectName: "updateAction"
-                visible: !sheet.busy && sheet.phase!=="manual" && sheet.phase!=="current"
+                visible: !sheet.busy && !["manual","current","ahead"].includes(sheet.phase)
                 enabled: !sheet.ready || !sheet.blocked
                 kind: "primary"
                 text: sheet.ready ? qsTr("退出并安装") : sheet.info.version ? qsTr("下载更新") : qsTranslate("TopBar","检查更新")

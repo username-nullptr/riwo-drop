@@ -22,6 +22,7 @@ struct Response {
     QByteArray data;
     QUrl location;
     qint64 pendingTotal = 0;
+    QNetworkReply::NetworkError error = QNetworkReply::NoError;
 };
 
 class Reply : public QNetworkReply {
@@ -34,6 +35,7 @@ public:
         setRequest(request);
         setUrl(request.url());
         setAttribute(QNetworkRequest::HttpStatusCodeAttribute,result.code);
+        if (result.error!=NoError) setError(result.error,"test network error");
         if (!result.location.isEmpty()) setAttribute(QNetworkRequest::RedirectionTargetAttribute,result.location);
         open(ReadOnly);
         QTimer::singleShot(0,this,[this,total=result.pendingTotal] {
@@ -134,9 +136,39 @@ void previewChecks(QSettings& prefs)
           "numeric preview and matching tag on mirror");
     client.setPreviews(false);
     check(client.info()["version"].toString().isEmpty(),"disable previews clears cached preview");
-    net.replies = {release("v99.1.0-alpha.1"),release("v99.0.1",true)};
+    const auto preview = release("v99.1.0",true);
+    net.replies = {preview,list({preview,release("v99.0.1")})};
+    client.check();
+    waitFor(client,"available");
+    check(client.info()["version"]=="v99.0.1" && client.info()["source"]=="Gitee" &&
+          !client.info()["preview"].toBool(),"Gitee latest may mask an earlier stable release");
+    net.replies = {preview,list({preview}),{404}};
     client.check();
     waitFor(client,"checkFailed");
+    const auto issues = client.info()["problems"].toList();
+    check(issues.size()==2 && issues.first().toMap()["reason"]=="preview" &&
+          issues.first().toMap()["detail"]=="v99.1.0" && issues.last().toMap()["reason"]=="notFound",
+          "preview-only primary and empty mirror are not network errors");
+    net.replies = {{0,{},{},0,QNetworkReply::HostNotFoundError},{0,{},{},0,QNetworkReply::TimeoutError}};
+    client.check();
+    waitFor(client,"checkFailed");
+    const auto errors = client.info()["problems"].toList();
+    check(errors.size()==2 && errors.first().toMap()["reason"]=="network" &&
+          errors.last().toMap()["reason"]=="timeout","retain both source failures");
+    net.replies = {{429},release("update.test")};
+    client.check();
+    waitFor(client,"checkFailed");
+    const auto badTag = client.info()["problems"].toList();
+    check(badTag.first().toMap()["reason"]=="limit" && badTag.last().toMap()["reason"]=="tag",
+          "rate limit and invalid tag");
+    client.setPreviews(true);
+    net.replies = {{200,"[]"},{200,"not JSON"}};
+    client.check();
+    waitFor(client,"checkFailed");
+    const auto none = client.info()["problems"].toList();
+    check(none.first().toMap()["reason"]=="empty" && none.last().toMap()["reason"]=="invalid",
+          "empty release list differs from malformed data");
+    client.setPreviews(false);
 }
 
 void requests(QSettings& prefs)
@@ -154,7 +186,8 @@ void requests(QSettings& prefs)
     net.replies = {release(QStringLiteral(DROP_VERSION).contains('-') ? "v0.0.0" : "v" DROP_VERSION)};
     client.check();
     client.check();
-    waitFor(client,"current");
+    waitFor(client,QStringLiteral(DROP_VERSION).contains('-') ? "ahead" : "current");
+    check(client.info()["problems"].toList().isEmpty(),"no errors on a successful version check");
     check(net.urls==QList<QUrl>{QUrl("https://gitee.com/api/v5/repos/one/drop/releases/latest")},
           "primary only when successful, no duplicate checks");
     net.replies = {{404},release()};
@@ -183,12 +216,14 @@ void requests(QSettings& prefs)
     waitFor(client,"available");
     check(notices.size()==2 && notices.last().first()=="v99.12.0","notify for subsequent newer version");
     client.setAutomatic(false);
-    net.replies = {release("v100.0.0",true),release("v99.1.0-beta.2")};
+    net.replies = {release("v100.0.0",true),{200,"[]"},release("v99.1.0-beta.2")};
     client.check();
     waitFor(client,"checkFailed");
     net.replies = {{200,"<html>login</html>"},release("v0.0.0")};
     client.check();
-    waitFor(client,"current");
+    waitFor(client,"ahead");
+    check(client.info()["published"]=="v0.0.0" && client.info()["problems"].toList().isEmpty(),
+          "successful fallback to an older release");
     net.replies = {release("v99.10.0",false,false),release("v99.10.0",false,false)};
     client.check();
     waitFor(client,"manual");
@@ -240,7 +275,8 @@ void requests(QSettings& prefs)
     net.replies = {{200,digest},{200,"tampered"}};
     strict.download();
     waitFor(strict,"downloadFailed");
-    check(!strict.launch(),"reject corrupt package");
+    check(!strict.launch() && strict.info()["problems"].toList().first().toMap()["reason"]=="checksum",
+          "reject corrupt package and explain checksum failure");
     net.replies = {{200,"wrong hash"}};
     strict.download();
     waitFor(strict,"downloadFailed");
@@ -286,6 +322,8 @@ void replace(const QDir& dir)
     write("old/user","user");
     write("new/lib/one","new");
     write("new/lib/two","second");
+    write("new/lib/same","identical");
+    write("old/lib/same","identical");
     const QDir from(dir.filePath("new")), to(dir.filePath("old"));
     const auto installed = [&] { return read("old/lib/one")=="new" && read("old/lib/two")=="second"; };
     bool tested = false;
@@ -295,13 +333,30 @@ void replace(const QDir& dir)
     })==drop::InstallResult::Restored && tested && read("old/lib/one")=="old" &&
        !dir.exists("old/lib/two") && read("old/user")=="user","rollback after runtime check failure");
     check(drop::replaceFiles(from,to,QDir(dir.filePath("retry")),installed)==drop::InstallResult::Installed &&
-          installed() && read("old/user")=="user","upgrade preserves unrelated files");
+          installed() && read("old/user")=="user" && !dir.exists("retry/lib/same"),
+          "upgrade preserves unrelated files and skips identical files");
+    check(dir.mkdir("new/user"),"conflicting payload directory");
+    QString failedFile;
+    check(drop::replaceFiles(from,to,QDir(dir.filePath("retry")),installed,&failedFile)==drop::InstallResult::Restored &&
+          failedFile=="user","failed path for installation diagnostics");
 }
 }
 
 int main(int argc,char** argv)
 try {
     QCoreApplication app(argc,argv);
+#ifdef Q_OS_WIN
+    if (app.arguments().contains("--hold")) {
+        QTimer::singleShot(1500,&app,&QCoreApplication::quit);
+        return app.exec();
+    }
+    QProcess second;
+    second.start(app.applicationFilePath(),{"--hold"});
+    check(second.waitForStarted() && QTest::qWaitFor([&]{
+        return drop::Updates::otherInstance()==second.processId();
+    },1200),"detect instance in the same installation");
+    check(second.waitForFinished() && !drop::Updates::otherInstance(),"retry after instance exits");
+#endif
     QStandardPaths::setTestModeEnabled(true);
     QTemporaryDir temp;
     check(temp.isValid(),"temp dir");

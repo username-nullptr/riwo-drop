@@ -1070,6 +1070,102 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <source>下载更新</source>
         <translation>Update laden</translation>
     </message>
+    <message>
+        <source>仅找到预览版 %1。可在「设置 → 更新」中开启「使用预览版」。</source>
+        <translation>Nur die Vorabversion %1 ist verfügbar. Unter Einstellungen → Updates lassen sich Vorabversionen aktivieren.</translation>
+    </message>
+    <message>
+        <source>暂无公开发行版。</source>
+        <translation>Noch keine öffentlichen Versionen.</translation>
+    </message>
+    <message>
+        <source>未找到可访问的发行版。</source>
+        <translation>Keine zugängliche Version gefunden.</translation>
+    </message>
+    <message>
+        <source>无法识别版本标签 %1。</source>
+        <translation>Unbekanntes Versions-Tag %1.</translation>
+    </message>
+    <message>
+        <source>发行版数据格式错误。</source>
+        <translation>Ungültige Versionsdaten.</translation>
+    </message>
+    <message>
+        <source>网络连接失败，请检查网络或代理。</source>
+        <translation>Verbindung fehlgeschlagen. Netzwerk oder Proxy prüfen.</translation>
+    </message>
+    <message>
+        <source>连接超时，请稍后重试。</source>
+        <translation>Zeitüberschreitung. Später erneut versuchen.</translation>
+    </message>
+    <message>
+        <source>请求过于频繁，请稍后重试。</source>
+        <translation>Zu viele Anfragen. Später erneut versuchen.</translation>
+    </message>
+    <message>
+        <source>服务器请求失败。</source>
+        <translation>Serveranfrage fehlgeschlagen.</translation>
+    </message>
+    <message>
+        <source>下载内容超过大小限制。</source>
+        <translation>Der Download überschreitet die Größenbeschränkung.</translation>
+    </message>
+    <message>
+        <source>更新包或校验文件未通过 SHA-256 校验。</source>
+        <translation>SHA-256-Prüfung des Pakets oder der Prüfsummendatei fehlgeschlagen.</translation>
+    </message>
+    <message>
+        <source>更新签名无效。</source>
+        <translation>Ungültige Update-Signatur.</translation>
+    </message>
+    <message>
+        <source>无法解压更新包，请检查文件和磁盘空间。</source>
+        <translation>Entpacken fehlgeschlagen. Datei und freien Speicherplatz prüfen.</translation>
+    </message>
+    <message>
+        <source>请从托盘或菜单退出另一个 Riwo Drop（PID %1），再重试。</source>
+        <translation>Die andere Instanz von Riwo Drop (PID %1) über den Infobereich oder das Menü beenden und erneut versuchen.</translation>
+    </message>
+    <message>
+        <source>程序仍在运行或正在更新，请稍后重试。</source>
+        <translation>Die App läuft noch oder wird aktualisiert. Später erneut versuchen.</translation>
+    </message>
+    <message>
+        <source>无法启动安装程序。</source>
+        <translation>Das Installationsprogramm konnte nicht gestartet werden.</translation>
+    </message>
+    <message>
+        <source>安装包版本与发行标签不一致。</source>
+        <translation>Paketversion und Versions-Tag stimmen nicht überein.</translation>
+    </message>
+    <message>
+        <source>运行时自检失败，已回滚。</source>
+        <translation>Laufzeitprüfung fehlgeschlagen. Die vorherige Version wurde wiederhergestellt.</translation>
+    </message>
+    <message>
+        <source>无法替换文件，请检查文件占用和写入权限。</source>
+        <translation>Datei konnte nicht ersetzt werden. Dateisperren und Schreibrechte prüfen.</translation>
+    </message>
+    <message>
+        <source>回滚失败，请保留备份目录。</source>
+        <translation>Wiederherstellung fehlgeschlagen. Sicherungsordner aufbewahren.</translation>
+    </message>
+    <message>
+        <source>更新已安装，请手动启动 Riwo Drop。</source>
+        <translation>Update installiert. Riwo Drop manuell starten.</translation>
+    </message>
+    <message>
+        <source>请退出其他实例，并检查文件占用和安装目录权限。</source>
+        <translation>Andere Instanzen beenden, Dateisperren und Berechtigungen des Installationsordners prüfen.</translation>
+    </message>
+    <message>
+        <source>安装更新失败。</source>
+        <translation>Update-Installation fehlgeschlagen.</translation>
+    </message>
+    <message>
+        <source>当前版本高于已发布的 %1。</source>
+        <translation>Die installierte Version ist neuer als die veröffentlichte Version %1.</translation>
+    </message>
 </context>
 <context>
     <name>VideoPreview</name>
@@ -1182,10 +1278,6 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>已另存到 %1</source>
         <translation>Gespeichert unter %1</translation>
-    </message>
-    <message>
-        <source>安装更新失败，请查看发行页。</source>
-        <translation>Update fehlgeschlagen. Siehe Versionsseite.</translation>
     </message>
 </context>
 <context>

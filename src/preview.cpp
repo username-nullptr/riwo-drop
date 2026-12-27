@@ -121,7 +121,7 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
         active = nullptr;
         if (action==Action::Copy) {
             if (result->kind=="text") controller.copy(result->text);
-            else Q_EMIT controller.notice(result->kind=="large" ? tr("文件过大，无法复制") : tr("无法读取或复制文本"));
+            else Q_EMIT controller.notice(result->kind=="large" ? tr("文件过大，无法复制") : tr("无法读取或复制文本"),true);
             return;
         }
         image = std::move(result->image);

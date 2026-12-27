@@ -16,7 +16,7 @@ struct ReleaseSource {
     bool github;
     QString repo;
     QString site() const;
-    QUrl latest(bool includePreviews = false) const;
+    QUrl latest(bool list = false) const;
     QUrl asset(const QString& tag, const QString& name) const;
     bool allows(const QUrl& url) const;
 };
@@ -45,6 +45,7 @@ public:
     Q_INVOKABLE void download();
     Q_INVOKABLE void cancel();
     bool launch();
+    static qint64 otherInstance();
 Q_SIGNALS:
     void changed();
     void automaticChanged();
@@ -54,7 +55,9 @@ private:
     enum class Request { Release, Checksum, Signature, Package };
     void request(Request kind, QUrl url = {}, int redirects = 0);
     void finish(Request kind);
-    void failed(Request kind);
+    void failed(Request kind, const QString& reason, const QString& detail = {});
+    void prepareFailed(const QString& reason, const QString& detail = {});
+    bool launchFailed(const QString& reason, const QString& detail = {});
     void offer(bool complete);
     void prepare();
     void setPhase(QString value);
@@ -72,6 +75,9 @@ private:
     int source = 0;
     bool silent = false;
     bool includePreviews = false, preview = false, partialPreview = false;
+    bool listing = false;
+    QVariantList problems;
+    QString published;
     QString phase = "idle", tag, notes, partialTag, partialNotes, lastOffered;
     QUrl page;
     QNetworkReply* active = nullptr;

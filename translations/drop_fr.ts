@@ -1070,6 +1070,102 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <source>下载更新</source>
         <translation>Télécharger la mise à jour</translation>
     </message>
+    <message>
+        <source>仅找到预览版 %1。可在「设置 → 更新」中开启「使用预览版」。</source>
+        <translation>Seule la préversion %1 est disponible. Activez les préversions dans Paramètres → Mises à jour.</translation>
+    </message>
+    <message>
+        <source>暂无公开发行版。</source>
+        <translation>Aucune version publique pour le moment.</translation>
+    </message>
+    <message>
+        <source>未找到可访问的发行版。</source>
+        <translation>Aucune version accessible.</translation>
+    </message>
+    <message>
+        <source>无法识别版本标签 %1。</source>
+        <translation>Étiquette de version %1 inconnue.</translation>
+    </message>
+    <message>
+        <source>发行版数据格式错误。</source>
+        <translation>Données de version non valides.</translation>
+    </message>
+    <message>
+        <source>网络连接失败，请检查网络或代理。</source>
+        <translation>Échec de la connexion. Vérifiez le réseau ou le proxy.</translation>
+    </message>
+    <message>
+        <source>连接超时，请稍后重试。</source>
+        <translation>Délai de connexion dépassé. Réessayez plus tard.</translation>
+    </message>
+    <message>
+        <source>请求过于频繁，请稍后重试。</source>
+        <translation>Trop de requêtes. Réessayez plus tard.</translation>
+    </message>
+    <message>
+        <source>服务器请求失败。</source>
+        <translation>Échec de la requête au serveur.</translation>
+    </message>
+    <message>
+        <source>下载内容超过大小限制。</source>
+        <translation>Le téléchargement dépasse la taille limite.</translation>
+    </message>
+    <message>
+        <source>更新包或校验文件未通过 SHA-256 校验。</source>
+        <translation>Échec de la vérification SHA-256 du paquet ou du fichier de contrôle.</translation>
+    </message>
+    <message>
+        <source>更新签名无效。</source>
+        <translation>Signature de mise à jour non valide.</translation>
+    </message>
+    <message>
+        <source>无法解压更新包，请检查文件和磁盘空间。</source>
+        <translation>Extraction impossible. Vérifiez le fichier et l’espace disque.</translation>
+    </message>
+    <message>
+        <source>请从托盘或菜单退出另一个 Riwo Drop（PID %1），再重试。</source>
+        <translation>Fermez l’autre instance de Riwo Drop (PID %1) via le menu ou la zone de notification, puis réessayez.</translation>
+    </message>
+    <message>
+        <source>程序仍在运行或正在更新，请稍后重试。</source>
+        <translation>L’application est en cours d’exécution ou de mise à jour. Réessayez plus tard.</translation>
+    </message>
+    <message>
+        <source>无法启动安装程序。</source>
+        <translation>Impossible de lancer le programme d’installation.</translation>
+    </message>
+    <message>
+        <source>安装包版本与发行标签不一致。</source>
+        <translation>La version du paquet ne correspond pas à l’étiquette de publication.</translation>
+    </message>
+    <message>
+        <source>运行时自检失败，已回滚。</source>
+        <translation>Échec du contrôle d’exécution. La version précédente a été restaurée.</translation>
+    </message>
+    <message>
+        <source>无法替换文件，请检查文件占用和写入权限。</source>
+        <translation>Remplacement impossible. Vérifiez les fichiers verrouillés et les droits d’écriture.</translation>
+    </message>
+    <message>
+        <source>回滚失败，请保留备份目录。</source>
+        <translation>Échec de la restauration. Conservez le dossier de sauvegarde.</translation>
+    </message>
+    <message>
+        <source>更新已安装，请手动启动 Riwo Drop。</source>
+        <translation>Mise à jour installée. Démarrez Riwo Drop manuellement.</translation>
+    </message>
+    <message>
+        <source>请退出其他实例，并检查文件占用和安装目录权限。</source>
+        <translation>Fermez les autres instances et vérifiez les fichiers verrouillés et les droits sur le dossier d’installation.</translation>
+    </message>
+    <message>
+        <source>安装更新失败。</source>
+        <translation>Échec de l’installation de la mise à jour.</translation>
+    </message>
+    <message>
+        <source>当前版本高于已发布的 %1。</source>
+        <translation>Votre version est plus récente que la version publiée %1.</translation>
+    </message>
 </context>
 <context>
     <name>VideoPreview</name>
@@ -1182,10 +1278,6 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>已另存到 %1</source>
         <translation>Enregistré dans %1</translation>
-    </message>
-    <message>
-        <source>安装更新失败，请查看发行页。</source>
-        <translation>Échec de la mise à jour. Consultez la page de la version.</translation>
     </message>
 </context>
 <context>

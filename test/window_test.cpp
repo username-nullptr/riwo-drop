@@ -521,9 +521,44 @@ void about()
     render();
     check(ui.item("updateAction")->isEnabled() &&
           ui.item("updateStatus")->property("text").toString().contains("自动停止分享"),"explain share shutdown");
+    update["problems"] = QVariantList{QVariantMap{{"reason","busy"},{"detail","12345"}}};
+    render();
+    check(ui.item("updateStatus")->property("text").toString().contains("12345") &&
+          ui.item("updateAction")->isEnabled(),"busy instance can be retried without downloading again");
+    ui.shot("qml-install-busy");
+    if (shots) QTest::qWait(1100);
+    update["phase"] = "checkFailed";
+    update["version"] = "";
+    update["notes"] = "";
+    update["preview"] = false;
+    update["problems"] = QVariantList{QVariantMap{{"source","Gitee"},{"reason","preview"},{"detail","v0.1.1"}},
+                                     QVariantMap{{"source","GitHub"},{"reason","notFound"}}};
+    render();
+    const auto previewOnly = ui.item("updateStatus")->property("text").toString();
+    check(previewOnly.contains("Gitee") && previewOnly.contains("预览版 v0.1.1") &&
+          previewOnly.contains("GitHub") && previewOnly.contains("404"),"explain both release sources");
+    ui.shot("qml-preview-only");
+    update["problems"] = QVariantList{QVariantMap{{"source","Gitee"},{"reason","timeout"}},
+                                     QVariantMap{{"source","GitHub"},{"reason","network"}}};
+    render();
+    check(ui.item("updateStatus")->property("text").toString().contains("网络连接失败"),"network failure");
+    ui.shot("qml-update-network");
     ui.click("closeUpdate");
     QTest::qWait(animationWait);
     context->setContextProperty("updater",updater);
+    Q_EMIT c.installFailed("busy","12345");
+    ui.settle("qml-error-dark");
+    auto panel = ui.item("noticePanel");
+    const auto darkText = ui.item("toastText")->property("color").value<QColor>();
+    check(panel->property("error").toBool() && darkText.lightness()>190 &&
+          ui.item("toastText")->property("text").toString().contains("安装更新失败"),"dark-theme error");
+    c.setTheme("Light");
+    Q_EMIT c.notice("保存失败，请检查便签和目标路径",true);
+    ui.settle("qml-error-light");
+    auto lightText = ui.item("toastText")->property("color").value<QColor>();
+    check(lightText.lightness()<110 && lightText.red()>lightText.green(),"light-theme error");
+    Q_EMIT c.notice("已复制",false);
+    check(!panel->property("error").toBool(),"next normal notification clears error style");
     check(!ui.warnings && ui.link()==link,"about preserves the session");
     c.power();
     check(QTest::qWaitFor([&] { return !c.session()["running"].toBool(); }),"stop the running share");

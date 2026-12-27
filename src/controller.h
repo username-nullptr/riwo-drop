@@ -105,7 +105,8 @@ Q_SIGNALS:
     void filesChanged();
     void historyChanged();
     void tick();
-    void notice(QString text);
+    void notice(QString text, bool error);
+    void installFailed(QString reason, QString detail);
     void updateAvailable(QString message);
     void noteSaved(QString id, bool ok);
     void tabRequested(int index);

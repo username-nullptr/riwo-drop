@@ -182,7 +182,8 @@ ApplicationWindow {
         }
     }
 
-    function showNotice(message) {
+    function showNotice(message, error = false) {
+        toast.error = error
         toastText.text = message
         toastAnimation.restart()
     }
@@ -298,7 +299,10 @@ ApplicationWindow {
             root.settingsOpen = false
             sharePanel.chooseNetwork()
         }
-        function onNotice(text) { root.showNotice(text) }
+        function onNotice(text, error) { root.showNotice(text, error) }
+        function onInstallFailed(reason, detail) {
+            root.showNotice(updateSheet.installFailure(reason, detail), true)
+        }
         function onUpdateAvailable(message) {
             if (root.visible && root.visibility!==Window.Minimized && !updateSheet.visible)
                 root.showNotice(message)
@@ -668,24 +672,48 @@ ApplicationWindow {
     }
     Rectangle {
         id: toast
+        objectName: "noticePanel"
+        property bool error: false
+        readonly property real inset: error ? 66 : 36
         parent: Overlay.overlay
         z: 1000
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height-height-24-12*opacity
-        radius: 10; width: Math.min(parent.width-80,toastText.implicitWidth+36); height: 44
+        radius: 10
+        width: Math.min(parent.width-80, error ? 640 : parent.width, toastText.implicitWidth+inset)
+        height: Math.max(44,toastText.implicitHeight+24)
         opacity: 0
-        color: Theme.ink
+        color: error ? Theme.errorPanel : Theme.ink
+        border.width: error ? 1 : 0
+        border.color: Theme.errorBorder
+        Rectangle {
+            visible: toast.error
+            anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
+            width: 20; height: 20; radius: 10
+            color: Theme.errorText
+            UiText {
+                anchors.centerIn: parent
+                text: "!"; font.bold: true; color: Theme.errorPanel
+                Accessible.ignored: true
+            }
+        }
         UiText {
-            id: toastText; anchors.centerIn: parent
+            id: toastText
+            anchors { left: parent.left; leftMargin: toast.inset-18; verticalCenter: parent.verticalCenter }
             objectName: "toastText"
-            width: parent.width-36; elide: Text.ElideMiddle
-            color: Theme.panel
+            width: parent.width-toast.inset
+            wrapMode: toast.error ? Text.Wrap : Text.NoWrap
+            maximumLineCount: toast.error ? 5 : 1
+            elide: toast.error ? Text.ElideRight : Text.ElideMiddle
+            lineHeight: 1.15
+            font.weight: toast.error ? Font.DemiBold : Font.Normal
+            color: toast.error ? Theme.errorText : Theme.panel
         }
         SequentialAnimation on opacity {
             id: toastAnimation
             running: false
             NumberAnimation { from: 0; to: 1; duration: Theme.ms; easing.type: Easing.OutCubic }
-            PauseAnimation { duration: 1800 }
+            PauseAnimation { duration: toast.error ? 5800 : 1800 }
             NumberAnimation { to: 0; duration: Theme.ms; easing.type: Easing.InCubic }
         }
     }

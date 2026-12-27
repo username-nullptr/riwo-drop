@@ -194,7 +194,7 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
     });
     connect(&downloads,&Downloads::failed,this,[this](const QString& message) {
         addEvent(message);
-        Q_EMIT notice(message);
+        Q_EMIT notice(message,true);
     });
     catalog.start(hostId);
     clock.start(500);
@@ -258,8 +258,19 @@ void Controller::startUpdates()
 {
     updates.start();
     if (prefs.value("updates/failed").toBool()) {
+        auto reason = prefs.value("updates/failureReason").toString();
+        auto detail = prefs.value("updates/failureDetail").toString();
         prefs.remove("updates/failed");
-        QTimer::singleShot(1000,this,[this] { Q_EMIT notice(tr("安装更新失败，请查看发行页。")); });
+        prefs.remove("updates/failureReason");
+        prefs.remove("updates/failureDetail");
+        prefs.sync();
+        if (reason.isEmpty()) {
+            if (const auto pid = Updates::otherInstance()) {
+                reason = "busy";
+                detail = QString::number(pid);
+            }
+        }
+        QTimer::singleShot(1000,this,[this,reason,detail] { Q_EMIT installFailed(reason,detail); });
     }
 }
 
@@ -419,7 +430,7 @@ void Controller::setAutoStart(bool enabled)
     else loginItems->remove("RiwoDrop");
     refreshAutoStart();
     if (startsAtLogin!=enabled || loginItems->status()!=QSettings::NoError)
-        Q_EMIT notice(tr("无法更改开机自启设置"));
+        Q_EMIT notice(tr("无法更改开机自启设置"),true);
 }
 
 QVariantMap Controller::proxy() const
@@ -578,7 +589,7 @@ void Controller::update(State next,const QString& message,bool error)
     Q_EMIT sessionChanged();
     if (message.isEmpty()) return;
     addEvent(message);
-    if (error || message.startsWith("链接已到期")) Q_EMIT notice(translatedEvent(message));
+    if (error || message.startsWith("链接已到期")) Q_EMIT notice(translatedEvent(message),error);
 }
 
 void Controller::start(const QString& address,const QString& adapterId)
@@ -658,7 +669,7 @@ void Controller::power()
 void Controller::renew()
 {
     if (state.link.isEmpty()) return;
-    if (listen(state.address,state.adapterId)) Q_EMIT notice(tr("已请求更新链接，原链接将失效"));
+    if (listen(state.address,state.adapterId)) Q_EMIT notice(tr("已请求更新链接，原链接将失效"),false);
     else Q_EMIT networkRequested();
 }
 
@@ -670,7 +681,7 @@ void Controller::setDuration(int value)
     Q_EMIT sessionChanged();
     if (!state.running()) return;
     restart();
-    Q_EMIT notice(tr("有效期已更改，请使用新链接"));
+    Q_EMIT notice(tr("有效期已更改，请使用新链接"),false);
 }
 
 void Controller::allowUploads(bool enabled)
@@ -704,8 +715,8 @@ void Controller::saveNote(const QString& id, const QString& sha, const QString& 
     relay.saveNote(id,sha,text,path,[this,id,path](bool ok) {
         QMetaObject::invokeMethod(this,[this,id,path,ok] {
             Q_EMIT noteSaved(id,ok);
-            if (!ok) Q_EMIT notice(tr("保存失败，请检查便签和目标路径"));
-            else Q_EMIT notice(path.isEmpty() ? tr("便签已保存") : tr("已另存到 %1").arg(path));
+            if (!ok) Q_EMIT notice(tr("保存失败，请检查便签和目标路径"),true);
+            else Q_EMIT notice(path.isEmpty() ? tr("便签已保存") : tr("已另存到 %1").arg(path),false);
         },Qt::QueuedConnection);
     });
 }
@@ -739,7 +750,7 @@ void Controller::show(const QString& id)
 {
     for (const auto& item : state.items) {
         if (item.id==id && item.note.isEmpty() && !item.path.isEmpty() && !reveal(item.path))
-            Q_EMIT notice(tr("无法打开文件位置"));
+            Q_EMIT notice(tr("无法打开文件位置"),true);
     }
 }
 
@@ -790,7 +801,7 @@ QUrl Controller::suggestedPath(const QString& name) const
 void Controller::copy(const QString& value, bool link)
 {
     QGuiApplication::clipboard()->setText(value);
-    Q_EMIT notice(link ? tr("链接已复制") : tr("文本已复制"));
+    Q_EMIT notice(link ? tr("链接已复制") : tr("文本已复制"),false);
 }
 
 QVariantList Controller::addresses() const

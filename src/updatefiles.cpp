@@ -4,6 +4,19 @@
 
 namespace drop {
 namespace {
+// The portable package usually carries the same Qt and runtime DLLs as the
+// installed version. Avoid replacing identical files that may still be mapped.
+bool sameContents(const QString& from,const QString& to)
+{
+    QFile src(from), dest(to);
+    if (!src.open(QIODevice::ReadOnly) || !dest.open(QIODevice::ReadOnly) || src.size()!=dest.size()) return false;
+    while (!src.atEnd()) {
+        const auto block = src.read(256*1024);
+        if (block.isEmpty() || dest.read(block.size())!=block) return false;
+    }
+    return dest.atEnd() && src.error()==QFile::NoError && dest.error()==QFile::NoError;
+}
+
 // Replace one file atomically. Never truncate the existing file on a failed write.
 bool copyFile(const QString& from,const QString& to)
 {
@@ -22,8 +35,9 @@ bool copyFile(const QString& from,const QString& to)
 }
 
 InstallResult replaceFiles(const QDir& payload, const QDir& target, const QDir& backup,
-                           const std::function<bool()>& validate)
+                           const std::function<bool()>& validate, QString* failedFile)
 {
+    if (failedFile) failedFile->clear();
     QStringList paths;
     QDirIterator it(payload.path(),QDir::AllEntries|QDir::NoDotAndDotDot|QDir::Hidden|QDir::System,
                     QDirIterator::Subdirectories);
@@ -33,22 +47,32 @@ InstallResult replaceFiles(const QDir& payload, const QDir& target, const QDir& 
         const QFileInfo dest(target.filePath(name));
         // Inspect directories too, so no parent component can redirect a write.
         if (src.isSymLink() || dest.isSymLink() || src.isJunction() || dest.isJunction() ||
-            (!src.isDir() && !src.isFile()) || (dest.exists() && src.isDir()!=dest.isDir()))
+            (!src.isDir() && !src.isFile()) || (dest.exists() && src.isDir()!=dest.isDir())) {
+            if (failedFile) *failedFile = name;
             return InstallResult::Restored;
+        }
         if (src.isFile()) paths.append(name);
     }
     if (paths.isEmpty()) return InstallResult::Restored;
 
     QStringList written;
+    bool complete = true;
     for (const auto& path : paths) {
         const auto dest = target.filePath(path);
         const auto old = backup.filePath(path);
-        if (!target.mkpath(QFileInfo(path).path())) break;
-        if (QFileInfo::exists(dest) && (!backup.mkpath(QFileInfo(path).path()) || !QFile::copy(dest,old))) break;
-        if (!copyFile(payload.filePath(path),dest)) break;
+        const auto src = payload.filePath(path);
+        const bool exists = QFileInfo::exists(dest);
+        if (exists && QFileInfo(src).permissions()==QFileInfo(dest).permissions() && sameContents(src,dest)) continue;
+        if (!target.mkpath(QFileInfo(path).path()) ||
+            (exists && (!backup.mkpath(QFileInfo(path).path()) || !QFile::copy(dest,old))) ||
+            !copyFile(src,dest)) {
+            complete = false;
+            if (failedFile) *failedFile = path;
+            break;
+        }
         written.prepend(path);
     }
-    if (written.size()==paths.size() && validate()) return InstallResult::Installed;
+    if (complete && validate()) return InstallResult::Installed;
     bool restored = true;
     for (const auto& path : written) {
         const auto old = backup.filePath(path);

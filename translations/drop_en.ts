@@ -1069,6 +1069,102 @@
         <source>下载更新</source>
         <translation>Download update</translation>
     </message>
+    <message>
+        <source>仅找到预览版 %1。可在「设置 → 更新」中开启「使用预览版」。</source>
+        <translation>Only preview %1 is available. Enable preview releases in Settings → Updates.</translation>
+    </message>
+    <message>
+        <source>暂无公开发行版。</source>
+        <translation>No public releases yet.</translation>
+    </message>
+    <message>
+        <source>未找到可访问的发行版。</source>
+        <translation>No accessible release found.</translation>
+    </message>
+    <message>
+        <source>无法识别版本标签 %1。</source>
+        <translation>Unrecognized version tag %1.</translation>
+    </message>
+    <message>
+        <source>发行版数据格式错误。</source>
+        <translation>Invalid release data.</translation>
+    </message>
+    <message>
+        <source>网络连接失败，请检查网络或代理。</source>
+        <translation>Connection failed. Check your network or proxy.</translation>
+    </message>
+    <message>
+        <source>连接超时，请稍后重试。</source>
+        <translation>Connection timed out. Try again later.</translation>
+    </message>
+    <message>
+        <source>请求过于频繁，请稍后重试。</source>
+        <translation>Too many requests. Try again later.</translation>
+    </message>
+    <message>
+        <source>服务器请求失败。</source>
+        <translation>Server request failed.</translation>
+    </message>
+    <message>
+        <source>下载内容超过大小限制。</source>
+        <translation>Download exceeds the size limit.</translation>
+    </message>
+    <message>
+        <source>更新包或校验文件未通过 SHA-256 校验。</source>
+        <translation>SHA-256 verification failed for the package or checksum file.</translation>
+    </message>
+    <message>
+        <source>更新签名无效。</source>
+        <translation>Invalid update signature.</translation>
+    </message>
+    <message>
+        <source>无法解压更新包，请检查文件和磁盘空间。</source>
+        <translation>Could not extract the update. Check the file and available disk space.</translation>
+    </message>
+    <message>
+        <source>请从托盘或菜单退出另一个 Riwo Drop（PID %1），再重试。</source>
+        <translation>Quit the other Riwo Drop instance (PID %1) from the tray or menu, then retry.</translation>
+    </message>
+    <message>
+        <source>程序仍在运行或正在更新，请稍后重试。</source>
+        <translation>The app is still running or updating. Try again later.</translation>
+    </message>
+    <message>
+        <source>无法启动安装程序。</source>
+        <translation>Could not start the installer.</translation>
+    </message>
+    <message>
+        <source>安装包版本与发行标签不一致。</source>
+        <translation>The package version does not match the release tag.</translation>
+    </message>
+    <message>
+        <source>运行时自检失败，已回滚。</source>
+        <translation>Runtime check failed. The previous version was restored.</translation>
+    </message>
+    <message>
+        <source>无法替换文件，请检查文件占用和写入权限。</source>
+        <translation>Could not replace a file. Check for locked files and write permissions.</translation>
+    </message>
+    <message>
+        <source>回滚失败，请保留备份目录。</source>
+        <translation>Rollback failed. Keep the backup directory.</translation>
+    </message>
+    <message>
+        <source>更新已安装，请手动启动 Riwo Drop。</source>
+        <translation>Update installed. Start Riwo Drop manually.</translation>
+    </message>
+    <message>
+        <source>请退出其他实例，并检查文件占用和安装目录权限。</source>
+        <translation>Quit other instances and check for locked files and installation folder permissions.</translation>
+    </message>
+    <message>
+        <source>安装更新失败。</source>
+        <translation>Update installation failed.</translation>
+    </message>
+    <message>
+        <source>当前版本高于已发布的 %1。</source>
+        <translation>Your version is newer than the published version %1.</translation>
+    </message>
 </context>
 <context>
     <name>VideoPreview</name>
@@ -1181,10 +1277,6 @@
     <message>
         <source>已另存到 %1</source>
         <translation>Saved to %1</translation>
-    </message>
-    <message>
-        <source>安装更新失败，请查看发行页。</source>
-        <translation>Update failed. See the release page.</translation>
     </message>
 </context>
 <context>

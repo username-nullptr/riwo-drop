@@ -1070,6 +1070,102 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <source>下载更新</source>
         <translation>Scarica aggiornamento</translation>
     </message>
+    <message>
+        <source>仅找到预览版 %1。可在「设置 → 更新」中开启「使用预览版」。</source>
+        <translation>È disponibile solo l’anteprima %1. Attiva le anteprime in Impostazioni → Aggiorna.</translation>
+    </message>
+    <message>
+        <source>暂无公开发行版。</source>
+        <translation>Nessuna versione pubblica disponibile.</translation>
+    </message>
+    <message>
+        <source>未找到可访问的发行版。</source>
+        <translation>Nessuna versione accessibile.</translation>
+    </message>
+    <message>
+        <source>无法识别版本标签 %1。</source>
+        <translation>Tag di versione %1 non riconosciuto.</translation>
+    </message>
+    <message>
+        <source>发行版数据格式错误。</source>
+        <translation>Formato dei dati di versione non valido.</translation>
+    </message>
+    <message>
+        <source>网络连接失败，请检查网络或代理。</source>
+        <translation>Connessione non riuscita. Controlla la rete o il proxy.</translation>
+    </message>
+    <message>
+        <source>连接超时，请稍后重试。</source>
+        <translation>Tempo di connessione scaduto. Riprova più tardi.</translation>
+    </message>
+    <message>
+        <source>请求过于频繁，请稍后重试。</source>
+        <translation>Troppe richieste. Riprova più tardi.</translation>
+    </message>
+    <message>
+        <source>服务器请求失败。</source>
+        <translation>Richiesta al server non riuscita.</translation>
+    </message>
+    <message>
+        <source>下载内容超过大小限制。</source>
+        <translation>Il download supera il limite di dimensione.</translation>
+    </message>
+    <message>
+        <source>更新包或校验文件未通过 SHA-256 校验。</source>
+        <translation>Verifica SHA-256 del pacchetto o del file di controllo non riuscita.</translation>
+    </message>
+    <message>
+        <source>更新签名无效。</source>
+        <translation>Firma dell’aggiornamento non valida.</translation>
+    </message>
+    <message>
+        <source>无法解压更新包，请检查文件和磁盘空间。</source>
+        <translation>Estrazione non riuscita. Controlla il file e lo spazio su disco.</translation>
+    </message>
+    <message>
+        <source>请从托盘或菜单退出另一个 Riwo Drop（PID %1），再重试。</source>
+        <translation>Chiudi l’altra istanza di Riwo Drop (PID %1) dall’area di notifica o dal menu e riprova.</translation>
+    </message>
+    <message>
+        <source>程序仍在运行或正在更新，请稍后重试。</source>
+        <translation>L’app è in esecuzione o in aggiornamento. Riprova più tardi.</translation>
+    </message>
+    <message>
+        <source>无法启动安装程序。</source>
+        <translation>Impossibile avviare il programma di installazione.</translation>
+    </message>
+    <message>
+        <source>安装包版本与发行标签不一致。</source>
+        <translation>La versione del pacchetto non corrisponde al tag di rilascio.</translation>
+    </message>
+    <message>
+        <source>运行时自检失败，已回滚。</source>
+        <translation>Controllo di esecuzione non riuscito. Versione precedente ripristinata.</translation>
+    </message>
+    <message>
+        <source>无法替换文件，请检查文件占用和写入权限。</source>
+        <translation>Impossibile sostituire il file. Verifica i file in uso e i permessi di scrittura.</translation>
+    </message>
+    <message>
+        <source>回滚失败，请保留备份目录。</source>
+        <translation>Ripristino non riuscito. Conserva la cartella di backup.</translation>
+    </message>
+    <message>
+        <source>更新已安装，请手动启动 Riwo Drop。</source>
+        <translation>Aggiornamento installato. Avvia Riwo Drop manualmente.</translation>
+    </message>
+    <message>
+        <source>请退出其他实例，并检查文件占用和安装目录权限。</source>
+        <translation>Chiudi le altre istanze e verifica i file in uso e i permessi della cartella di installazione.</translation>
+    </message>
+    <message>
+        <source>安装更新失败。</source>
+        <translation>Installazione dell’aggiornamento non riuscita.</translation>
+    </message>
+    <message>
+        <source>当前版本高于已发布的 %1。</source>
+        <translation>La tua versione è più recente della versione pubblicata %1.</translation>
+    </message>
 </context>
 <context>
     <name>VideoPreview</name>
@@ -1182,10 +1278,6 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
     <message>
         <source>已另存到 %1</source>
         <translation>Salvato in %1</translation>
-    </message>
-    <message>
-        <source>安装更新失败，请查看发行页。</source>
-        <translation>Aggiornamento non riuscito. Consulta la pagina della versione.</translation>
     </message>
 </context>
 <context>

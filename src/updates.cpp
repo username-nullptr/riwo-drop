@@ -13,6 +13,7 @@
 #include <openssl/evp.h>
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
+#include <tlhelp32.h>
 #endif
 
 namespace drop {
@@ -102,10 +103,10 @@ QString ReleaseSource::site() const
     return (github ? "https://github.com/" : "https://gitee.com/")+repo+"/releases";
 }
 
-QUrl ReleaseSource::latest(bool includePreviews) const
+QUrl ReleaseSource::latest(bool list) const
 {
     return QUrl((github ? "https://api.github.com/repos/" : "https://gitee.com/api/v5/repos/")+repo+
-                (includePreviews ? "/releases?per_page=30" : "/releases/latest"));
+                (list ? "/releases?per_page=30" : "/releases/latest"));
 }
 
 QUrl ReleaseSource::asset(const QString& tag, const QString& name) const
@@ -166,14 +167,15 @@ Updates::Updates(QSettings& settings, const NetworkOptions& options, QList<Relea
     speedTimer.setInterval(500);
     connect(&speedTimer,&QTimer::timeout,this,&Updates::sampleSpeed);
     connect(&extract,&QProcess::errorOccurred,this,[this](QProcess::ProcessError error) {
-        if (error==QProcess::FailedToStart) setPhase("prepareFailed");
+        if (error==QProcess::FailedToStart) prepareFailed("extract",extract.errorString());
     });
     connect(&extract,&QProcess::finished,this,[this](int code,QProcess::ExitStatus status) {
         const auto root = payloadPath(work->path(),this->package);
         const bool ok = !code && status==QProcess::NormalExit && QFileInfo(root+"/"+helperName()).isExecutable()
             && QFileInfo(root+"/"+QFileInfo(QCoreApplication::applicationFilePath()).fileName()).isExecutable()
             && QFileInfo::exists(root+"/qt.conf");
-        setPhase(ok ? "ready" : "prepareFailed");
+        if (ok) setPhase("ready");
+        else prepareFailed("extract",code ? QString::number(code) : QString{});
     });
 }
 
@@ -239,6 +241,7 @@ void Updates::schedule()
 void Updates::setPhase(QString value)
 {
     if (value!="downloading") resetProgress();
+    if (value!="checkFailed" && value!="downloadFailed" && value!="prepareFailed") problems.clear();
     phase = std::move(value);
     Q_EMIT changed();
 }
@@ -247,6 +250,7 @@ QVariantMap Updates::info() const
 {
     const int percent = total>0 ? int(qMin<qint64>(100,received*100/total)) : -1;
     return {{"phase",phase},{"version",tag},{"notes",notes},{"page",page},{"percent",percent},
+            {"published",published},{"problems",problems},
             {"preview",preview && !tag.isEmpty()},{"received",received},{"total",total},
             {"amount",formatSize(received)+(total>0 ? " / "+formatSize(total) : QString{})},
             {"speed",formatSize(bytesPerSecond)+"/s"},
@@ -288,6 +292,8 @@ void Updates::checkNow(bool background)
     if (!background && timer.isActive()) timer.start(day*1000);
     silent = background;
     includePreviews = previews();
+    listing = includePreviews;
+    published.clear();
     preview = false;
     source = 0;
     partialTag.clear();
@@ -315,9 +321,9 @@ void Updates::download()
 {
     if (tag.isEmpty() || active || (phase!="available" && phase!="downloadFailed" && phase!="prepareFailed")) return;
     const auto folder = cacheRoot();
-    if (folder.isEmpty() || !QDir().mkpath(folder)) return setPhase("prepareFailed");
+    if (folder.isEmpty() || !QDir().mkpath(folder)) return prepareFailed("disk");
     work = std::make_unique<QTemporaryDir>(folder+"/update-XXXXXX");
-    if (!work->isValid()) return setPhase("prepareFailed");
+    if (!work->isValid()) return prepareFailed("disk",work->errorString());
     file.setFileName(work->filePath(package.contains("%1") ? package.arg(tag.startsWith('v') ? tag.mid(1) : tag) : package));
     configureProxy(*manager,options);
     checksum.clear();
@@ -341,7 +347,7 @@ void Updates::request(Request kind, QUrl url, int redirects)
 {
     const auto& origin = sources.at(source);
     if (url.isEmpty()) {
-        if (kind==Request::Release) url = origin.latest(includePreviews);
+        if (kind==Request::Release) url = origin.latest(listing);
         else {
             auto name = QFileInfo(file).fileName();
             if (kind==Request::Checksum) name += ".sha256";
@@ -369,7 +375,9 @@ void Updates::request(Request kind, QUrl url, int redirects)
         const auto data = reply->readAll();
         if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()!=200) return;
         if (kind==Request::Package) {
-            if (file.pos()+data.size()>maxPackage || file.write(data)!=data.size()) {
+            const bool tooLarge = file.pos()+data.size()>maxPackage;
+            if (tooLarge || file.write(data)!=data.size()) {
+                reply->setProperty("updateError",tooLarge ? "size" : "disk");
                 reply->abort();
                 return;
             }
@@ -377,7 +385,10 @@ void Updates::request(Request kind, QUrl url, int redirects)
             received = file.pos();
         } else {
             buffer += data;
-            if (buffer.size()>(kind==Request::Release ? maxReleaseData : 4096)) reply->abort();
+            if (buffer.size()>(kind==Request::Release ? maxReleaseData : 4096)) {
+                reply->setProperty("updateError","size");
+                reply->abort();
+            }
         }
     };
     connect(reply,&QIODevice::readyRead,this,read);
@@ -394,31 +405,62 @@ void Updates::request(Request kind, QUrl url, int redirects)
         reply->deleteLater();
         if (reply!=active) return;
         read();
+        if (reply!=active) return;
         active = nullptr;
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (reply->error()!=QNetworkReply::NoError) return failed(kind);
+        const auto issue = reply->property("updateError").toString();
+        if (issue=="disk") return prepareFailed(issue,file.errorString());
+        if (!issue.isEmpty()) return failed(kind,issue);
+        if (status>=400) {
+            const auto reason = status==404 && kind==Request::Release ? "notFound" :
+                                status==429 || (status==403 && reply->rawHeader("X-RateLimit-Remaining")=="0") ?
+                                "limit" : "http";
+            return failed(kind,reason,QString::number(status));
+        }
+        if (reply->error()==QNetworkReply::TimeoutError || reply->error()==QNetworkReply::OperationCanceledError)
+            return failed(kind,"timeout");
+        if (reply->error()!=QNetworkReply::NoError)
+            return failed(kind,"network",reply->errorString().left(120));
         if (status>=300 && status<400 && kind!=Request::Release && redirects<5) {
             const auto to = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
             const auto resolved = reply->url().resolved(to);
             if (!to.isEmpty() && sources.at(source).allows(resolved))
                 return request(kind,resolved,redirects+1);
         }
-        if (status!=200) return failed(kind);
+        if (status!=200) return failed(kind,"http",QString::number(status));
         finish(kind);
     });
 }
 
-void Updates::failed(Request kind)
+void Updates::prepareFailed(const QString& reason, const QString& detail)
 {
     file.close();
+    problems = {QVariantMap{{"reason",reason},{"detail",detail}}};
+    setPhase("prepareFailed");
+}
+
+bool Updates::launchFailed(const QString& reason, const QString& detail)
+{
+    // Keep the verified payload for another attempt after the user has fixed the problem.
+    problems = {QVariantMap{{"reason",reason},{"detail",detail}}};
+    Q_EMIT changed();
+    return false;
+}
+
+void Updates::failed(Request kind, const QString& reason, const QString& detail)
+{
+    file.close();
+    problems.append(QVariantMap{{"source",sources.at(source).github ? "GitHub" : "Gitee"},
+                                {"reason",reason},{"detail",detail}});
     // Keep the original tag and digest when retrying a package on the mirror.
     if (source+1<sources.size()) {
         ++source;
+        listing = includePreviews;
         resetProgress();
         Q_EMIT changed();
         if (kind==Request::Package) {
             hash.reset();
-            if (!file.open(QIODevice::WriteOnly)) return setPhase("prepareFailed");
+            if (!file.open(QIODevice::WriteOnly)) return prepareFailed("disk",file.errorString());
         }
         return request(kind);
     }
@@ -451,29 +493,50 @@ void Updates::offer(bool complete)
 void Updates::finish(Request kind)
 {
     if (kind==Request::Release) {
-        if (buffer.size()>maxReleaseData) return failed(kind);
+        if (buffer.size()>maxReleaseData) return failed(kind,"size");
         const auto document = QJsonDocument::fromJson(buffer);
-        const auto releases = includePreviews ? document.array() : QJsonArray{document.object()};
+        if (listing ? !document.isArray() : !document.isObject()) return failed(kind,"invalid");
+        const auto releases = listing ? document.array() : QJsonArray{document.object()};
         Version best;
         QJsonObject json;
+        QString excluded, invalidTag;
+        bool malformed = false;
         for (const auto& entry : releases) {
             const auto item = entry.toObject();
             const auto label = item["tag_name"].toString();
-            if ((!partialTag.isEmpty() && label!=partialTag) || item["draft"].toBool(false) ||
-                (item.contains("draft") && !item["draft"].isBool()) ||
-                (item.contains("prerelease") && !item["prerelease"].isBool())) continue;
+            if (item["draft"].toBool() || (!partialTag.isEmpty() && label!=partialTag)) continue;
+            if (label.isEmpty() || (item.contains("draft") && !item["draft"].isBool()) ||
+                (item.contains("prerelease") && !item["prerelease"].isBool())) {
+                malformed = true;
+                continue;
+            }
             const auto version = Version::parse(label);
-            if (version.text.isEmpty()) continue;
+            if (version.text.isEmpty()) {
+                if (invalidTag.isEmpty()) invalidTag = label.simplified().left(48);
+                continue;
+            }
             const bool isPreview = item["prerelease"].toBool() || !version.suffix.isEmpty();
-            if (isPreview && !includePreviews) continue;
+            if (isPreview && !includePreviews) {
+                if (excluded.isEmpty()) excluded = label;
+                continue;
+            }
             if (!json.isEmpty() && !(best<version)) continue;
             json = item;
             best = version;
             preview = isPreview;
         }
-        if (json.isEmpty()) return failed(kind);
+        if (json.isEmpty()) {
+            // Gitee /latest can be a preview even when a stable release exists.
+            if (!listing && !sources.at(source).github && (!excluded.isEmpty() || !invalidTag.isEmpty())) {
+                listing = true;
+                return request(kind);
+            }
+            if (!excluded.isEmpty()) return failed(kind,"preview",excluded);
+            if (!invalidTag.isEmpty()) return failed(kind,"tag",invalidTag);
+            return failed(kind,malformed ? "invalid" : "empty");
+        }
         const auto candidate = json["tag_name"].toString();
-        const auto newer = Version::parse(QStringLiteral(DROP_VERSION))<best;
+        const auto current = Version::parse(QStringLiteral(DROP_VERSION));
         const auto name = package.contains("%1") ? package.arg(best.text) : package;
         bool binary = false, digest = false, signature = key.isEmpty();
         for (const auto& item : json["assets"].toArray()) {
@@ -483,13 +546,16 @@ void Updates::finish(Request kind)
             if (asset==name+".sha256.sig") signature = true;
         }
         const bool complete = binary && digest && signature;
-        if (!partialTag.isEmpty() && (candidate!=partialTag || !complete)) return failed(kind);
-        if (!newer) return setPhase("current");
+        if (!partialTag.isEmpty() && (candidate!=partialTag || !complete)) return failed(kind,"missing");
+        if (!(current<best)) {
+            published = candidate;
+            return setPhase(best<current ? "ahead" : "current");
+        }
         if (!complete && source+1<sources.size()) {
             partialTag = candidate;
             partialPreview = preview;
             partialNotes = json["body"].toString().trimmed().left(8192);
-            return failed(kind);
+            return failed(kind,"missing");
         }
         tag = candidate;
         notes = json["body"].toString().trimmed().left(8192);
@@ -499,20 +565,21 @@ void Updates::finish(Request kind)
         const auto name = QFileInfo(file).fileName().toUtf8();
         if (buffer.size()>4096 || buffer.size()<65 || buffer[64]!=' ' ||
             QByteArray::fromHex(buffer.left(64)).toHex()!=buffer.left(64).toLower() ||
-            buffer.mid(64).trimmed()!=name) return failed(kind);
+            buffer.mid(64).trimmed()!=name) return failed(kind,"checksum");
         checksum = buffer;
         if (!key.isEmpty()) return request(Request::Signature);
     }
     if (kind==Request::Signature && !validSignature(key,buffer,tag.toUtf8()+'\n'+checksum))
-        return failed(kind);
+        return failed(kind,"signature");
     if (kind==Request::Package) {
-        const bool ok = file.pos()>0 && file.flush() && hash.result().toHex()==checksum.left(64).toLower();
+        if (!file.flush()) return prepareFailed("disk",file.errorString());
+        const bool ok = file.pos()>0 && hash.result().toHex()==checksum.left(64).toLower();
         file.close();
-        if (!ok) return failed(kind);
+        if (!ok) return failed(kind,"checksum");
         return prepare();
     }
     hash.reset();
-    if (!file.open(QIODevice::WriteOnly)) return setPhase("prepareFailed");
+    if (!file.open(QIODevice::WriteOnly)) return prepareFailed("disk",file.errorString());
     request(Request::Package);
 }
 
@@ -520,11 +587,11 @@ void Updates::prepare()
 {
     if (!portable(package)) return setPhase("ready");
     const auto dir = work->filePath("payload");
-    if (!QDir().mkdir(dir)) return setPhase("prepareFailed");
+    if (!QDir().mkdir(dir)) return prepareFailed("disk");
 #ifdef Q_OS_WIN
     wchar_t system[MAX_PATH];
     const auto n = GetSystemDirectoryW(system,MAX_PATH);
-    if (!n || n>=MAX_PATH) return setPhase("prepareFailed");
+    if (!n || n>=MAX_PATH) return prepareFailed("extract");
     const auto tar = QString::fromWCharArray(system)+"/tar.exe";
     extract.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
         args->flags |= CREATE_NO_WINDOW;
@@ -537,24 +604,57 @@ void Updates::prepare()
     extract.start(tar,{"-xf",file.fileName(),"-C",dir,"--",root+"/"});
 }
 
+qint64 Updates::otherInstance()
+{
+#ifdef Q_OS_WIN
+    // Older versions have no shared instance lock. Check the image path too:
+    // an instance from a separate installation does not hold our binaries.
+    const auto snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+    if (snapshot==INVALID_HANDLE_VALUE) return 0;
+    const QFileInfo app(QCoreApplication::applicationFilePath());
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    qint64 found = 0;
+    for (BOOL ok=Process32FirstW(snapshot,&entry);ok;ok=Process32NextW(snapshot,&entry)) {
+        if (entry.th32ProcessID==GetCurrentProcessId() ||
+            app.fileName().compare(QString::fromWCharArray(entry.szExeFile),Qt::CaseInsensitive)) continue;
+        const auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,entry.th32ProcessID);
+        if (!process) continue;
+        wchar_t path[32768];
+        DWORD length = DWORD(std::size(path));
+        const bool match = QueryFullProcessImageNameW(process,0,path,&length) &&
+            QFileInfo(QString::fromWCharArray(path,length))==app;
+        CloseHandle(process);
+        if (match) {
+            found = entry.th32ProcessID;
+            break;
+        }
+    }
+    CloseHandle(snapshot);
+    return found;
+#else
+    return 0;
+#endif
+}
+
 bool Updates::launch()
 {
     if (phase!="ready") return false;
+    if (const auto pid = otherInstance()) return launchFailed("busy",QString::number(pid));
     if (portable(package)) {
         const auto root = payloadPath(work->path(),package);
         const auto app = QCoreApplication::applicationDirPath();
         QTemporaryFile writable(app+"/.update-XXXXXX");
-        if (!QFileInfo::exists(app+"/qt.conf") || !QFileInfo::exists(app+"/"+helperName()) || !writable.open() ||
-            !QProcess::startDetached(root+"/"+helperName(),
-                {app,QString::number(QCoreApplication::applicationPid()),tag,work->path()},root)) {
-            setPhase("prepareFailed");
-            return false;
-        }
+        if (!QFileInfo::exists(app+"/qt.conf") || !QFileInfo::exists(app+"/"+helperName()))
+            return launchFailed("missing");
+        if (!writable.open()) return launchFailed("disk",writable.errorString());
+        QProcess helper;
+        helper.setProgram(root+"/"+helperName());
+        helper.setArguments({app,QString::number(QCoreApplication::applicationPid()),tag,work->path()});
+        helper.setWorkingDirectory(root);
+        if (!helper.startDetached()) return launchFailed("start",helper.errorString());
     } else {
-        if (!QDesktopServices::openUrl(QUrl::fromLocalFile(file.fileName()))) {
-            setPhase("prepareFailed");
-            return false;
-        }
+        if (!QDesktopServices::openUrl(QUrl::fromLocalFile(file.fileName()))) return launchFailed("start");
         QFile done(work->filePath(".complete"));
         done.open(QIODevice::WriteOnly);
     }

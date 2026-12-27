@@ -30,6 +30,9 @@ QtObject {
     readonly property color accent: target.accent
     readonly property color focus: target.focus
     readonly property color brand: target.brand
+    readonly property color errorText: dark ? "#ffb8ac" : "#98243b"
+    readonly property color errorPanel: dark ? "#46232b" : "#fff0ed"
+    readonly property color errorBorder: dark ? "#c36c70" : "#dc8490"
     readonly property color icon: muted
     readonly property color activeIcon: accent
     component Blend: ColorAnimation { duration: Theme.ms; easing.type: Easing.OutCubic }

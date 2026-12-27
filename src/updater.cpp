@@ -29,12 +29,18 @@ bool waitForExit(qint64 pid)
 #endif
 }
 
-bool runtimeCheck(const QString& program)
+bool runtimeCheck(const QString& program,QString& detail)
 {
     QProcess proc;
     proc.setWorkingDirectory(QFileInfo(program).absolutePath());
     proc.start(program,{"--check-runtime"});
-    return proc.waitForFinished(30000) && proc.exitStatus()==QProcess::NormalExit && !proc.exitCode();
+    if (!proc.waitForFinished(30000) || proc.exitStatus()!=QProcess::NormalExit) {
+        detail = proc.errorString();
+        return false;
+    }
+    if (!proc.exitCode()) return true;
+    detail = QString::number(proc.exitCode());
+    return false;
 }
 }
 
@@ -54,23 +60,42 @@ int main(int argc,char** argv)
     if (!target.isAbsolute() || !work.isAbsolute() || target==payload || !target.exists(name) ||
         !target.exists("qt.conf") || !target.exists(QFileInfo(app.applicationFilePath()).fileName()) ||
         !payload.exists(name) || !payload.canonicalPath().startsWith(work.canonicalPath()+"/payload/")) return 2;
-    QLockFile lock(target.filePath(".riwodrop-update.lock"));
-    if (!waitForExit(args[2].toLongLong()) || !lock.tryLock()) return 3;
-    auto result = drop::InstallResult::Restored;
-    if ((args[3]==DROP_VERSION || args[3]=="v" DROP_VERSION) && work.mkdir("backup")) {
-        result = drop::replaceFiles(payload,target,QDir(work.filePath("backup")),[&] {
-            return runtimeCheck(program);
-        });
-    }
     QSettings settings(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
-    if (result!=drop::InstallResult::Installed) {
+    const auto report = [&](const QString& reason, const QString& detail = {}) {
+        // Keep the boolean for previous versions that restart after rollback.
         settings.setValue("updates/failed",true);
+        settings.setValue("updates/failureReason",reason);
+        settings.setValue("updates/failureDetail",detail);
         settings.sync();
+    };
+    QLockFile lock(target.filePath(".riwodrop-update.lock"));
+    if (!waitForExit(args[2].toLongLong()) || !lock.tryLock()) {
+        report("locked");
+        return 3;
+    }
+    auto result = drop::InstallResult::Restored;
+    if (args[3]!=DROP_VERSION && args[3]!="v" DROP_VERSION) {
+        report("version",args[3]+" / " DROP_VERSION);
+    } else if (!work.mkdir("backup")) {
+        report("disk");
+    } else {
+        QString failedFile, checkError;
+        result = drop::replaceFiles(payload,target,QDir(work.filePath("backup")),[&] {
+            return runtimeCheck(program,checkError);
+        },&failedFile);
+        if (result==drop::InstallResult::RestoreFailed) report("restore",work.filePath("backup"));
+        else if (result!=drop::InstallResult::Installed) {
+            if (!checkError.isEmpty()) report("runtime",checkError);
+            else report("replace",failedFile);
+        }
     }
     // Keep backups available for manual recovery if any file could not be restored.
     if (result==drop::InstallResult::RestoreFailed) return 4;
     lock.unlock();
-    if (!QProcess::startDetached(program,{},target.path())) return 5;
+    if (!QProcess::startDetached(program,{},target.path())) {
+        if (result==drop::InstallResult::Installed) report("restart");
+        return 5;
+    }
     QFile done(work.filePath(".complete"));
     done.open(QIODevice::WriteOnly);
     return result==drop::InstallResult::Installed ? 0 : 6;
