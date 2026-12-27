@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.23)
-project(RiwoDrop VERSION 0.1.1 LANGUAGES CXX)
+project(RiwoDrop VERSION 0.1.0 LANGUAGES CXX)
 
 set(RIWODROP_GITEE_REPO "jin-xiaoqiang/riwo-drop" CACHE STRING "Primary Gitee release repository (owner/repo)")
 set(RIWODROP_GITHUB_REPO "username-nullptr/riwo-drop" CACHE STRING "Trusted GitHub release mirror (owner/repo), empty disables fallback")
