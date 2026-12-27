@@ -3,6 +3,7 @@
 #include <QClipboard>
 #include <QElapsedTimer>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QQuickItem>
@@ -391,6 +392,14 @@ void about()
     ui.settle("qml-about");
     ui.checkCorners(true);
     check(ui.item("appVersion")->property("text").toString()=="v"+versions["app"].toString(),"about version");
+    if (!drop::Updates::repositories().isEmpty()) {
+        auto automatic = ui.item("automaticUpdates");
+        check(automatic->property("checked").toBool(),"automatic check enabled by default");
+        ui.click("automaticUpdates");
+        QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+        check(!automatic->property("checked").toBool() && !prefs.value("updates/automatic",true).toBool(),
+              "update opt-out persisted");
+    }
     auto has = [&](const QString& text) {
         return ui.item("licenseBody")->property("text").toString().contains(text);
     };
@@ -432,6 +441,52 @@ void about()
           ui.item("noticesTitle")->property("text").toString()=="Open-source components and licenses","about in English");
     ui.click("closeAbout");
     QTest::qWait(animationWait);
+    // Show the real update sheet without contacting a release server.
+    auto context = ui.engine.rootContext();
+    const auto updater = context->contextProperty("updater");
+    QVariantMap update{{"version","v0.2.0"},{"source","Gitee"},{"notes","New features\n\n• File sharing\n• Downloads"},
+                       {"phase","available"},{"configured",true},{"portable",true}};
+    const auto render = [&] {
+        context->setContextProperty("updater",QVariantMap{{"automatic",false},{"info",update}});
+        QTest::qWait(50);
+    };
+    render();
+    check(ui.item("updateBadge")->isVisible(),"available update in title bar");
+    ui.menuAction("checkUpdates");
+    ui.settle("qml-updates");
+    check(ui.item("updateAction")->property("text")=="Download update","translated update sheet");
+    update["phase"] = "downloading";
+    update["percent"] = 63;
+    render();
+    check(ui.item("updateStatus")->property("text").toString().endsWith("63%"),"update progress");
+    update["phase"] = "ready";
+    render();
+    check(ui.item("updateAction")->property("text")=="Quit and install","explicit update confirmation");
+    ui.click("closeUpdate");
+    QTest::qWait(animationWait);
+    ui.click("back");
+    ui.window->resize(1080,738);
+    c.setLanguage("zh_CN");
+    c.setTheme("Aurora");
+    update["phase"] = "available";
+    render();
+    QTest::qWait(animationWait);
+    auto model = qobject_cast<drop::Updates*>(updater.value<QObject*>());
+    check(model,"update model");
+    Q_EMIT model->newVersion("v0.2.0");
+    ui.openMenu();
+    ui.settle("qml-update-notice");
+    check(ui.item("checkUpdatesBadge")->isVisible() && ui.item("checkUpdates")->property("badge")=="新版" &&
+          ui.item("updateBadge")->property("text")=="v0.2.0" &&
+          ui.item("toastText")->property("text")=="发现新版本 v0.2.0","background update in both locations");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    ui.click("updateBadge");
+    QTest::qWait(animationWait);
+    check(ui.item("updateAction")->isVisible(),"open update from title badge");
+    ui.click("closeUpdate");
+    QTest::qWait(animationWait);
+    context->setContextProperty("updater",updater);
     check(!ui.warnings && ui.link()==link,"about preserves the session");
 }
 
@@ -467,13 +522,16 @@ void titleMenu()
     check(firstRow.center().x()==center.x() && firstRow.top()>button->mapToScene({0,button->height()}).y() &&
           firstRow.right()<ui.window->width(),"menu centered below trigger and inside window");
     ui.shot("qml-menu");
+    check(!ui.item("updateBadge")->isVisible() && !ui.item("checkUpdatesBadge")->isVisible(),
+          "no version indicators before an update is found");
     QTest::mouseMove(ui.window,firstRow.center().toPoint());
     ui.settle("qml-menu-hover");
     ui.checkCorners(true);
     int y = 0;
-    for (const auto& [name,label] : std::array<std::pair<QString,QString>,4>{{
-        {"preferences","首选项"},{"help","帮助"},{"about","关于"},{"exit","退出"}
+    for (const auto& [name,label] : std::array<std::pair<QString,QString>,5>{{
+        {"preferences","首选项"},{"help","帮助"},{"checkUpdates","检查更新"},{"about","关于"},{"exit","退出"}
     }}) {
+        if (name=="checkUpdates" && drop::Updates::repositories().isEmpty()) continue;
         auto row = ui.item(name);
         const auto top = row->mapToScene({0,0});
         check(row->isVisible() && row->property("text")==label && top.y()>y,"title menu order");

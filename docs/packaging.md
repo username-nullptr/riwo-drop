@@ -22,15 +22,39 @@ cmake --install build --config Release --prefix build/stage
 
 `cmake --install` 只安装文件。要验证该目录，请手动执行[运行时自检](#运行时自检)。CPack 不依赖 `build/stage` 的内容。
 
-| 目标平台 | CPack 生成器 | 1.0 产物 | 配置条件 |
+| 目标平台 | CPack 生成器 | 0.1.0 产物 | 配置条件 |
 | --- | --- | --- | --- |
 | Windows x64 | `ZIP` | `RiwoDrop-Windows-x64.zip` | 默认生成，使用 Release 运行库 |
 | Windows x64 | `NSIS` | `RiwoDrop-Windows-x64.exe` | 配置时找到 `makensis` |
 | Linux x86-64 | `TGZ` | `RiwoDrop-Linux-x86_64.tar.gz` | 默认生成，文件名带目标处理器名称 |
-| Debian / Ubuntu amd64 | `DEB` | `riwodrop_1.0_amd64.deb` | 配置时找到 `dpkg-shlibdeps` |
+| Debian / Ubuntu amd64 | `DEB` | `riwodrop_0.1.0_amd64.deb` | 配置时找到 `dpkg-shlibdeps` |
 | macOS | `DragNDrop` | 包含 `RiwoDrop.app` 的 DMG | 使用 SDK 的 `macdeployqt`，尚未实机验证 |
 
 安装可选打包工具后，保持其所在目录在 PATH 中，重新运行 CMake 配置。若只需一个格式，在 CPack 命令末尾加上生成器名称，例如 Windows 加 `-G ZIP`，Linux 加 `-G TGZ`。
+
+## 发布更新
+
+1. 在 [CMakeLists.txt](../CMakeLists.txt) 中设置三段版本号，按上文构建并运行 CPack。发行标签可用 `v0.1.0`，应用按数字逐段比较，仅提示更高的正式版本。旧版 `1.0` 不会被视为低于 `0.1.0`。
+2. 在 [Gitee](https://gitee.com/jin-xiaoqiang/riwo-drop/releases) 和 [GitHub](https://github.com/username-nullptr/riwo-drop/releases) 以同一标签创建公开正式发行版，填写更新说明。将**同一批文件**上传至两个发行版，保留 CPack 文件名和目录结构。除了 Git 标签，还需在两边分别发布附件。
+3. 每个包都要附上 CPack 生成的同名 `.sha256` 文件。例如 Windows 便携版上传 `RiwoDrop-Windows-x64.zip` 和 `RiwoDrop-Windows-x64.zip.sha256`。校验文件包含 64 位十六进制摘要、空格及原始文件名。另请核对[许可和源码清单](#发布前检查)。
+4. 用安装在独立目录的上一版本手动「检查更新」，验证下载、取消、安装和重启。断开主源后复测备用源。若主仓库没有更新包而镜像有，客户端只接受与主仓库相同的标签。两个仓库都没有公开正式发行版时，检查会提示无法获取发行版。
+
+默认构建信任配置的两个 HTTPS 仓库。SHA-256 可以检查文件完整性，但单独使用时无法识别同一仓库中被一起替换的更新包和摘要。建议在首次对外发布前设置 `-DRIWODROP_UPDATE_KEY=<64位十六进制公钥>`，将 Ed25519 原始公钥编入客户端。私钥由发布者离线保存。已配置公钥的客户端要求每个包另附 `.sha256.sig`，拒绝缺少签名或签名无效的自动安装。
+
+签名内容是实际发行标签的 UTF-8 字节、一个 LF 字节和 `.sha256` 文件原始字节。签名文件为 64 字节二进制。以下示例使用 Bash 和 OpenSSL 3，`SIGNING_KEY` 指向本地 Ed25519 私钥 PEM 文件。
+
+```sh
+set -e
+tag=v0.1.0
+input=$(mktemp)
+trap 'rm -f "$input"' EXIT
+for sum in build/packages/*.sha256; do
+  { printf '%s\n' "$tag"; cat "$sum"; } > "$input"
+  openssl pkeyutl -sign -rawin -inkey "$SIGNING_KEY" -in "$input" -out "$sum.sig"
+done
+```
+
+Windows ZIP 和 Linux TGZ 的 `RiwoUpdater` 从解压后的暂存目录运行，最多等待主进程退出 60 秒。它只替换包中包含的应用文件，备份被覆盖的文件，并对安装结果运行 `--check-runtime`。复制失败或自检失败时尝试回滚。如果恢复也失败，请保留应用缓存 `updates/update-*/backup` 以供手动恢复。NSIS、DEB 和 DMG 由系统安装流程处理。
 
 ## 安装目录与依赖
 
@@ -58,7 +82,7 @@ lib/riwodrop/
 
 可执行文件通过 `$ORIGIN/lib` 加载应用目录中的 Riwo 和 Qt 动态库。`qt.conf` 指向自己的插件目录。Qt 多媒体使用 FFmpeg 后端。系统仍需提供兼容的 glibc、libstdc++、OpenSSL、nghttp2、图形和音频等依赖。
 
-当前 1.0 的 DEB 在 Ubuntu 26.04.1 构建，依赖包括 `libc6 (>= 2.42)` 和 `libstdc++6 (>= 16)`。TGZ 同样受构建环境影响。若要支持更早的发行版，请在计划支持的最旧系统上构建，并到目标系统复测。
+此前 1.0 的 DEB 在 Ubuntu 26.04.1 构建，依赖包括 `libc6 (>= 2.42)` 和 `libstdc++6 (>= 16)`。TGZ 同样受构建环境影响。若要支持更早的发行版，请在计划支持的最旧系统上构建，并到目标系统复测。
 
 ## 运行时自检
 
@@ -100,7 +124,7 @@ if ($check.ExitCode -ne 0) { throw "Riwo Drop runtime check failed ($($check.Exi
   dir=$(mktemp -d) || exit 1
   tar -xzf build/packages/RiwoDrop-Linux-x86_64.tar.gz -C "$dir"
   "$dir/RiwoDrop-Linux-x86_64/bin/RiwoDrop" --check-runtime
-  deb=build/packages/riwodrop_1.0_amd64.deb
+  deb=build/packages/riwodrop_0.1.0_amd64.deb
   dpkg-deb -f "$deb" Depends
   dpkg-deb -x "$deb" "$dir/deb"
   "$dir/deb/usr/bin/RiwoDrop" --check-runtime

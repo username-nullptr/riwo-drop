@@ -80,7 +80,14 @@ int main(int argc, char** argv)
         QObject::connect(&tray,&QSystemTrayIcon::activated,window,[restore](auto reason) {
             if (reason==QSystemTrayIcon::Trigger || reason==QSystemTrayIcon::DoubleClick) restore();
         });
-        QObject::connect(&tray,&QSystemTrayIcon::messageClicked,window,restore);
+        QObject::connect(&controller,&drop::Controller::updateAvailable,&tray,[&](const QString& message) {
+            if ((!window->isVisible() || window->visibility()==QWindow::Minimized) && QSystemTrayIcon::supportsMessages())
+                tray.showMessage(app.applicationDisplayName(),message,QSystemTrayIcon::Information);
+        });
+        QObject::connect(&tray,&QSystemTrayIcon::messageClicked,window,[window,restore] {
+            restore();
+            QMetaObject::invokeMethod(window,"showAvailableUpdate");
+        });
         menu.attach(tray);
         tray.show();
     }
@@ -90,5 +97,6 @@ int main(int argc, char** argv)
         if (file.isFile()) files.append(QUrl::fromLocalFile(file.absoluteFilePath()));
     }
     controller.addFiles(files);
+    controller.startUpdates();
     return app.exec();
 }

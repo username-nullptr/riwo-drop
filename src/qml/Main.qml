@@ -186,6 +186,9 @@ ApplicationWindow {
         toastText.text = message
         toastAnimation.restart()
     }
+    function showAvailableUpdate() {
+        if (updater.info.version && !updateSheet.visible) updateSheet.open()
+    }
     function confirm(title, message, action, callback, showAbout = false) {
         prompt.showAbout = showAbout
         prompt.heading = title
@@ -292,6 +295,10 @@ ApplicationWindow {
             sharePanel.chooseNetwork()
         }
         function onNotice(text) { root.showNotice(text) }
+        function onUpdateAvailable(message) {
+            if (root.visible && root.visibility!==Window.Minimized && !updateSheet.visible)
+                root.showNotice(message)
+        }
     }
     Connections {
         target: downloads
@@ -307,6 +314,10 @@ ApplicationWindow {
         onPreferences: root.settingsOpen = true
         onHelp: root.help()
         onAbout: about.open()
+        onUpdatesRequested: {
+            if (!updater.info.version) updater.check()
+            updateSheet.open()
+        }
         onExitRequested: root.requestExit()
         onMinimizeRequested: root.minimizeToTaskbar()
         onToggleMaximized: root.toggleMaximized()
@@ -426,6 +437,7 @@ ApplicationWindow {
         }
     }
     AboutSheet { id: about }
+    UpdateSheet { id: updateSheet }
     Sheet {
         id: conflictDialog
         objectName: "downloadConflict"
@@ -655,6 +667,7 @@ ApplicationWindow {
         color: Theme.ink
         UiText {
             id: toastText; anchors.centerIn: parent
+            objectName: "toastText"
             width: parent.width-36; elide: Text.ElideMiddle
             color: Theme.panel
         }

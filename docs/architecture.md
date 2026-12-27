@@ -12,6 +12,9 @@ flowchart LR
     C <--> R["Relay 文件服务"]
     C <--> N["NearbyCatalog 清单"]
     C <--> D["Downloads 下载队列"]
+    C <--> A["Updates 更新检查与下载"]
+    A -->|HTTPS| Releases["Gitee / GitHub Releases"]
+    A -->|便携版确认安装| Updater["RiwoUpdater"]
     C --> P["Preview 预览"]
     N <--> U["Nearby 设备发现"]
     U <-->|UDP| Peer["其他桌面客户端"]
@@ -28,6 +31,7 @@ flowchart LR
 | 添加文件、网页上传、过期 | [relay.h](../src/relay.h)、[relay.cpp](../src/relay.cpp) | 管理会话、快照、所有权、有效期和 HTTP 响应 |
 | 网卡变化、发现、清单 | [nearby.cpp](../src/nearby.cpp)、[nearbycatalog.cpp](../src/nearbycatalog.cpp) | 选择直连接口，发现设备，合并刷新，处理离线与撤销 |
 | 并发、续传、历史 | [downloads.cpp](../src/downloads.cpp)、[remote.h](../src/remote.h) | 调度工作线程，处理文件冲突和校验，跟踪已保存文件 |
+| 软件更新 | [updates.cpp](../src/updates.cpp)、[UpdateSheet.qml](../src/qml/UpdateSheet.qml)、[updater.cpp](../src/updater.cpp)、[updatefiles.cpp](../src/updatefiles.cpp) | 匿名查询发行版，校验下载，确认退出后替换便携版文件、自检及回滚 |
 | TLS、代理、限速 | [tls.cpp](../src/tls.cpp)、[network.cpp](../src/network.cpp) | 生成会话证书，校验证书指纹，配置连接和共享带宽 |
 | 预览与便签 | [preview.cpp](../src/preview.cpp)、[PreviewSheet.qml](../src/qml/PreviewSheet.qml)、[VideoPreview.qml](../src/qml/VideoPreview.qml) | 解析或按需加载内容，控制播放和编辑 |
 | 手机与浏览器 | [receive.html](../src/receive.html) | 管理网页身份、分片、缓存、上传、下载和页面恢复 |

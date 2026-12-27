@@ -53,6 +53,10 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <source>Qt 第三方声明</source>
         <translation>Qt üçüncü taraf bildirimleri</translation>
     </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Güncellemeleri otomatik denetle</translation>
+    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -956,6 +960,14 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <source>App 分享中 · %1 个地址</source>
         <translation>Uygulamada paylaşım · %1 IP</translation>
     </message>
+    <message>
+        <source>检查更新</source>
+        <translation>Güncellemeleri denetle</translation>
+    </message>
+    <message>
+        <source>新版</source>
+        <translation>Yeni</translation>
+    </message>
 </context>
 <context>
     <name>Tray</name>
@@ -966,6 +978,73 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>退出</source>
         <translation>Çıkış</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateSheet</name>
+    <message>
+        <source>发现新版本 %1</source>
+        <translation>%1 sürümü mevcut</translation>
+    </message>
+    <message>
+        <source>正在检查更新…</source>
+        <translation>Güncellemeler denetleniyor…</translation>
+    </message>
+    <message>
+        <source>已是最新版本</source>
+        <translation>En son sürümü kullanıyorsunuz</translation>
+    </message>
+    <message>
+        <source>未能获取正式发行版，请稍后重试。</source>
+        <translation>Kararlı sürüm alınamadı. Daha sonra tekrar deneyin.</translation>
+    </message>
+    <message>
+        <source>缺少适用的更新包或校验文件，请查看发行页。</source>
+        <translation>Paket veya doğrulama dosyası eksik. Sürüm sayfasına bakın.</translation>
+    </message>
+    <message>
+        <source>下载或校验失败，未安装更新。</source>
+        <translation>İndirme veya doğrulama başarısız. Güncelleme yüklenmedi.</translation>
+    </message>
+    <message>
+        <source>无法准备安装，请查看发行页。</source>
+        <translation>Kurulum hazırlanamadı. Sürüm sayfasına bakın.</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>İndiriliyor ve doğrulanıyor…</translation>
+    </message>
+    <message>
+        <source>正在解压…</source>
+        <translation>Dosyalar çıkarılıyor…</translation>
+    </message>
+    <message>
+        <source>请停止分享并暂停下载后再安装。</source>
+        <translation>Kurulumdan önce paylaşımı durdurun ve indirmeleri duraklatın.</translation>
+    </message>
+    <message>
+        <source>安装后将重新启动 Riwo Drop。</source>
+        <translation>Kurulumdan sonra Riwo Drop yeniden başlayacak.</translation>
+    </message>
+    <message>
+        <source>将退出 Riwo Drop 并打开安装包。</source>
+        <translation>Riwo Drop kapanacak ve yükleyici açılacak.</translation>
+    </message>
+    <message>
+        <source>发行页</source>
+        <translation>Sürüm sayfası</translation>
+    </message>
+    <message>
+        <source>跳过此版本</source>
+        <translation>Bu sürümü atla</translation>
+    </message>
+    <message>
+        <source>退出并安装</source>
+        <translation>Çık ve yükle</translation>
+    </message>
+    <message>
+        <source>下载更新</source>
+        <translation>Güncellemeyi indir</translation>
     </message>
 </context>
 <context>
@@ -1079,6 +1158,10 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>已另存到 %1</source>
         <translation>%1 konumuna kaydedildi</translation>
+    </message>
+    <message>
+        <source>安装更新失败，请查看发行页。</source>
+        <translation>Güncelleme başarısız. Sürüm sayfasına bakın.</translation>
     </message>
 </context>
 <context>

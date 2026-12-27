@@ -52,6 +52,10 @@
         <source>Qt 第三方声明</source>
         <translation>Qt のサードパーティ通知</translation>
     </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>更新を自動的に確認</translation>
+    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -955,6 +959,14 @@
         <source>App 分享中 · %1 个地址</source>
         <translation>アプリで共有中 · %1 アドレス</translation>
     </message>
+    <message>
+        <source>检查更新</source>
+        <translation>更新を確認</translation>
+    </message>
+    <message>
+        <source>新版</source>
+        <translation>新版</translation>
+    </message>
 </context>
 <context>
     <name>Tray</name>
@@ -965,6 +977,73 @@
     <message>
         <source>退出</source>
         <translation>終了</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateSheet</name>
+    <message>
+        <source>发现新版本 %1</source>
+        <translation>新しいバージョン %1</translation>
+    </message>
+    <message>
+        <source>正在检查更新…</source>
+        <translation>更新を確認中…</translation>
+    </message>
+    <message>
+        <source>已是最新版本</source>
+        <translation>最新版です</translation>
+    </message>
+    <message>
+        <source>未能获取正式发行版，请稍后重试。</source>
+        <translation>正式版を取得できません。後でもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>缺少适用的更新包或校验文件，请查看发行页。</source>
+        <translation>更新パッケージまたは検証ファイルがありません。リリースページをご確認ください。</translation>
+    </message>
+    <message>
+        <source>下载或校验失败，未安装更新。</source>
+        <translation>ダウンロードまたは検証に失敗したため、更新しませんでした。</translation>
+    </message>
+    <message>
+        <source>无法准备安装，请查看发行页。</source>
+        <translation>インストールを準備できません。リリースページをご確認ください。</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>ダウンロードして検証中…</translation>
+    </message>
+    <message>
+        <source>正在解压…</source>
+        <translation>展開中…</translation>
+    </message>
+    <message>
+        <source>请停止分享并暂停下载后再安装。</source>
+        <translation>共有を停止し、ダウンロードを一時停止してからインストールしてください。</translation>
+    </message>
+    <message>
+        <source>安装后将重新启动 Riwo Drop。</source>
+        <translation>インストール後に Riwo Drop を再起動します。</translation>
+    </message>
+    <message>
+        <source>将退出 Riwo Drop 并打开安装包。</source>
+        <translation>Riwo Drop を終了し、インストーラーを開きます。</translation>
+    </message>
+    <message>
+        <source>发行页</source>
+        <translation>リリースページ</translation>
+    </message>
+    <message>
+        <source>跳过此版本</source>
+        <translation>このバージョンをスキップ</translation>
+    </message>
+    <message>
+        <source>退出并安装</source>
+        <translation>終了してインストール</translation>
+    </message>
+    <message>
+        <source>下载更新</source>
+        <translation>更新をダウンロード</translation>
     </message>
 </context>
 <context>
@@ -1078,6 +1157,10 @@
     <message>
         <source>已另存到 %1</source>
         <translation>%1 に保存しました</translation>
+    </message>
+    <message>
+        <source>安装更新失败，请查看发行页。</source>
+        <translation>更新に失敗しました。リリースページをご確認ください。</translation>
     </message>
 </context>
 <context>

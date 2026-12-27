@@ -53,6 +53,10 @@
         <source>Qt 第三方声明</source>
         <translation>Qt 第三方聲明</translation>
     </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>自動檢查更新</translation>
+    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -956,6 +960,14 @@
         <source>App 分享中 · %1 个地址</source>
         <translation>App 分享中 · %1 個位址</translation>
     </message>
+    <message>
+        <source>检查更新</source>
+        <translation>檢查更新</translation>
+    </message>
+    <message>
+        <source>新版</source>
+        <translation>新版</translation>
+    </message>
 </context>
 <context>
     <name>Tray</name>
@@ -966,6 +978,73 @@
     <message>
         <source>退出</source>
         <translation>結束</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateSheet</name>
+    <message>
+        <source>发现新版本 %1</source>
+        <translation>有新版本 %1</translation>
+    </message>
+    <message>
+        <source>正在检查更新…</source>
+        <translation>正在檢查更新…</translation>
+    </message>
+    <message>
+        <source>已是最新版本</source>
+        <translation>已是最新版本</translation>
+    </message>
+    <message>
+        <source>未能获取正式发行版，请稍后重试。</source>
+        <translation>無法取得正式版，請稍後再試。</translation>
+    </message>
+    <message>
+        <source>缺少适用的更新包或校验文件，请查看发行页。</source>
+        <translation>缺少適用的更新套件或驗證檔，請查看發行頁面。</translation>
+    </message>
+    <message>
+        <source>下载或校验失败，未安装更新。</source>
+        <translation>下載或驗證失敗，未安裝更新。</translation>
+    </message>
+    <message>
+        <source>无法准备安装，请查看发行页。</source>
+        <translation>無法準備安裝，請查看發行頁面。</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>正在下載並驗證…</translation>
+    </message>
+    <message>
+        <source>正在解压…</source>
+        <translation>正在解壓縮…</translation>
+    </message>
+    <message>
+        <source>请停止分享并暂停下载后再安装。</source>
+        <translation>請停止分享並暫停下載後再安裝。</translation>
+    </message>
+    <message>
+        <source>安装后将重新启动 Riwo Drop。</source>
+        <translation>安裝後將重新啟動 Riwo Drop。</translation>
+    </message>
+    <message>
+        <source>将退出 Riwo Drop 并打开安装包。</source>
+        <translation>將結束 Riwo Drop 並開啟安裝程式。</translation>
+    </message>
+    <message>
+        <source>发行页</source>
+        <translation>發行頁面</translation>
+    </message>
+    <message>
+        <source>跳过此版本</source>
+        <translation>略過此版本</translation>
+    </message>
+    <message>
+        <source>退出并安装</source>
+        <translation>結束並安裝</translation>
+    </message>
+    <message>
+        <source>下载更新</source>
+        <translation>下載更新</translation>
     </message>
 </context>
 <context>
@@ -1079,6 +1158,10 @@
     <message>
         <source>已另存到 %1</source>
         <translation>已另存至 %1</translation>
+    </message>
+    <message>
+        <source>安装更新失败，请查看发行页。</source>
+        <translation>安裝更新失敗，請查看發行頁面。</translation>
     </message>
 </context>
 <context>

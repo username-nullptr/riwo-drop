@@ -114,6 +114,9 @@ ctest --test-dir build-joint -C Release --output-on-failure
 | --- | --- | --- |
 | `RIWO_SOURCE` | 空，查找已安装的 Riwo | 联合开发时传入源码根目录 |
 | `RIWODROP_TESTS` | `ON` | 仅构建程序且不需要 Qt Test 时关闭 |
+| `RIWODROP_GITEE_REPO` | `jin-xiaoqiang/riwo-drop` | 主发行仓库，留空禁用 |
+| `RIWODROP_GITHUB_REPO` | `username-nullptr/riwo-drop` | 备用发行仓库，留空禁用 |
+| `RIWODROP_UPDATE_KEY` | 空 | 配置受信任的 Ed25519 公钥后，客户端将强制[验证更新签名](packaging.md#发布更新) |
 
 单独构建应用可运行 `cmake --build build --config Release --target RiwoDrop`。完整测试前应先构建所有目标。
 

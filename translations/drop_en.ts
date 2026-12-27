@@ -52,6 +52,10 @@
         <source>Qt 第三方声明</source>
         <translation>Qt third-party notices</translation>
     </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Check for updates automatically</translation>
+    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -955,6 +959,14 @@
         <source>App 分享中 · %1 个地址</source>
         <translation>App sharing · %1 IPs</translation>
     </message>
+    <message>
+        <source>检查更新</source>
+        <translation>Check for updates</translation>
+    </message>
+    <message>
+        <source>新版</source>
+        <translation>New</translation>
+    </message>
 </context>
 <context>
     <name>Tray</name>
@@ -965,6 +977,73 @@
     <message>
         <source>退出</source>
         <translation>Quit</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateSheet</name>
+    <message>
+        <source>发现新版本 %1</source>
+        <translation>Version %1 is available</translation>
+    </message>
+    <message>
+        <source>正在检查更新…</source>
+        <translation>Checking for updates…</translation>
+    </message>
+    <message>
+        <source>已是最新版本</source>
+        <translation>You’re up to date</translation>
+    </message>
+    <message>
+        <source>未能获取正式发行版，请稍后重试。</source>
+        <translation>Couldn’t fetch the latest stable release. Try again later.</translation>
+    </message>
+    <message>
+        <source>缺少适用的更新包或校验文件，请查看发行页。</source>
+        <translation>No matching package or verification file. See the release page.</translation>
+    </message>
+    <message>
+        <source>下载或校验失败，未安装更新。</source>
+        <translation>Download or verification failed. The update wasn’t installed.</translation>
+    </message>
+    <message>
+        <source>无法准备安装，请查看发行页。</source>
+        <translation>Couldn’t prepare the installation. See the release page.</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>Downloading and verifying…</translation>
+    </message>
+    <message>
+        <source>正在解压…</source>
+        <translation>Extracting…</translation>
+    </message>
+    <message>
+        <source>请停止分享并暂停下载后再安装。</source>
+        <translation>Stop sharing and pause downloads before installing.</translation>
+    </message>
+    <message>
+        <source>安装后将重新启动 Riwo Drop。</source>
+        <translation>Riwo Drop will restart after installation.</translation>
+    </message>
+    <message>
+        <source>将退出 Riwo Drop 并打开安装包。</source>
+        <translation>Riwo Drop will quit and open the installer.</translation>
+    </message>
+    <message>
+        <source>发行页</source>
+        <translation>Release page</translation>
+    </message>
+    <message>
+        <source>跳过此版本</source>
+        <translation>Skip this version</translation>
+    </message>
+    <message>
+        <source>退出并安装</source>
+        <translation>Quit and install</translation>
+    </message>
+    <message>
+        <source>下载更新</source>
+        <translation>Download update</translation>
     </message>
 </context>
 <context>
@@ -1078,6 +1157,10 @@
     <message>
         <source>已另存到 %1</source>
         <translation>Saved to %1</translation>
+    </message>
+    <message>
+        <source>安装更新失败，请查看发行页。</source>
+        <translation>Update failed. See the release page.</translation>
     </message>
 </context>
 <context>

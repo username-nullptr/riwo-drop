@@ -1,5 +1,18 @@
 cmake_minimum_required(VERSION 3.23)
-project(RiwoDrop VERSION 1.0 LANGUAGES CXX)
+project(RiwoDrop VERSION 0.1.0 LANGUAGES CXX)
+
+set(RIWODROP_GITEE_REPO "jin-xiaoqiang/riwo-drop" CACHE STRING "Primary Gitee release repository (owner/repo)")
+set(RIWODROP_GITHUB_REPO "username-nullptr/riwo-drop" CACHE STRING "Trusted GitHub release mirror (owner/repo), empty disables fallback")
+foreach(repo IN ITEMS RIWODROP_GITEE_REPO RIWODROP_GITHUB_REPO)
+    if(NOT "${${repo}}" STREQUAL "" AND NOT "${${repo}}" MATCHES "^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$")
+        message(FATAL_ERROR "${repo} must be owner/repo or empty")
+    endif()
+endforeach()
+set(RIWODROP_UPDATE_KEY "" CACHE STRING "Optional pinned Ed25519 update public key (64 hex characters)")
+string(LENGTH "${RIWODROP_UPDATE_KEY}" key_length)
+if(NOT key_length EQUAL 0 AND (NOT key_length EQUAL 64 OR NOT RIWODROP_UPDATE_KEY MATCHES "^[0-9a-fA-F]+$"))
+    message(FATAL_ERROR "RIWODROP_UPDATE_KEY must be the 32-byte Ed25519 public key in hex")
+endif()
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 Network WebSockets Widgets LinguistTools Multimedia)
 
@@ -38,7 +51,7 @@ if(MSVC)
     target_compile_definitions(drop PUBLIC _WIN32_WINNT=0x0A00 NOMINMAX)
 endif()
 qt_add_resources(drop "receiver" PREFIX "/" BASE "src" FILES src/receive.html)
-add_library(drop_ui STATIC src/controller.cpp src/downloads.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
+add_library(drop_ui STATIC src/controller.cpp src/updates.cpp src/downloads.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
     src/art.cpp src/scenery.cpp vendor/qrcodegen.cpp)
 set(drop_qml
     src/qml/Main.qml src/qml/TopBar.qml src/qml/Hero.qml src/qml/FilePane.qml
@@ -49,8 +62,10 @@ set(drop_qml
     src/qml/ListPopup.qml src/qml/ListOption.qml src/qml/HoverFill.qml
     src/qml/DesktopList.qml src/qml/DesktopScrollView.qml src/qml/ScrollInput.qml src/qml/OverlayScrollBar.qml
     src/qml/Card.qml src/qml/Sheet.qml src/qml/AboutSheet.qml src/qml/PreviewSheet.qml
-    src/qml/VideoPreview.qml)
+    src/qml/VideoPreview.qml src/qml/UpdateSheet.qml)
 target_compile_definitions(drop_ui PRIVATE DROP_VERSION="${PROJECT_VERSION}")
+set_source_files_properties(src/updates.cpp PROPERTIES COMPILE_DEFINITIONS
+    "DROP_GITEE=\"${RIWODROP_GITEE_REPO}\";DROP_GITHUB=\"${RIWODROP_GITHUB_REPO}\";DROP_UPDATE_KEY=\"${RIWODROP_UPDATE_KEY}\";DROP_PROCESSOR=\"${CMAKE_SYSTEM_PROCESSOR}\"")
 qt_add_resources(drop_ui "notices" PREFIX "/licenses" BASE "licenses" FILES
     licenses/Riwo.txt licenses/Asio.txt licenses/Nayuki.txt
     licenses/LGPL-3.0-only.txt licenses/GPL-3.0-only.txt licenses/Qt-ThirdParty.txt)
@@ -72,6 +87,13 @@ target_include_directories(drop_ui PRIVATE vendor)
 target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::WebSockets)
 qt_add_executable(RiwoDrop WIN32 src/main.cpp src/traymenu.cpp)
 target_link_libraries(RiwoDrop PRIVATE drop_ui Qt6::Widgets Qt6::Multimedia)
+if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    qt_add_executable(RiwoUpdater WIN32 src/updater.cpp src/updatefiles.cpp)
+    target_link_libraries(RiwoUpdater PRIVATE Qt6::Core)
+    target_compile_features(RiwoUpdater PRIVATE cxx_std_20)
+    target_compile_definitions(RiwoUpdater PRIVATE DROP_VERSION="${PROJECT_VERSION}")
+    add_dependencies(RiwoDrop RiwoUpdater)
+endif()
 if(WIN32)
     target_link_libraries(drop_ui PRIVATE comctl32 iphlpapi)
     # All executables link drop and share one runtime directory. Refresh DLLs
@@ -160,6 +182,11 @@ if(RIWODROP_TESTS)
     add_executable(download_test test/download_test.cpp)
     target_link_libraries(download_test PRIVATE drop_ui Qt6::Test)
     add_test(NAME download COMMAND download_test)
+    add_executable(update_test test/update_test.cpp src/updatefiles.cpp)
+    target_link_libraries(update_test PRIVATE drop_ui Qt6::Test)
+    target_compile_definitions(update_test PRIVATE DROP_VERSION="${PROJECT_VERSION}")
+    add_test(NAME updates COMMAND update_test)
+    set_tests_properties(updates PROPERTIES TIMEOUT 45)
     set_tests_properties(relay desktop download_ui preview menu tray nearby catalog download about themes languages mobile_themes selection scrolling list_motion preferences PROPERTIES TIMEOUT 45)
 endif()
 

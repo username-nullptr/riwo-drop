@@ -2,6 +2,7 @@
 #include "nearbycatalog.h"
 #include "downloads.h"
 #include "relay.h"
+#include "updates.h"
 #include <QSettings>
 #include <QTimer>
 #include <QTranslator>
@@ -37,6 +38,8 @@ class Controller final : public QObject {
 public:
     explicit Controller(nearby::Config network = {}, QSettings* loginItems = nullptr);
     void load(QQmlApplicationEngine&);
+    void startUpdates();
+    Q_INVOKABLE void installUpdate();
     Remote previewSource(const QString& key, const QString& savedPath) const;
     Downloads downloads;
     int speedLimit() const { return limit; }
@@ -103,6 +106,7 @@ Q_SIGNALS:
     void historyChanged();
     void tick();
     void notice(QString text);
+    void updateAvailable(QString message);
     void noteSaved(QString id, bool ok);
     void tabRequested(int index);
     void networkRequested();
@@ -127,6 +131,7 @@ private:
     QString locale, systemLanguage, closing, themeName;
     int minutes = 30;
     NetworkOptions options;
+    Updates updates{prefs,options};
     std::shared_ptr<Bandwidth> outgoingLimit = std::make_shared<Bandwidth>();
     int limit = 0;
     bool secure = false;

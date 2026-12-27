@@ -1,4 +1,4 @@
-Riwo Drop 1.0 for Windows | Qt 6.5.2
+Riwo Drop for Windows | Qt 6.5.2
 
 This release dynamically links Qt under the GNU Lesser General Public
 License, version 3 (LGPLv3). Copyright (C) 2023 The Qt Company Ltd and

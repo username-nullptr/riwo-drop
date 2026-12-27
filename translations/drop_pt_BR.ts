@@ -53,6 +53,10 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <source>Qt 第三方声明</source>
         <translation>Avisos de terceiros do Qt</translation>
     </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Verificar atualizações automaticamente</translation>
+    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -956,6 +960,14 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <source>App 分享中 · %1 个地址</source>
         <translation>Compartilhando pelo app · %1 IPs</translation>
     </message>
+    <message>
+        <source>检查更新</source>
+        <translation>Verificar atualizações</translation>
+    </message>
+    <message>
+        <source>新版</source>
+        <translation>Nova</translation>
+    </message>
 </context>
 <context>
     <name>Tray</name>
@@ -966,6 +978,73 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>退出</source>
         <translation>Sair</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateSheet</name>
+    <message>
+        <source>发现新版本 %1</source>
+        <translation>Versão %1 disponível</translation>
+    </message>
+    <message>
+        <source>正在检查更新…</source>
+        <translation>Verificando atualizações…</translation>
+    </message>
+    <message>
+        <source>已是最新版本</source>
+        <translation>Você está na versão mais recente</translation>
+    </message>
+    <message>
+        <source>未能获取正式发行版，请稍后重试。</source>
+        <translation>Não foi possível obter a versão estável. Tente mais tarde.</translation>
+    </message>
+    <message>
+        <source>缺少适用的更新包或校验文件，请查看发行页。</source>
+        <translation>Falta o pacote ou o arquivo de verificação. Veja a página da versão.</translation>
+    </message>
+    <message>
+        <source>下载或校验失败，未安装更新。</source>
+        <translation>Falha ao baixar ou verificar. A atualização não foi instalada.</translation>
+    </message>
+    <message>
+        <source>无法准备安装，请查看发行页。</source>
+        <translation>Não foi possível preparar a instalação. Veja a página da versão.</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>Baixando e verificando…</translation>
+    </message>
+    <message>
+        <source>正在解压…</source>
+        <translation>Extraindo…</translation>
+    </message>
+    <message>
+        <source>请停止分享并暂停下载后再安装。</source>
+        <translation>Pare de compartilhar e pause os downloads antes de instalar.</translation>
+    </message>
+    <message>
+        <source>安装后将重新启动 Riwo Drop。</source>
+        <translation>O Riwo Drop será reiniciado após a instalação.</translation>
+    </message>
+    <message>
+        <source>将退出 Riwo Drop 并打开安装包。</source>
+        <translation>O Riwo Drop será fechado e o instalador será aberto.</translation>
+    </message>
+    <message>
+        <source>发行页</source>
+        <translation>Ver versão</translation>
+    </message>
+    <message>
+        <source>跳过此版本</source>
+        <translation>Pular esta versão</translation>
+    </message>
+    <message>
+        <source>退出并安装</source>
+        <translation>Sair e instalar</translation>
+    </message>
+    <message>
+        <source>下载更新</source>
+        <translation>Baixar atualização</translation>
     </message>
 </context>
 <context>
@@ -1079,6 +1158,10 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>已另存到 %1</source>
         <translation>Salvo em %1</translation>
+    </message>
+    <message>
+        <source>安装更新失败，请查看发行页。</source>
+        <translation>Falha ao atualizar. Veja a página da versão.</translation>
     </message>
 </context>
 <context>

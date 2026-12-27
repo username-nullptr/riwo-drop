@@ -5,7 +5,7 @@ import QtQuick.Layouts
 Sheet {
     id: sheet
     objectName: "aboutSheet"
-    width: 664; height: 560
+    width: 664; height: 592
     property int entry: 0
     property bool reading: false
     property string documentName: ""
@@ -107,6 +107,14 @@ Sheet {
                             color: Theme.text; wrapMode: Text.Wrap; lineHeight: 1.18
                         }
                     }
+                }
+                AppSwitch {
+                    objectName: "automaticUpdates"
+                    visible: updater.info.configured
+                    Layout.fillWidth: true
+                    text: qsTr("自动检查更新")
+                    checked: updater.automatic
+                    onClicked: updater.automatic = !checked
                 }
                 UiText {
                     objectName: "noticesTitle"

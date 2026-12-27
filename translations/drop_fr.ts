@@ -53,6 +53,10 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <source>Qt 第三方声明</source>
         <translation>Mentions des tiers de Qt</translation>
     </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Rechercher automatiquement les mises à jour</translation>
+    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -956,6 +960,14 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <source>App 分享中 · %1 个地址</source>
         <translation>Partage dans l’appli · %1 IP</translation>
     </message>
+    <message>
+        <source>检查更新</source>
+        <translation>Rechercher des mises à jour</translation>
+    </message>
+    <message>
+        <source>新版</source>
+        <translation>Nouveau</translation>
+    </message>
 </context>
 <context>
     <name>Tray</name>
@@ -966,6 +978,73 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>退出</source>
         <translation>Quitter</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateSheet</name>
+    <message>
+        <source>发现新版本 %1</source>
+        <translation>Version %1 disponible</translation>
+    </message>
+    <message>
+        <source>正在检查更新…</source>
+        <translation>Recherche de mises à jour…</translation>
+    </message>
+    <message>
+        <source>已是最新版本</source>
+        <translation>Votre version est à jour</translation>
+    </message>
+    <message>
+        <source>未能获取正式发行版，请稍后重试。</source>
+        <translation>Version stable inaccessible. Réessayez plus tard.</translation>
+    </message>
+    <message>
+        <source>缺少适用的更新包或校验文件，请查看发行页。</source>
+        <translation>Paquet ou fichier de vérification manquant. Consultez la page de la version.</translation>
+    </message>
+    <message>
+        <source>下载或校验失败，未安装更新。</source>
+        <translation>Échec du téléchargement ou de la vérification. Mise à jour non installée.</translation>
+    </message>
+    <message>
+        <source>无法准备安装，请查看发行页。</source>
+        <translation>Préparation impossible. Consultez la page de la version.</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>Téléchargement et vérification…</translation>
+    </message>
+    <message>
+        <source>正在解压…</source>
+        <translation>Extraction…</translation>
+    </message>
+    <message>
+        <source>请停止分享并暂停下载后再安装。</source>
+        <translation>Arrêtez le partage et mettez les téléchargements en pause avant l’installation.</translation>
+    </message>
+    <message>
+        <source>安装后将重新启动 Riwo Drop。</source>
+        <translation>Riwo Drop redémarrera après l’installation.</translation>
+    </message>
+    <message>
+        <source>将退出 Riwo Drop 并打开安装包。</source>
+        <translation>Riwo Drop se fermera et le programme d’installation s’ouvrira.</translation>
+    </message>
+    <message>
+        <source>发行页</source>
+        <translation>Voir la version</translation>
+    </message>
+    <message>
+        <source>跳过此版本</source>
+        <translation>Ignorer cette version</translation>
+    </message>
+    <message>
+        <source>退出并安装</source>
+        <translation>Quitter et installer</translation>
+    </message>
+    <message>
+        <source>下载更新</source>
+        <translation>Télécharger la mise à jour</translation>
     </message>
 </context>
 <context>
@@ -1079,6 +1158,10 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>已另存到 %1</source>
         <translation>Enregistré dans %1</translation>
+    </message>
+    <message>
+        <source>安装更新失败，请查看发行页。</source>
+        <translation>Échec de la mise à jour. Consultez la page de la version.</translation>
     </message>
 </context>
 <context>

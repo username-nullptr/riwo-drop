@@ -28,6 +28,7 @@ Rectangle {
     signal preferences()
     signal help()
     signal about()
+    signal updatesRequested()
     signal exitRequested()
     signal minimizeRequested()
     signal toggleMaximized()
@@ -57,6 +58,7 @@ Rectangle {
         id: entry
         required property string glyph
         property string shortcutLabel: ""
+        property string badge: ""
         implicitHeight: 40
         horizontalPadding: 12
         hoverEnabled: true
@@ -78,6 +80,18 @@ Rectangle {
                 visible: !!entry.shortcutLabel
                 text: entry.shortcutLabel; color: Theme.muted; font.pixelSize: 12
             }
+            Rectangle {
+                objectName: entry.objectName+"Badge"
+                visible: !!entry.badge
+                implicitWidth: badgeText.implicitWidth+14; implicitHeight: 21
+                radius: 7; color: Theme.brand
+                UiText {
+                    id: badgeText
+                    anchors.centerIn: parent
+                    text: entry.badge; color: "white"
+                    font.pixelSize: 12; font.weight: Font.DemiBold
+                }
+            }
         }
     }
     RowLayout {
@@ -89,6 +103,14 @@ Rectangle {
         spacing: bar.width<1000 ? 8 : 12
         Image { source: "image://art/logo/"+Theme.mode; Layout.preferredWidth: 39; Layout.preferredHeight: 39 }
         UiText { text: "Riwo Drop"; font.family: "Segoe UI"; font.bold: true; font.pixelSize: 24 }
+        AppButton {
+            objectName: "updateBadge"
+            visible: !!updater.info.version
+            glyph: "Download"; glyphSize: 15; kind: "pale"; textSize: 13
+            text: updater.info.version
+            tip: qsTranslate("UpdateSheet","发现新版本 %1").arg(text)
+            onClicked: bar.updatesRequested()
+        }
         Item { Layout.fillWidth: true }
         RowLayout {
             id: network
@@ -181,7 +203,7 @@ Rectangle {
                 objectName: "appMenu"
                 x: (menuButton.width-width)/2
                 y: menuButton.height + 13
-                width: 208
+                width: Math.max(208,2*Math.ceil(checkUpdates.implicitWidth/2)+2*padding)
                 padding: 7
                 modal: true
                 dim: true
@@ -201,6 +223,16 @@ Rectangle {
                     objectName: "help"
                     text: qsTr("帮助"); glyph: "Help"
                     onTriggered: bar.help()
+                }
+                MenuEntry {
+                    id: checkUpdates
+                    objectName: "checkUpdates"
+                    visible: updater.info.configured
+                    enabled: visible
+                    text: qsTr("检查更新"); glyph: "Rotate"
+                    badge: updater.info.version ? qsTr("新版") : ""
+                    Accessible.name: updater.info.version ? text+" · "+updater.info.version : text
+                    onTriggered: bar.updatesRequested()
                 }
                 MenuEntry {
                     objectName: "about"

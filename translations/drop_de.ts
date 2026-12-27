@@ -53,6 +53,10 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <source>Qt 第三方声明</source>
         <translation>Qt-Drittanbieterhinweise</translation>
     </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Automatisch nach Updates suchen</translation>
+    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -956,6 +960,14 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <source>App 分享中 · %1 个地址</source>
         <translation>App-Freigabe · %1 IPs</translation>
     </message>
+    <message>
+        <source>检查更新</source>
+        <translation>Nach Updates suchen</translation>
+    </message>
+    <message>
+        <source>新版</source>
+        <translation>Neu</translation>
+    </message>
 </context>
 <context>
     <name>Tray</name>
@@ -966,6 +978,73 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>退出</source>
         <translation>Beenden</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateSheet</name>
+    <message>
+        <source>发现新版本 %1</source>
+        <translation>Version %1 verfügbar</translation>
+    </message>
+    <message>
+        <source>正在检查更新…</source>
+        <translation>Suche nach Updates…</translation>
+    </message>
+    <message>
+        <source>已是最新版本</source>
+        <translation>Auf dem neuesten Stand</translation>
+    </message>
+    <message>
+        <source>未能获取正式发行版，请稍后重试。</source>
+        <translation>Stabile Version nicht abrufbar. Später erneut versuchen.</translation>
+    </message>
+    <message>
+        <source>缺少适用的更新包或校验文件，请查看发行页。</source>
+        <translation>Paket oder Prüfdatei fehlt. Siehe Versionsseite.</translation>
+    </message>
+    <message>
+        <source>下载或校验失败，未安装更新。</source>
+        <translation>Download oder Prüfung fehlgeschlagen. Update nicht installiert.</translation>
+    </message>
+    <message>
+        <source>无法准备安装，请查看发行页。</source>
+        <translation>Installation konnte nicht vorbereitet werden. Siehe Versionsseite.</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>Download und Prüfung…</translation>
+    </message>
+    <message>
+        <source>正在解压…</source>
+        <translation>Entpacken…</translation>
+    </message>
+    <message>
+        <source>请停止分享并暂停下载后再安装。</source>
+        <translation>Vor der Installation die Freigabe beenden und Downloads pausieren.</translation>
+    </message>
+    <message>
+        <source>安装后将重新启动 Riwo Drop。</source>
+        <translation>Riwo Drop startet nach der Installation neu.</translation>
+    </message>
+    <message>
+        <source>将退出 Riwo Drop 并打开安装包。</source>
+        <translation>Riwo Drop wird beendet und das Installationsprogramm geöffnet.</translation>
+    </message>
+    <message>
+        <source>发行页</source>
+        <translation>Versionsseite</translation>
+    </message>
+    <message>
+        <source>跳过此版本</source>
+        <translation>Version überspringen</translation>
+    </message>
+    <message>
+        <source>退出并安装</source>
+        <translation>Beenden und installieren</translation>
+    </message>
+    <message>
+        <source>下载更新</source>
+        <translation>Update laden</translation>
     </message>
 </context>
 <context>
@@ -1079,6 +1158,10 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>已另存到 %1</source>
         <translation>Gespeichert unter %1</translation>
+    </message>
+    <message>
+        <source>安装更新失败，请查看发行页。</source>
+        <translation>Update fehlgeschlagen. Siehe Versionsseite.</translation>
     </message>
 </context>
 <context>

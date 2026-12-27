@@ -170,6 +170,9 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
         persist("download/last",downloads.folder().toLocalFile());
     });
     translate();
+    connect(&updates,&Updates::newVersion,this,[this](const QString& version) {
+        Q_EMIT updateAvailable(QCoreApplication::translate("UpdateSheet","发现新版本 %1").arg(version));
+    });
     connect(&clock,&QTimer::timeout,this,&Controller::tick);
     connect(&catalog,&NearbyCatalog::interfacesChecked,this,[this](bool changed) {
         if (changed) Q_EMIT addressesChanged();
@@ -241,6 +244,7 @@ void Controller::load(QQmlApplicationEngine& engine)
     engine.rootContext()->setContextProperty("filePreview",preview);
     engine.rootContext()->setContextProperty("bridge",this);
     engine.rootContext()->setContextProperty("downloads",&downloads);
+    engine.rootContext()->setContextProperty("updater",&updates);
     connect(this,&Controller::languageChanged,&engine,&QQmlEngine::retranslate);
     engine.load(QUrl("qrc:/qml/Main.qml"));
     auto window = qobject_cast<QWindow*>(engine.rootObjects().value(0));
@@ -251,6 +255,25 @@ void Controller::load(QQmlApplicationEngine& engine)
         SetWindowSubclass(reinterpret_cast<HWND>(window->winId()),taskbarCommand,0,
                           reinterpret_cast<DWORD_PTR>(window));
 #endif
+}
+
+void Controller::startUpdates()
+{
+    updates.start();
+    if (prefs.value("updates/failed").toBool()) {
+        prefs.remove("updates/failed");
+        QTimer::singleShot(1000,this,[this] { Q_EMIT notice(tr("安装更新失败，请查看发行页。")); });
+    }
+}
+
+void Controller::installUpdate()
+{
+    const auto progress = downloads.progress();
+    if (state.running() || !restoreAddress.isEmpty() || state.receiving || state.preparing ||
+        progress["busy"].toBool() || progress["waiting"].toBool()) return;
+    // The user chose Quit and install. Do not let the normal close-to-tray
+    // policy keep the process alive while the updater waits for it.
+    if (updates.launch()) QCoreApplication::exit(0);
 }
 
 // Choose the input mode before Qt Quick delivers the press to a Flickable.

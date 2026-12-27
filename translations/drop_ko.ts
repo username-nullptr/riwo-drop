@@ -52,6 +52,10 @@
         <source>Qt 第三方声明</source>
         <translation>Qt 타사 고지 사항</translation>
     </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>자동으로 업데이트 확인</translation>
+    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -955,6 +959,14 @@
         <source>App 分享中 · %1 个地址</source>
         <translation>앱 공유 중 · 주소 %1개</translation>
     </message>
+    <message>
+        <source>检查更新</source>
+        <translation>업데이트 확인</translation>
+    </message>
+    <message>
+        <source>新版</source>
+        <translation>새 버전</translation>
+    </message>
 </context>
 <context>
     <name>Tray</name>
@@ -965,6 +977,73 @@
     <message>
         <source>退出</source>
         <translation>종료</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateSheet</name>
+    <message>
+        <source>发现新版本 %1</source>
+        <translation>새 버전 %1 사용 가능</translation>
+    </message>
+    <message>
+        <source>正在检查更新…</source>
+        <translation>업데이트 확인 중…</translation>
+    </message>
+    <message>
+        <source>已是最新版本</source>
+        <translation>최신 버전입니다</translation>
+    </message>
+    <message>
+        <source>未能获取正式发行版，请稍后重试。</source>
+        <translation>정식 버전을 가져올 수 없습니다. 나중에 다시 시도하세요.</translation>
+    </message>
+    <message>
+        <source>缺少适用的更新包或校验文件，请查看发行页。</source>
+        <translation>업데이트 패키지 또는 검증 파일이 없습니다. 릴리스 페이지를 확인하세요.</translation>
+    </message>
+    <message>
+        <source>下载或校验失败，未安装更新。</source>
+        <translation>다운로드 또는 검증에 실패하여 업데이트를 설치하지 않았습니다.</translation>
+    </message>
+    <message>
+        <source>无法准备安装，请查看发行页。</source>
+        <translation>설치를 준비할 수 없습니다. 릴리스 페이지를 확인하세요.</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>다운로드 및 검증 중…</translation>
+    </message>
+    <message>
+        <source>正在解压…</source>
+        <translation>압축 푸는 중…</translation>
+    </message>
+    <message>
+        <source>请停止分享并暂停下载后再安装。</source>
+        <translation>설치하기 전에 공유를 중지하고 다운로드를 일시 정지하세요.</translation>
+    </message>
+    <message>
+        <source>安装后将重新启动 Riwo Drop。</source>
+        <translation>설치 후 Riwo Drop이 다시 시작됩니다.</translation>
+    </message>
+    <message>
+        <source>将退出 Riwo Drop 并打开安装包。</source>
+        <translation>Riwo Drop을 종료하고 설치 파일을 엽니다.</translation>
+    </message>
+    <message>
+        <source>发行页</source>
+        <translation>릴리스 페이지</translation>
+    </message>
+    <message>
+        <source>跳过此版本</source>
+        <translation>이 버전 건너뛰기</translation>
+    </message>
+    <message>
+        <source>退出并安装</source>
+        <translation>종료 후 설치</translation>
+    </message>
+    <message>
+        <source>下载更新</source>
+        <translation>업데이트 다운로드</translation>
     </message>
 </context>
 <context>
@@ -1078,6 +1157,10 @@
     <message>
         <source>已另存到 %1</source>
         <translation>%1에 저장됨</translation>
+    </message>
+    <message>
+        <source>安装更新失败，请查看发行页。</source>
+        <translation>업데이트 실패. 릴리스 페이지를 확인하세요.</translation>
     </message>
 </context>
 <context>

@@ -52,6 +52,10 @@
         <source>Qt 第三方声明</source>
         <translation>Сторонние компоненты Qt</translation>
     </message>
+    <message>
+        <source>自动检查更新</source>
+        <translation>Автоматически проверять обновления</translation>
+    </message>
 </context>
 <context>
     <name>AppSwitch</name>
@@ -955,6 +959,14 @@
         <source>App 分享中 · %1 个地址</source>
         <translation>Раздача в приложении · %1 IP</translation>
     </message>
+    <message>
+        <source>检查更新</source>
+        <translation>Проверить обновления</translation>
+    </message>
+    <message>
+        <source>新版</source>
+        <translation>Новая</translation>
+    </message>
 </context>
 <context>
     <name>Tray</name>
@@ -965,6 +977,73 @@
     <message>
         <source>退出</source>
         <translation>Выйти</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateSheet</name>
+    <message>
+        <source>发现新版本 %1</source>
+        <translation>Доступна версия %1</translation>
+    </message>
+    <message>
+        <source>正在检查更新…</source>
+        <translation>Проверка обновлений…</translation>
+    </message>
+    <message>
+        <source>已是最新版本</source>
+        <translation>Установлена последняя версия</translation>
+    </message>
+    <message>
+        <source>未能获取正式发行版，请稍后重试。</source>
+        <translation>Не удалось получить стабильную версию. Повторите попытку позже.</translation>
+    </message>
+    <message>
+        <source>缺少适用的更新包或校验文件，请查看发行页。</source>
+        <translation>Нет пакета или файла проверки. См. страницу выпуска.</translation>
+    </message>
+    <message>
+        <source>下载或校验失败，未安装更新。</source>
+        <translation>Ошибка загрузки или проверки. Обновление не установлено.</translation>
+    </message>
+    <message>
+        <source>无法准备安装，请查看发行页。</source>
+        <translation>Не удалось подготовить установку. См. страницу выпуска.</translation>
+    </message>
+    <message>
+        <source>正在下载并校验…</source>
+        <translation>Загрузка и проверка…</translation>
+    </message>
+    <message>
+        <source>正在解压…</source>
+        <translation>Распаковка…</translation>
+    </message>
+    <message>
+        <source>请停止分享并暂停下载后再安装。</source>
+        <translation>Остановите раздачу и приостановите загрузки перед установкой.</translation>
+    </message>
+    <message>
+        <source>安装后将重新启动 Riwo Drop。</source>
+        <translation>После установки Riwo Drop перезапустится.</translation>
+    </message>
+    <message>
+        <source>将退出 Riwo Drop 并打开安装包。</source>
+        <translation>Riwo Drop закроется и запустит установщик.</translation>
+    </message>
+    <message>
+        <source>发行页</source>
+        <translation>Страница выпуска</translation>
+    </message>
+    <message>
+        <source>跳过此版本</source>
+        <translation>Пропустить версию</translation>
+    </message>
+    <message>
+        <source>退出并安装</source>
+        <translation>Выйти и установить</translation>
+    </message>
+    <message>
+        <source>下载更新</source>
+        <translation>Скачать обновление</translation>
     </message>
 </context>
 <context>
@@ -1078,6 +1157,10 @@
     <message>
         <source>已另存到 %1</source>
         <translation>Сохранено в %1</translation>
+    </message>
+    <message>
+        <source>安装更新失败，请查看发行页。</source>
+        <translation>Обновление не удалось. См. страницу выпуска.</translation>
     </message>
 </context>
 <context>
