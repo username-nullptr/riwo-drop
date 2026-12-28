@@ -468,6 +468,46 @@
 <context>
     <name>PreviewSheet</name>
     <message>
+        <source>正在渲染…</source>
+        <translation>렌더링 중…</translation>
+    </message>
+    <message>
+        <source>正在加载完整图片…</source>
+        <translation>전체 이미지 불러오는 중…</translation>
+    </message>
+    <message>
+        <source>正在预读后续内容…</source>
+        <translation>다음 내용 미리 불러오는 중…</translation>
+    </message>
+    <message>
+        <source>还有内容，请翻页继续</source>
+        <translation>다음 페이지에 내용이 더 있습니다</translation>
+    </message>
+    <message>
+        <source>已到末页</source>
+        <translation>마지막 페이지입니다</translation>
+    </message>
+    <message>
+        <source>无法渲染此文档，已切回纯文本</source>
+        <translation>문서를 렌더링할 수 없어 일반 텍스트로 전환했습니다.</translation>
+    </message>
+    <message>
+        <source>读取失败，可再次翻页重试</source>
+        <translation>읽지 못했습니다. 다시 페이지를 넘겨 보세요.</translation>
+    </message>
+    <message>
+        <source>读取较慢，可随时关闭预览</source>
+        <translation>읽는 데 시간이 걸리고 있습니다. 언제든지 미리보기를 닫을 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>纯文本</source>
+        <translation>일반 텍스트</translation>
+    </message>
+    <message>
+        <source>渲染预览</source>
+        <translation>미리 보기</translation>
+    </message>
+    <message>
         <source>适应窗口</source>
         <translation>창에 맞추기</translation>
     </message>
@@ -478,10 +518,6 @@
     <message>
         <source>正在加载…</source>
         <translation>불러오는 중…</translation>
-    </message>
-    <message>
-        <source>文件或图片尺寸过大，无法预览</source>
-        <translation>파일이나 이미지가 너무 커서 미리 볼 수 없습니다.</translation>
     </message>
     <message>
         <source>无法读取文件，文件可能已更改或分享已失效</source>
@@ -1332,10 +1368,6 @@
 </context>
 <context>
     <name>drop::Preview</name>
-    <message>
-        <source>文件过大，无法复制</source>
-        <translation>파일이 너무 커서 복사할 수 없습니다</translation>
-    </message>
     <message>
         <source>无法读取或复制文本</source>
         <translation>텍스트를 읽거나 복사할 수 없습니다</translation>

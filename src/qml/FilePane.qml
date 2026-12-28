@@ -537,6 +537,7 @@ Card {
                         required property int index
                         objectName: "fileRow"+page.index+"_"+index
                         readonly property bool running: !!modelData.running
+                        readonly property bool restoring: !!modelData.restoring
                         readonly property string savedPath: page.index===1 || page.index===3 ? modelData.path || "" : ""
                         readonly property var transfer: running ? pane.progress.transfers[modelData.key] : null
                         readonly property real ratio: running && modelData.bytes ?
@@ -544,7 +545,7 @@ Card {
                         readonly property string percent: (ratio*100).toFixed(1)+"%"
                         width: tabs.width; height: savedPath ? 84 : 76
                         TapHandler {
-                            enabled: !page.selecting
+                            enabled: !page.selecting && !row.restoring
                             acceptedButtons: Qt.RightButton
                             onTapped: point => actions.show(row,point.position,row.modelData,page.index,0)
                         }
@@ -579,8 +580,16 @@ Card {
                                 radius: 11
                                 color: row.note ? (Theme.dark ? "#463429" : "#fff2de") : Theme.tint
                                 Glyph {
+                                    visible: !row.restoring
                                     anchors.centerIn: parent; extent: 22; name: row.note ? "Note" : "File"
                                     tint: row.note ? (Theme.dark ? "#ffbe78" : "#af5912") : Theme.activeIcon
+                                }
+                                BusyIndicator {
+                                    anchors.centerIn: parent
+                                    width: 22; height: 22; padding: 0
+                                    palette.dark: Theme.activeIcon
+                                    visible: row.restoring
+                                    running: visible
                                 }
                             }
                             ColumnLayout {
@@ -599,7 +608,7 @@ Card {
                                 UiText {
                                     Layout.fillWidth: true; elide: Text.ElideMiddle
                                     color: Theme.muted; font.pixelSize: 12
-                                    text: row.modelData.size+"   ·   "+(page.index===0 ?
+                                    text: (row.restoring ? qsTr("正在处理文件…") : row.modelData.size)+"   ·   "+(page.index===0 ?
                                         (row.note ? row.modelData.name : row.modelData.path) : row.modelData.source || "")
                                     HoverHandler { id: sourceHover }
                                     ToolTip.visible: sourceHover.hovered && truncated && !preview.visible && !actions.visible
@@ -687,6 +696,7 @@ Card {
                             AppButton {
                                 objectName: "more"+page.index+"_"+row.index
                                 visible: !page.selecting
+                                enabled: !row.restoring
                                 Layout.rightMargin: 8
                                 text: "•••"; tip: qsTr("更多操作"); scale: 1
                                 implicitWidth: 36; implicitHeight: 34

@@ -666,7 +666,7 @@ Rectangle {
                             visible: updater.info.configured
                             text: updater.info.version ? qsTranslate("UpdateSheet","发现新版本 %1").arg(updater.info.version)
                                                        : qsTranslate("TopBar","检查更新")
-                            glyph: updater.info.version ? "Download" : "Rotate"
+                            glyph: updater.info.version ? "Upgrade" : "Rotate"
                             kind: updater.info.version ? "primary" : "pale"
                             onClicked: page.updatesRequested()
                         }

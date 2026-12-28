@@ -10,6 +10,9 @@
 #include <QTest>
 #include <openssl/evp.h>
 #include <iostream>
+#ifdef Q_OS_LINUX
+#include <filesystem>
+#endif
 
 namespace {
 void check(bool ok,const char* what)
@@ -403,6 +406,91 @@ void replace(const QDir& dir)
     check(drop::replaceFiles(from,to,QDir(dir.filePath("retry")),installed,&failedFile)==drop::InstallResult::Restored &&
           failedFile=="user","failed path for installation diagnostics");
 }
+
+#ifdef Q_OS_LINUX
+void linuxLibraries()
+{
+    namespace fs = std::filesystem;
+    const QString soname = "lib/libriwo.core.so.2";
+    const auto write = [](const QString& path,const QByteArray& bytes) {
+        QFile file(path);
+        check(file.open(QIODevice::WriteOnly) && file.write(bytes)==bytes.size(),"library fixture");
+    };
+    const auto link = [](const QString& path,const QString& target) {
+        fs::create_symlink(target.toStdString(),QFileInfo(path).filesystemFilePath());
+    };
+    const auto matches = [](const QString& path,const QByteArray& bytes,const QString& target) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly) || file.readAll()!=bytes) return false;
+        if (target.isEmpty()) return !QFileInfo(path).isSymLink();
+        return QFileInfo(path).isSymLink() &&
+               fs::read_symlink(QFileInfo(path).filesystemFilePath())==target.toStdString();
+    };
+    for (const bool oldLink : {false,true}) for (const bool newLink : {false,true}) {
+        QTemporaryDir tmp;
+        QDir dir(tmp.path());
+        check(tmp.isValid() && dir.mkpath("old/lib") && dir.mkpath("new/lib"),"library directories");
+        const QDir from(dir.filePath("new")), to(dir.filePath("old"));
+        const QString oldName = oldLink ? "libriwo.core.so.2.0.0" : "";
+        const QString newName = newLink ? "libriwo.core.so.2.1.0" : "";
+        const auto dest = to.filePath(soname);
+        write(to.filePath(soname+".0.0"),"old");
+        write(from.filePath(soname+".1.0"),"new");
+        if (oldLink) link(dest,oldName);
+        else write(dest,"old");
+        if (newLink) link(from.filePath(soname),newName);
+        else write(from.filePath(soname),"new");
+        // A versioned library can also change while its SONAME link stays the same.
+        const QString http = "lib/libriwo.http.so.2";
+        for (const auto& root : {from,to}) link(root.filePath(http),"libriwo.http.so.2.0.0");
+        write(from.filePath(http+".0.0"),"http-new");
+        write(to.filePath(http+".0.0"),"http-old");
+        for (const bool commit : {false,true}) {
+            bool validated = false;
+            const QDir backup(dir.filePath(commit ? "retry" : "backup"));
+            const auto result = drop::replaceFiles(from,to,backup,[&] {
+                validated = matches(dest,"new",newName) &&
+                            matches(to.filePath(http),"http-new","libriwo.http.so.2.0.0") &&
+                            matches(to.filePath(soname+".0.0"),"old",{});
+                return commit;
+            });
+            check(validated,"install library entries without writing through old links");
+            if (commit)
+                check(result==drop::InstallResult::Installed,"commit library upgrade");
+            else
+                check(result==drop::InstallResult::Restored && matches(dest,"old",oldName) &&
+                      matches(to.filePath(http),"http-old","libriwo.http.so.2.0.0") &&
+                      !to.exists(soname+".1.0"),"restore link and files after failed validation");
+        }
+    }
+
+    for (const bool inPayload : {false,true}) {
+        for (const auto& target : {"../other","libriwo.http.so.2.0.0","libriwo.core.so.2.9.9",
+                                  "libriwo.core.so.2.3.0","./libriwo.core.so.2.0.0"}) {
+            QTemporaryDir tmp;
+            QDir dir(tmp.path());
+            check(tmp.isValid() && dir.mkpath("old/lib") && dir.mkpath("new/lib"),"invalid link fixture");
+            const QDir from(dir.filePath("new")), to(dir.filePath("old"));
+            const auto& root = inPayload ? from : to;
+            write(root.filePath("other"),"unrelated");
+            write(root.filePath("lib/libriwo.http.so.2.0.0"),"other library");
+            write(root.filePath(soname+".0.0"),"core");
+            if (QString(target)=="libriwo.core.so.2.3.0")
+                link(root.filePath(soname+".3.0"),"libriwo.core.so.2.0.0");
+            link(root.filePath(soname),target);
+            write((inPayload ? to : from).filePath(soname),"regular");
+            bool validated = false;
+            QString failed;
+            const auto result = drop::replaceFiles(from,to,QDir(dir.filePath("backup")),[&] {
+                validated = true;
+                return true;
+            },&failed);
+            check(result==drop::InstallResult::Restored && !validated && !failed.isEmpty() &&
+                  !dir.exists("backup"),"reject unsafe or broken links before writes");
+        }
+    }
+}
+#endif
 }
 
 int main(int argc,char** argv)
@@ -428,6 +516,9 @@ try {
     previewChecks(prefs);
     requests(prefs);
     replace(QDir(temp.path()));
+#ifdef Q_OS_LINUX
+    linuxLibraries();
+#endif
     return 0;
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

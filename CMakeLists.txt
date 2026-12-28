@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.23)
-project(RiwoDrop VERSION 0.1.1 LANGUAGES CXX)
+project(RiwoDrop VERSION 0.1.2 LANGUAGES CXX)
 
 set(RIWODROP_GITEE_REPO "jin-xiaoqiang/riwo-drop" CACHE STRING "Primary Gitee release repository (owner/repo)")
 set(RIWODROP_GITHUB_REPO "username-nullptr/riwo-drop" CACHE STRING "Trusted GitHub release mirror (owner/repo), empty disables fallback")
@@ -53,8 +53,9 @@ if(MSVC)
 endif()
 qt_add_resources(drop "receiver" PREFIX "/" BASE "src" FILES src/receive.html src/browser-share.js)
 qt_add_resources(drop "browser_hash" PREFIX "/" FILES vendor/sha256.umd.min.js licenses/hash-wasm.txt)
-add_library(drop_ui STATIC src/controller.cpp src/updates.cpp src/downloads.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
-    src/art.cpp src/scenery.cpp)
+qt_add_resources(drop "browser_markdown" PREFIX "/" FILES vendor/marked.umd.js licenses/marked.txt)
+add_library(drop_ui STATIC src/controller.cpp src/instance.cpp src/updates.cpp src/downloads.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
+    src/previewrender.cpp src/videoplayback.cpp src/art.cpp src/scenery.cpp)
 set(drop_qml
     src/qml/Main.qml src/qml/TopBar.qml src/qml/Hero.qml src/qml/FilePane.qml
     src/qml/SharePanel.qml src/qml/SettingsPage.qml src/qml/AppSwitch.qml
@@ -80,11 +81,15 @@ qt_add_resources(drop_ui "notices" PREFIX "/licenses" BASE "licenses" FILES
     licenses/Riwo.txt licenses/Asio.txt licenses/Nayuki.txt
     licenses/OpenSSL.txt licenses/nghttp2.txt
     licenses/LGPL-3.0-only.txt licenses/GPL-3.0-only.txt licenses/Qt-ThirdParty.txt)
+if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(drop_ffmpeg_notices licenses/linux/FFmpeg.txt licenses/linux/FFmpeg-ThirdParty.txt
+        licenses/linux/LGPL-2.1-only.txt)
+    qt_add_resources(drop_ui "ffmpeg_notices" PREFIX "/licenses" BASE "licenses/linux" FILES ${drop_ffmpeg_notices})
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_source_files_properties(cmake/Qt-Linux.txt PROPERTIES QT_RESOURCE_ALIAS "Qt.txt")
     qt_add_resources(drop_ui "linux_notices" PREFIX "/licenses" BASE "licenses/linux" FILES
-        cmake/Qt-Linux.txt licenses/linux/QtWayland.txt licenses/linux/ICU.txt
-        licenses/linux/FFmpeg.txt licenses/linux/FFmpeg-ThirdParty.txt licenses/linux/LGPL-2.1-only.txt)
+        cmake/Qt-Linux.txt licenses/linux/QtWayland.txt licenses/linux/ICU.txt)
 elseif(WIN32)
     qt_add_resources(drop_ui "windows_notices" PREFIX "/licenses" BASE "licenses" FILES licenses/Qt.txt)
 endif()
@@ -102,7 +107,7 @@ qt_add_translations(drop_ui
     LUPDATE_OPTIONS -source-language zh_CN -locations none -no-obsolete
     RESOURCE_PREFIX "/i18n"
 )
-target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::WebSockets)
+target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::WebSockets Qt6::Multimedia)
 qt_add_executable(RiwoDrop WIN32 src/main.cpp src/traymenu.cpp)
 target_link_libraries(RiwoDrop PRIVATE drop_ui Qt6::Widgets Qt6::Multimedia)
 if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -113,7 +118,7 @@ if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_dependencies(RiwoDrop RiwoUpdater)
 endif()
 if(WIN32)
-    target_link_libraries(drop_ui PRIVATE comctl32 iphlpapi)
+    target_link_libraries(drop_ui PRIVATE comctl32 iphlpapi ole32)
     # All executables link drop and share one runtime directory. Refresh DLLs
     # even when a DLL changes without changing its import library.
     add_custom_target(riwo_runtime
@@ -163,6 +168,10 @@ if(RIWODROP_TESTS)
         endif()
     endif()
     find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
+    add_executable(instance_test test/instance_test.cpp)
+    target_link_libraries(instance_test PRIVATE drop_ui Qt6::Test)
+    add_test(NAME instance COMMAND instance_test)
+    set_tests_properties(instance PROPERTIES TIMEOUT 45)
     add_executable(window_test test/window_test.cpp)
     target_link_libraries(window_test PRIVATE drop_ui Qt6::Test Qt6::Widgets Qt6::Multimedia)
     add_test(NAME desktop COMMAND window_test -platform offscreen)
@@ -171,7 +180,10 @@ if(RIWODROP_TESTS)
     add_test(NAME video COMMAND window_test -platform offscreen --video "${CMAKE_CURRENT_SOURCE_DIR}/test/colors.mp4")
     set_tests_properties(video PROPERTIES TIMEOUT 45 ENVIRONMENT "QT_QUICK_BACKEND=software")
     if(WIN32)
-        set_property(TEST video APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=windows")
+        set_property(TEST video APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=ffmpeg")
+        add_test(NAME video_windows COMMAND window_test -platform offscreen --video "${CMAKE_CURRENT_SOURCE_DIR}/test/colors.mp4")
+        set_tests_properties(video_windows PROPERTIES TIMEOUT 45
+            ENVIRONMENT "QT_QUICK_BACKEND=software;QT_MEDIA_BACKEND=windows;RIWODROP_TEST_TEXTURES=0")
     endif()
     add_test(NAME menu COMMAND window_test -platform offscreen --menu)
     add_executable(tray_test test/tray_test.cpp src/traymenu.cpp)
@@ -189,7 +201,7 @@ if(RIWODROP_TESTS)
     # Qt's offscreen plugin otherwise measures translated labels as square placeholders.
     if(WIN32 AND IS_DIRECTORY "$ENV{WINDIR}/Fonts")
         file(TO_CMAKE_PATH "$ENV{WINDIR}/Fonts" windows_fonts)
-        set_property(TEST desktop about preferences selection themes languages APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${windows_fonts}")
+        set_property(TEST desktop about preview preferences selection themes languages APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${windows_fonts}")
     endif()
     add_executable(nearby_test test/nearby_test.cpp)
     target_link_libraries(nearby_test PRIVATE drop_ui Qt6::Test)

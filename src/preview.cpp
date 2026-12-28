@@ -1,9 +1,14 @@
 #include "preview.h"
 #include "controller.h"
+#include "previewrender.h"
 #include <QCryptographicHash>
 #include <QFile>
+#include <QTemporaryFile>
+#include <QBuffer>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QElapsedTimer>
+#include <optional>
 #include <QStringConverter>
 #include <QThread>
 #include <algorithm>
@@ -16,57 +21,393 @@ struct Result {
     QString kind;
     QString text;
     QImage image;
-    QByteArray gif;
+    std::shared_ptr<QFile> gif;
+    QUrl video;
+    QList<int> boundaries;
 };
 
-Result readPreview(const Remote& source)
+// Bound glyph shaping on long lines and the number of QTextBlocks on dense pages.
+QList<int> pageBoundaries(const QString& text)
+{
+    QList<int> offsets{0};
+    int lines = 0, run = 0;
+    for (int i=0; i<text.size(); ++i) {
+        if (i%65536==0 && QThread::currentThread()->isInterruptionRequested()) return {};
+        const auto ch = text[i];
+        if (ch==u'\n' || ch==u'\r' || ch==QChar::ParagraphSeparator || ch==QChar::LineSeparator) {
+            if (ch==u'\r' && i+1<text.size() && text[i+1]==u'\n') ++i;
+            ++lines;
+            run = 0;
+        } else ++run;
+        if (i+1-offsets.last()>=pageSize || lines>=2048 || run>=16384) {
+            if (ch.isHighSurrogate() && i+1<text.size() && text[i+1].isLowSurrogate()) ++i;
+            offsets.append(i+1);
+            run = lines = 0;
+        }
+    }
+    if (offsets.last()!=text.size()) offsets.append(text.size());
+    return offsets;
+}
+
+constexpr qint64 sectionSize = 128*1024;
+constexpr qint64 networkFirst = 16*1024;
+
+struct Section {
+    QByteArray bytes;
+    QString text;
+    QList<int> boundaries;
+    QStringConverter::Encoding encoding = QStringConverter::Utf8;
+    bool valid = false;
+};
+
+bool validText(const QString& text)
+{
+    return std::ranges::none_of(text,[](QChar c) {
+        return c.category()==QChar::Other_Control && !c.isSpace();
+    });
+}
+
+// Back up to a complete code point. The next range starts at the first
+// unconsumed byte, including a CR if its LF could be in the next range.
+void finishSection(QByteArray& bytes, QStringConverter::Encoding encoding)
+{
+    const auto unit = encoding==QStringConverter::Utf8 ? 1 :
+        encoding==QStringConverter::Utf16LE || encoding==QStringConverter::Utf16BE ? 2 : 4;
+    const bool little = encoding==QStringConverter::Utf16LE || encoding==QStringConverter::Utf32LE;
+    auto lastUnit = [&]() {
+        uint value = 0;
+        for (int i=0; i<unit; ++i)
+            value = (value<<8) | uchar(bytes[bytes.size()-(little ? i+1 : unit-i)]);
+        return value;
+    };
+    if (unit==1) {
+        auto start = bytes.size()-1;
+        while (start>0 && (uchar(bytes[start])&0xc0)==0x80) --start;
+        const auto c = uchar(bytes[start]);
+        if (bytes.size()-start < (c>=0xf0 ? 4 : c>=0xe0 ? 3 : c>=0xc0 ? 2 : 1)) bytes.truncate(start);
+        // Prefer a paragraph, line or complete table row near the boundary.
+        for (const QByteArrayView separator : {QByteArrayView("\n\n"),QByteArrayView("\n"),QByteArrayView("</tr>")}) {
+            const auto pos = bytes.lastIndexOf(separator);
+            if (pos>bytes.size()*3/4) {
+                bytes.truncate(pos+separator.size());
+                break;
+            }
+        }
+    } else {
+        bytes.chop(bytes.size()%unit);
+        if (unit==2 && QChar::isHighSurrogate(lastUnit())) bytes.chop(unit);
+    }
+    if (bytes.size()>=unit && lastUnit()=='\r') bytes.chop(unit);
+}
+
+Section readSection(const Remote& source, qint64 first, qint64 end, QStringConverter::Encoding encoding)
+{
+    Section section;
+    auto& bytes = section.bytes;
+    if (source.file.path.isEmpty()) {
+        QBuffer output(&bytes);
+        if (!output.open(QIODevice::WriteOnly) || !fetchPreview(source,output,first,end)) return {};
+    } else {
+        QFile input(source.file.path);
+        if (!input.open(QIODevice::ReadOnly) || input.size()!=source.file.bytes || !input.seek(first)) return {};
+        if (source.savedModified>=0 && QFileInfo(input).lastModified().toMSecsSinceEpoch()!=source.savedModified)
+            return {};
+        bytes = input.read(end-first);
+    }
+    if (bytes.size()!=end-first || QThread::currentThread()->isInterruptionRequested()) return {};
+    if (!first) encoding = QStringConverter::encodingForData(bytes).value_or(QStringConverter::Utf8);
+    section.encoding = encoding;
+    if (end<source.file.bytes) finishSection(bytes,encoding);
+    auto flags = QStringConverter::Flags(QStringConverter::Flag::Stateless);
+    if (first) flags |= QStringConverter::Flag::ConvertInitialBom;
+    QStringDecoder decoder(encoding,flags);
+    section.text = decoder(bytes);
+    if (decoder.hasError() || section.text.isEmpty() || !validText(section.text)) return {};
+    section.boundaries = pageBoundaries(section.text);
+    section.valid = !section.boundaries.isEmpty();
+    return section;
+}
+
+// The download code writes contiguous ranges in order. Hash and report them as
+// they arrive instead of rereading a completed temporary file on a slow disk.
+class PreviewOutput final : public QIODevice {
+public:
+    explicit PreviewOutput(std::function<bool(QByteArrayView)> accept) : accept(std::move(accept))
+    {
+        open(QIODevice::WriteOnly);
+    }
+private:
+    qint64 readData(char*,qint64) override { return -1; }
+    qint64 writeData(const char* data, qint64 size) override
+    {
+        return accept({data,size}) ? size : -1;
+    }
+    std::function<bool(QByteArrayView)> accept;
+};
+
+using Progress = std::function<void(int,QImage)>;
+
+// Progressive JPEGs can provide a complete low-detail view after their first
+// scan. Leave other formats to their decoder, without guessing missing pixels.
+QImage firstScan(QByteArray& prefix, QByteArrayView part)
+{
+    if (prefix.size()>=1024*1024) return {};
+    prefix.append(part.first(std::min<qsizetype>(part.size(),1024*1024-prefix.size())));
+    if (!prefix.startsWith("\xff\xd8") || !prefix.contains("\xff\xc2")) return {};
+    const auto start = prefix.indexOf("\xff\xda");
+    if (start<0) return {};
+    for (auto i=start+2; i+1<prefix.size(); ++i) {
+        if (uchar(prefix[i])!=0xff) continue;
+        const auto marker = uchar(prefix[i+1]);
+        if (marker!=0xc4 && marker!=0xda) continue;
+        auto scan = prefix.left(i)+"\xff\xd9";
+        QBuffer buffer(&scan);
+        buffer.open(QIODevice::ReadOnly);
+        QImageReader reader(&buffer,"jpeg");
+        const auto size = reader.size();
+        if (size.isEmpty()) return {};
+        reader.setAutoTransform(true);
+        reader.setScaledSize(size.scaled(1024,1024,Qt::KeepAspectRatio).boundedTo(size).expandedTo({1,1}));
+        return reader.read();
+    }
+    return {};
+}
+
+Result readPreview(const Remote& source, bool view, const Progress& progress = {})
 {
     const auto& file = source.file;
-    if (file.note.isEmpty() && file.bytes>previewLimit) return {"large"};
-    if (file.bytes<0 || file.sha.isEmpty()) return {"failed"};
-    QByteArray bytes;
-    if (!file.path.isEmpty()) {
-        QFile input(file.path);
-        if (!input.open(QIODevice::ReadOnly) || input.size()!=file.bytes) return {"failed"};
-        bytes = input.read(file.bytes);
-    } else if (source.base.isEmpty() || !fetchPreview(source,bytes)) {
-        return {"failed"};
+    if (view && !file.videoType.isEmpty()) {
+        // File metadata can block on removable media and network paths.
+        if (!file.path.isEmpty()) {
+            const QFileInfo local(file.path);
+            if (!local.isFile() || local.size()!=file.bytes || (source.savedModified>=0 &&
+                local.lastModified().toMSecsSinceEpoch()!=source.savedModified)) return {"failed"};
+            return {"video",{},{},{},QUrl::fromLocalFile(file.path)};
+        }
+        if ((source.base.scheme()!="http" && source.base.scheme()!="https") || file.id.isEmpty()) return {"failed"};
+        auto url = source.base;
+        url.setPath(url.path()+"/get/"+file.id);
+        url.setQuery("play=1");
+        return {"video",{},{},{},url};
     }
-    if (bytes.size()!=file.bytes || QThread::currentThread()->isInterruptionRequested() ||
-        QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex()!=file.sha.toLatin1())
-        return {"failed"};
+    if (file.bytes<0 || file.sha.isEmpty()) return {"failed"};
+    // Only image codecs need a seekable file. Text is decoded in the same pass
+    // as the checksum for copy, editing and small previews.
+    const bool plain = file.textFile || !file.note.isEmpty();
+    std::shared_ptr<QFile> input;
+    std::optional<QStringDecoder> decoder;
+    QByteArray terminator;
+    QString text;
+    QByteArray prefix;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    qint64 received = 0;
+    int previous = -1;
+    bool thumbnail = view && file.imageFile && file.bytes>sectionSize && bool(progress);
+    QElapsedTimer elapsed;
+    elapsed.start();
+    auto consume = [&](QByteArrayView part) {
+        if (QThread::currentThread()->isInterruptionRequested()) return false;
+        hash.addData(part);
+        received += part.size();
+        if (plain) {
+            if (!decoder) {
+                prefix.append(part);
+                if (prefix.size()<4 && received<file.bytes) return true;
+                const auto encoding = QStringConverter::encodingForData(prefix).value_or(QStringConverter::Utf8);
+                decoder.emplace(encoding);
+                QStringEncoder encoder(encoding);
+                terminator = encoder(QStringLiteral(" "));
+                text += (*decoder)(prefix);
+                prefix.clear();
+            } else text += (*decoder)(part);
+            if (decoder->hasError()) return false;
+        }
+        if (thumbnail && received<file.bytes) {
+            auto image = firstScan(prefix,part);
+            if (!image.isNull()) progress(int(100.*received/file.bytes),image);
+            if (!image.isNull() || prefix.size()>=1024*1024 || (prefix.size()>=2 && !prefix.startsWith("\xff\xd8"))) {
+                thumbnail = false;
+                prefix.clear();
+            }
+        }
+        // A burst can end in a long stall before the next timed update. Keep
+        // the percentage on a provisional image in sync with received bytes.
+        if (progress && ((file.imageFile && file.bytes>sectionSize) || elapsed.elapsed()>=120)) {
+            const auto percent = int(100.*received/file.bytes);
+            if (percent!=previous) {
+                previous = percent;
+                progress(percent,{});
+            }
+            elapsed.restart();
+        }
+        return true;
+    };
+    if (!file.path.isEmpty()) {
+        input = std::make_shared<QFile>(file.path);
+        if (!input->open(QIODevice::ReadOnly) || input->size()!=file.bytes) return {"failed"};
+        while (received<file.bytes) {
+            const auto part = input->read(std::min<qint64>(256*1024,file.bytes-received));
+            if (part.isEmpty() || !consume(part)) return {"failed"};
+        }
+    } else {
+        if (!plain) {
+            auto temp = std::make_shared<QTemporaryFile>();
+            if (!temp->open()) return {"failed"};
+            input = std::move(temp);
+        }
+        PreviewOutput output([&](QByteArrayView part) {
+            return (!input || input->write(part.data(),part.size())==part.size()) && consume(part);
+        });
+        if (!fetchPreview(source,output,0,file.bytes)) return {"failed"};
+    }
+    if (received!=file.bytes || hash.result().toHex()!=file.sha.toLatin1() ||
+        QThread::currentThread()->isInterruptionRequested()) return {"failed"};
+    if (plain) {
+        if (decoder) {
+            // Flushing a split final character must not silently truncate a copy.
+            text += (*decoder)(terminator);
+            if (decoder->hasError() || !text.endsWith(' ')) return {"unsupported"};
+            text.chop(1);
+            if (!validText(text)) return {"unsupported"};
+        }
+        auto offsets = view ? pageBoundaries(text) : QList<int>{};
+        return {"text",std::move(text),{},{},{},std::move(offsets)};
+    }
+    if (!input->seek(0)) return {"failed"};
 
-    // Detect by content. Never hand markup or documents to a rich renderer.
-    QBuffer buffer(&bytes);
-    buffer.open(QIODevice::ReadOnly);
-    QImageReader reader(&buffer);
+    // Detect by content. Markup stays plain text until the user selects the rendered tab.
+    QImageReader reader(input.get());
     const auto format = reader.format();
     if (format=="png" || format=="jpeg" || format=="bmp" || format=="gif" ||
         format=="webp" || format=="ico" || format=="tiff") {
         const auto size = reader.size();
         if (size.isEmpty()) return {"unsupported"};
-        if (qint64(size.width())*size.height()>40000000) return {"large"};
         reader.setAutoTransform(true);
-        if (size.width()>4096 || size.height()>4096)
-            reader.setScaledSize(size.scaled(4096,4096,Qt::KeepAspectRatio));
+        const int edge = format=="gif" ? 2048 : 4096;
+        if (size.width()>edge || size.height()>edge)
+            reader.setScaledSize(size.scaled(edge,edge,Qt::KeepAspectRatio).expandedTo(QSize(1,1)));
         auto image = reader.read();
         if (image.isNull()) return {"unsupported"};
-        if (format=="gif" && reader.canRead()) return {"image",{},std::move(image),bytes};
+        if (format=="gif" && reader.canRead()) {
+            input->moveToThread(nullptr);
+            return {"image",{},std::move(image),input};
+        }
         return {"image",{},std::move(image)};
     }
 
-    const auto encoding = QStringConverter::encodingForData(bytes).value_or(QStringConverter::Utf8);
-    QStringDecoder decoder(encoding,QStringConverter::Flag::Stateless);
-    QString text = decoder(bytes);
-    if (decoder.hasError() || std::ranges::any_of(text,[](QChar c) {
-        return c.category()==QChar::Other_Control && !c.isSpace();
-    })) return {"unsupported"};
-    return {"text",std::move(text)};
+    return {"unsupported"};
 }
 } // namespace
 
+// The only persistent per-section data is the byte/page index and a digest.
+// Keep at most the previous, visible and next decoded sections.
+struct PreviewStream {
+    struct Entry { qint64 first; int page; QByteArray digest; };
+    Remote source;
+    QList<Entry> index;
+    QHash<int,Section> cache;
+    QCryptographicHash hash{QCryptographicHash::Sha256};
+    QStringConverter::Encoding encoding = QStringConverter::Utf8;
+    qint64 next = 0;
+    int pages = 0, current = -1, wanted = 0;
+};
+
+void Preview::loadSection(int index)
+{
+    auto& s = *stream;
+    if (active || index<0 || s.cache.contains(index) || index>s.index.size()) return;
+    const auto first = index<s.index.size() ? s.index[index].first : s.next;
+    if (first>=s.source.file.bytes) return;
+    if (findChildren<QThread*>().size()>=6) {
+        if (!index && s.current<0) Q_EMIT ready("failed",0);
+        else if (s.wanted==index) Q_EMIT sectionFailed();
+        return;
+    }
+    const auto span = !first && s.source.file.path.isEmpty() ? networkFirst : sectionSize;
+    const auto end = first + std::min(span,s.source.file.bytes-first);
+    auto result = std::make_shared<Section>();
+    auto worker = QThread::create([source=s.source,encoding=s.encoding,first,end,result] {
+        try { *result = readSection(source,first,end,encoding); }
+        catch (const std::exception&) { result->valid = false; }
+    });
+    active = worker;
+    Q_EMIT readingSectionChanged();
+    worker->setParent(this);
+    connect(worker,&QThread::finished,this,[this,worker,result,index,first] {
+        worker->deleteLater();
+        if (active!=worker || !stream) return;
+        active = nullptr;
+        Q_EMIT readingSectionChanged();
+        auto& s = *stream;
+        const auto fail = [this,&s,index] {
+            if (s.current<0) Q_EMIT ready("failed",0);
+            else if (s.wanted==index) {
+                s.wanted = s.current;
+                Q_EMIT sectionFailed();
+            }
+        };
+        if (!result->valid) return fail();
+        const auto digest = QCryptographicHash::hash(result->bytes,QCryptographicHash::Sha256);
+        if (index==s.index.size()) {
+            s.encoding = result->encoding;
+            s.hash.addData(result->bytes);
+            s.next += result->bytes.size();
+            if (s.next==s.source.file.bytes && s.hash.result().toHex()!=s.source.file.sha.toLatin1()) {
+                // A partial preview is never proof of integrity. Discard it
+                // if the final range reveals a changed or corrupt source.
+                clear();
+                return Q_EMIT ready("failed",0);
+            }
+            s.index.append({first,s.pages,digest});
+            s.pages += int(result->boundaries.size()-1);
+        } else if (digest!=s.index[index].digest) return fail();
+        result->bytes.clear();
+        s.cache.insert(index,std::move(*result));
+        if (s.wanted==index) displaySection(index);
+    });
+    worker->start(QThread::LowPriority);
+}
+
+void Preview::displaySection(int index)
+{
+    auto& s = *stream;
+    const bool backwards = index<s.current;
+    const bool first = s.current<0;
+    cancelRender();
+    s.current = s.wanted = index;
+    s.cache.removeIf([index](auto it) { return std::abs(it.key()-index)>1; });
+    text = s.cache[index].text;
+    boundaries = s.cache[index].boundaries;
+    const auto count = int(boundaries.size()-1);
+    const bool more = index+1<s.index.size() || s.next<s.source.file.bytes;
+    if (first) Q_EMIT ready("text",count);
+    Q_EMIT sectionReady(count,s.index[index].page,index,more,backwards);
+    if (more) loadSection(index+1);
+}
+
+void Preview::advance(int direction)
+{
+    if (!stream || (direction!=1 && direction!=-1)) return;
+    const int target = stream->current+direction;
+    if (target<0 || (target>=stream->index.size() && stream->next>=stream->source.file.bytes)) return;
+    stream->wanted = target;
+    if (active && direction<0) {
+        active->requestInterruption();
+        active = nullptr;
+        Q_EMIT readingSectionChanged();
+    }
+    if (stream->cache.contains(target)) displaySection(target);
+    else loadSection(target);
+}
+
 Preview::Preview(Controller& controller)
-    : QQuickImageProvider(QQuickImageProvider::Image), controller(controller) {}
+    : QQuickImageProvider(QQuickImageProvider::Image), controller(controller)
+{
+    nextFrame.setSingleShot(true);
+    connect(&nextFrame,&QTimer::timeout,this,[this] {
+        if (renderer) QMetaObject::invokeMethod(renderer,&PreviewRenderer::nextFrame,Qt::QueuedConnection);
+    });
+}
 
 Preview::~Preview()
 {
@@ -88,27 +429,37 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
 {
     clear();
     const auto source = controller.previewSource(key,savedPath);
-    if (action==Action::View && !source.file.videoType.isEmpty()) {
-        // The player reads the local snapshot or seeks directly over HTTP.
-        // Never buffer a whole video or create a download record for playback.
-        const auto& file = source.file;
-        if (!file.path.isEmpty()) {
-            const QFileInfo local(file.path);
-            if (local.isFile() && local.size()==file.bytes)
-                Q_EMIT videoReady(QUrl::fromLocalFile(file.path));
-            else Q_EMIT ready("failed",0);
-        } else if ((source.base.scheme()=="http" || source.base.scheme()=="https") && !file.id.isEmpty()) {
-            auto url = source.base;
-            url.setPath(url.path()+"/get/"+file.id);
-            url.setQuery("play=1");
-            Q_EMIT videoReady(url);
-        } else Q_EMIT ready("failed",0);
-        return;
+
+    const auto failed = [this,action](const QString& kind) {
+        if (action==Action::Copy) Q_EMIT controller.notice(tr("无法读取或复制文本"),true);
+        else Q_EMIT ready(kind,0);
+    };
+    // A blocked filesystem call cannot be forcibly interrupted. Bound the number
+    // of abandoned jobs and detach late replies from the current preview.
+    if (findChildren<QThread*>().size()>=4) return failed("failed");
+    const auto& file = source.file;
+    const auto block = file.path.isEmpty() ? networkFirst : sectionSize;
+    const bool editing = !file.note.isEmpty() && !file.snapshot.isEmpty();
+    if (action==Action::View && file.bytes>block && !file.sha.isEmpty() &&
+        (file.textFile || !file.note.isEmpty()) && !editing) {
+        stream = std::make_unique<PreviewStream>();
+        stream->source = source;
+        return loadSection(0);
     }
     auto result = std::make_shared<Result>();
-    auto worker = QThread::create([source,result] {
+    auto worker = QThread::create([this,source,result,action] {
         try {
-            *result = readPreview(source);
+            auto report = [this,thread=QThread::currentThread()](int percent,const QImage& picture) {
+                QMetaObject::invokeMethod(this,[this,thread,percent,picture] {
+                    if (thread!=active) return;
+                    if (!picture.isNull()) {
+                        image = picture;
+                        Q_EMIT ready("image",0);
+                    }
+                    Q_EMIT readProgress(percent);
+                },Qt::QueuedConnection);
+            };
+            *result = readPreview(source,action==Action::View,action==Action::View ? Progress(report) : Progress{});
         } catch (const std::exception&) {
             result->kind = "failed";
         }
@@ -118,59 +469,176 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
     connect(worker,&QThread::finished,this,[this,worker,result,action] {
         worker->deleteLater();
         if (active!=worker) return;
-        active = nullptr;
+        cancelRead();
         if (action==Action::Copy) {
             if (result->kind=="text") controller.copy(result->text);
-            else Q_EMIT controller.notice(result->kind=="large" ? tr("文件过大，无法复制") : tr("无法读取或复制文本"),true);
+            else Q_EMIT controller.notice(tr("无法读取或复制文本"),true);
             return;
         }
+        if (result->kind=="video") return Q_EMIT videoReady(result->video);
+        const bool refining = !image.isNull();
         image = std::move(result->image);
-        text = std::move(result->text);
-        if (!result->gif.isEmpty()) {
-            // Play the verified bytes without caching all the decoded frames.
-            animation.setData(result->gif);
-            animation.open(QIODevice::ReadOnly);
-            movie = std::make_unique<QMovie>(&animation,"gif");
-            movie->setScaledSize(image.size());
-            connect(movie.get(),&QMovie::frameChanged,this,[this] {
-                image = movie->currentImage();
-                Q_EMIT frameChanged();
-            });
-            movie->start();
+        if (refining && !image.isNull()) {
+            ++frameNumber;
+            Q_EMIT frameChanged();
         }
-        Q_EMIT ready(result->kind,int((text.size()+pageSize-1)/pageSize));
+        Q_EMIT readProgress(-1);
+        text = std::move(result->text);
+        boundaries = std::move(result->boundaries);
+        if (result->gif && startRenderer()) {
+            QMetaObject::invokeMethod(renderer,[worker=renderer,input=result->gif,size=image.size()] {
+                worker->animate(input,size);
+            },Qt::QueuedConnection);
+        }
+        Q_EMIT ready(result->kind,boundaries.isEmpty() ? 0 : int(boundaries.size()-1));
     });
     worker->start();
 }
 
-// Keep layout work bounded without splitting a surrogate pair or CRLF.
+void Preview::cancelRead()
+{
+    if (copying) {
+        copying->requestInterruption();
+        copying = nullptr;
+    }
+    if (!active) return;
+    active->requestInterruption();
+    active = nullptr;
+    if (stream) Q_EMIT readingSectionChanged();
+}
+
+QString Preview::markupFor(const QString& name) const
+{
+    return text.isEmpty() ? QString{} : markupType(name);
+}
+
+bool Preview::startRenderer()
+{
+    if (findChildren<QThread*>().size()>=4) return false;
+    auto thread = new QThread(this);
+    renderer = new PreviewRenderer;
+    renderer->moveToThread(thread);
+    connect(thread,&QThread::finished,renderer,&QObject::deleteLater);
+    connect(thread,&QThread::finished,thread,&QObject::deleteLater);
+    connect(renderer,&PreviewRenderer::gifFrame,this,[this,token=generation](int index,QImage frame,int delay) {
+        if (token!=generation) return;
+        frameNumber = index;
+        image = std::move(frame);
+        Q_EMIT frameChanged();
+        nextFrame.start(delay);
+    });
+    connect(renderer,&PreviewRenderer::painted,this,[this,token=generation](QString status,QImage pixels,QSize size,QRect rect) {
+        if (token!=generation) return;
+        painting = false;
+        Q_EMIT renderingChanged();
+        if (pixels.isNull()) cancelRender();
+        else {
+            image = std::move(pixels);
+            extent = size;
+            area = rect;
+        }
+        Q_EMIT renderReady(status,size,rect,++serial);
+    });
+    thread->start(QThread::LowPriority);
+    return true;
+}
+
+void Preview::render(const QString& type, const QFont& font, QColor color, QRect view, qreal scale)
+{
+    if (painting || text.isEmpty() || view.isEmpty()) return;
+    if (renderer && type=="svg") return;
+    const auto visible = view.intersected(QRect({},extent));
+    if (lastView.size()==view.size() && !visible.isEmpty() && area.contains(visible)) return;
+    if (!renderer && !startRenderer()) return Q_EMIT renderReady("limited",{},{},0);
+    lastView = view;
+    painting = true;
+    Q_EMIT renderingChanged();
+    // An SVG drawing, unlike a text page, needs definitions from the entire file.
+    const auto svg = stream && type=="svg" ? std::make_shared<Remote>(stream->source) : nullptr;
+    QMetaObject::invokeMethod(renderer,[worker=renderer,source=text,type,font,color,view,scale,svg] {
+        if (svg) {
+            const auto result = readPreview(*svg,false);
+            if (result.kind!="text") return Q_EMIT worker->painted("unsupported");
+            return worker->paint(result.text,type,font,color,view,scale);
+        }
+        worker->paint(source,type,font,color,view,scale);
+    },Qt::QueuedConnection);
+}
+
+void Preview::cancelRender()
+{
+    if (painting) {
+        painting = false;
+        Q_EMIT renderingChanged();
+    }
+    nextFrame.stop();
+    ++generation;
+    if (renderer) {
+        auto thread = renderer->thread();
+        thread->requestInterruption();
+        thread->quit();
+        renderer = nullptr;
+    }
+    area = lastView = {};
+    extent = {};
+    image = {};
+    frameNumber = 0;
+}
+
 QString Preview::page(int index) const
 {
-    if (index<0 || index>=(text.size()+pageSize-1)/pageSize) return {};
-    auto boundary = [this](qsizetype pos) {
-        if (pos>=text.size()) return text.size();
-        if (pos>0 && (text.at(pos).isLowSurrogate() ||
-            (text.at(pos)=='\n' && text.at(pos-1)=='\r'))) --pos;
-        return pos;
-    };
-    const auto start = boundary(pageSize*index);
-    return text.mid(start,boundary(pageSize*(index+1))-start);
+    if (index<0 || index>=boundaries.size()-1) return {};
+    const auto edited = edits.constFind(index);
+    if (edited!=edits.cend()) return edited.value();
+    return text.mid(boundaries[index],boundaries[index+1]-boundaries[index]);
+}
+
+void Preview::editPage(int index, const QString& value)
+{
+    if (index>=0 && index<boundaries.size()-1) edits.insert(index,value);
+}
+
+QString Preview::fullText() const
+{
+    if (edits.isEmpty()) return text;
+    QString result;
+    result.reserve(text.size());
+    for (int i=0; i<boundaries.size()-1; ++i) result.append(page(i));
+    return result;
 }
 
 void Preview::copyAll()
 {
-    if (!text.isEmpty()) controller.copy(text);
+    if (!stream) {
+        if (!text.isEmpty()) controller.copy(text);
+        return;
+    }
+    if (copying) return;
+    auto result = std::make_shared<Result>();
+    auto worker = QThread::create([source=stream->source,result] {
+        try { *result = readPreview(source,false); }
+        catch (const std::exception&) { result->kind = "failed"; }
+    });
+    copying = worker;
+    worker->setParent(this);
+    connect(worker,&QThread::finished,this,[this,worker,result] {
+        worker->deleteLater();
+        if (worker!=copying) return;
+        copying = nullptr;
+        if (result->kind=="text") controller.copy(result->text);
+        else Q_EMIT controller.notice(tr("无法读取或复制文本"),true);
+    });
+    worker->start(QThread::LowPriority);
 }
 
 void Preview::clear()
 {
-    if (active) active->requestInterruption();
-    active = nullptr;
-    movie.reset();
-    animation.close();
-    animation.setData(QByteArray{});
+    cancelRead();
+    cancelRender();
+    stream.reset();
     text.clear();
-    image = {};
+    boundaries.clear();
+    edits.clear();
 }
 
 QImage Preview::requestImage(const QString&, QSize* size, const QSize&)

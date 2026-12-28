@@ -468,6 +468,46 @@
 <context>
     <name>PreviewSheet</name>
     <message>
+        <source>正在渲染…</source>
+        <translation>Rendering…</translation>
+    </message>
+    <message>
+        <source>正在加载完整图片…</source>
+        <translation>Loading the full image…</translation>
+    </message>
+    <message>
+        <source>正在预读后续内容…</source>
+        <translation>Loading more content…</translation>
+    </message>
+    <message>
+        <source>还有内容，请翻页继续</source>
+        <translation>More content on the next page</translation>
+    </message>
+    <message>
+        <source>已到末页</source>
+        <translation>Last page</translation>
+    </message>
+    <message>
+        <source>无法渲染此文档，已切回纯文本</source>
+        <translation>Unable to render this document. Switched to plain text.</translation>
+    </message>
+    <message>
+        <source>读取失败，可再次翻页重试</source>
+        <translation>Couldn’t load this page. Turn the page again to retry.</translation>
+    </message>
+    <message>
+        <source>读取较慢，可随时关闭预览</source>
+        <translation>Reading is taking longer than usual. You can close the preview at any time.</translation>
+    </message>
+    <message>
+        <source>纯文本</source>
+        <translation>Plain text</translation>
+    </message>
+    <message>
+        <source>渲染预览</source>
+        <translation>Rendered</translation>
+    </message>
+    <message>
         <source>适应窗口</source>
         <translation>Fit to window</translation>
     </message>
@@ -478,10 +518,6 @@
     <message>
         <source>正在加载…</source>
         <translation>Loading…</translation>
-    </message>
-    <message>
-        <source>文件或图片尺寸过大，无法预览</source>
-        <translation>This file or image is too large to preview.</translation>
     </message>
     <message>
         <source>无法读取文件，文件可能已更改或分享已失效</source>
@@ -1332,10 +1368,6 @@
 </context>
 <context>
     <name>drop::Preview</name>
-    <message>
-        <source>文件过大，无法复制</source>
-        <translation>File too large to copy</translation>
-    </message>
     <message>
         <source>无法读取或复制文本</source>
         <translation>Could not read or copy text</translation>

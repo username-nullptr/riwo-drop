@@ -2,8 +2,7 @@ if(POLICY CMP0177)
     cmake_policy(SET CMP0177 NEW)
 endif()
 
-# Keep the deployed set explicit. Only Basic controls are used, and on Windows
-# media is played by the native backend rather than a second codec stack.
+# Keep the deployed set explicit. Qt 6.5.2 prefers FFmpeg when available.
 set(qt_modules Core Gui Network OpenGL WebSockets Svg Widgets Multimedia MultimediaQuick
     Qml QmlModels QmlWorkerScript Quick QuickControls2 QuickControls2Impl QuickTemplates2
     QuickLayouts QuickDialogs2 QuickDialogs2QuickImpl QuickDialogs2Utils QuickShapes QuickEffects)
@@ -16,8 +15,15 @@ set(qt_translations "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}")
 
 if(WIN32)
     set(qt_plugin_dir ".")
-    list(APPEND qt_plugins platforms/qwindows multimedia/windowsmediaplugin
+    list(APPEND qt_plugins platforms/qwindows multimedia/ffmpegmediaplugin multimedia/windowsmediaplugin
         tls/qschannelbackend networkinformation/qnetworklistmanager)
+    # The 6.5.2 kit links FFmpeg into the plugin. Other kits may ship DLLs.
+    foreach(codec IN ITEMS avcodec avformat avutil swresample swscale avfilter avdevice)
+        file(GLOB runtime "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS}/${codec}-[0-9]*.dll")
+        if(runtime)
+            install(FILES ${runtime} DESTINATION .)
+        endif()
+    endforeach()
     foreach(module IN LISTS qt_modules)
         install(FILES "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS}/Qt6${module}.dll" DESTINATION .)
     endforeach()

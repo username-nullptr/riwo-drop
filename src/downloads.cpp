@@ -6,7 +6,6 @@
 #include <array>
 #include <utility>
 #include <QDesktopServices>
-#include <QBuffer>
 #include <QDir>
 #include <QEventLoop>
 #include <QNetworkAccessManager>
@@ -62,7 +61,7 @@ struct Outcome {
 // One event loop and connection pool per download, regardless of file size.
 // Only the first range writes directly. Later ranges wait in bounded buffers
 // until all previous bytes are on disk, so a .part is always a valid prefix.
-Result fetch(const Remote& remote, QIODevice& part, TransferState& progress, qint64 start)
+Result fetch(const Remote& remote, QIODevice& part, TransferState& progress, qint64 start, qint64 end = -1)
 {
     constexpr qint64 span = 2*1024*1024;
     constexpr int lanes = 4;
@@ -73,11 +72,13 @@ Result fetch(const Remote& remote, QIODevice& part, TransferState& progress, qin
         bool checked = false;
     };
     const auto size = remote.file.bytes;
-    const bool bounded = size-start>span;
+    const bool preview = end>=0;
+    if (!preview) end = size;
+    const bool bounded = end!=size || size-start>span;
     QNetworkAccessManager manager;
     configureProxy(manager,remote.network);
     std::array<Slice,lanes> slices;
-    while (start<size) {
+    while (start<end) {
         if (progress.interrupted()) return Result::Paused;
         QEventLoop loop;
         QTimer cancel;
@@ -92,7 +93,9 @@ Result fetch(const Remote& remote, QIODevice& part, TransferState& progress, qin
                 if (!status || status==408 || status==429 || status>=500) return Result::Network;
                 const auto expected = "bytes "+QByteArray::number(slice.first)+"-"+
                     QByteArray::number(slice.end-1)+"/"+QByteArray::number(size);
-                if (status!=(range ? 206 : 200) ||
+                if ((preview && reply->hasRawHeader("X-File-SHA256") &&
+                     reply->rawHeader("X-File-SHA256")!=remote.file.sha.toLatin1()) ||
+                    status!=(range ? 206 : 200) ||
                     (range && reply->rawHeader("Content-Range")!=expected) ||
                     reply->header(QNetworkRequest::ContentLengthHeader).toLongLong()!=slice.end-slice.first)
                     return Result::Changed;
@@ -127,10 +130,10 @@ Result fetch(const Remote& remote, QIODevice& part, TransferState& progress, qin
             }
             if (!pending || result!=Result::Saved) loop.quit();
         };
-        while (count<lanes && next<size) {
+        while (count<lanes && next<end) {
             auto& slice = slices[count++];
             slice.first = next;
-            next += std::min(size-next,span);
+            next += std::min(end-next,span);
             slice.end = next;
             slice.received = 0;
             slice.checked = false;
@@ -395,12 +398,11 @@ QUrl systemFolder()
 }
 } // namespace
 
-bool fetchPreview(const Remote& source, QByteArray& bytes)
+bool fetchPreview(const Remote& source, QIODevice& output, qint64 first, qint64 end)
 {
-    QBuffer buffer(&bytes);
     TransferState preview;
-    return buffer.open(QIODevice::WriteOnly|QIODevice::Truncate) &&
-           fetch(source,buffer,preview,0)==Result::Saved;
+    return !source.base.isEmpty() && first>=0 && first<=end && end<=source.file.bytes &&
+           fetch(source,output,preview,first,end)==Result::Saved;
 }
 
 bool reveal(const QString& path)
@@ -659,6 +661,7 @@ Remote Downloads::previewSource(const QString& key, const QString& savedPath) co
         const auto row = entry.toMap();
         if (row["key"]==key && row["path"]==savedPath) {
             Item file;
+            file.name = row["name"].toString();
             file.path = savedPath;
             file.sha = row["sha"].toString();
             file.bytes = row["bytes"].toLongLong();
@@ -666,9 +669,9 @@ Remote Downloads::previewSource(const QString& key, const QString& savedPath) co
             file.textFile = row["textFile"].toBool();
             file.imageFile = row["imageFile"].toBool();
             file.videoType = row["videoType"].toString();
-            if (!file.videoType.isEmpty() && row.contains("modified") &&
-                QFileInfo(savedPath).lastModified().toMSecsSinceEpoch()!=row["modified"].toLongLong()) return {};
-            return {file};
+            Remote source{file};
+            if (row.contains("modified")) source.savedModified = row["modified"].toLongLong();
+            return source;
         }
     }
     return {};

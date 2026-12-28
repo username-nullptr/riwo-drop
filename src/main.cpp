@@ -1,5 +1,6 @@
 #include "controller.h"
 #include "art.h"
+#include "instance.h"
 #include "traymenu.h"
 #include <QApplication>
 #include <QFileInfo>
@@ -48,6 +49,14 @@ int main(int argc, char** argv)
     app.setWindowIcon(QIcon(drop::logo(64)));
     QQuickStyle::setStyle("Basic");
     if (check) return checkRuntime();
+    QList<QUrl> files;
+    for (const auto& arg : app.arguments().mid(1)) {
+        QFileInfo file(arg);
+        if (file.isFile()) files.append(QUrl::fromLocalFile(file.absoluteFilePath()));
+    }
+    drop::SingleInstance instance;
+    const auto result = instance.start(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation),files);
+    if (result!=drop::SingleInstance::Primary) return result==drop::SingleInstance::Forwarded ? 0 : 1;
 #ifdef Q_OS_WIN
     QSettings loginItems(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
                          QSettings::NativeFormat);
@@ -61,13 +70,17 @@ int main(int argc, char** argv)
     controller.load(engine);
     if (engine.rootObjects().isEmpty()) return 1;
     auto window = qobject_cast<QWindow*>(engine.rootObjects().first());
+    auto restore = [window] {
+        QMetaObject::invokeMethod(window,"restoreFromTray");
+    };
+    QObject::connect(&instance,&drop::SingleInstance::activated,window,[&controller,restore](const QList<QUrl>& files) {
+        restore();
+        controller.addFiles(files);
+    });
     drop::TrayMenu menu(controller);
     QSystemTrayIcon tray(app.windowIcon());
     if (hasTray) {
         QObject::connect(&app,&QCoreApplication::aboutToQuit,&tray,&QSystemTrayIcon::hide);
-        auto restore = [window] {
-            QMetaObject::invokeMethod(window,"restoreFromTray");
-        };
         QObject::connect(menu.restoreAction,&QAction::triggered,window,restore);
         QObject::connect(menu.quitAction,&QAction::triggered,window,[window] {
             QMetaObject::invokeMethod(window,"requestExit");
@@ -90,11 +103,6 @@ int main(int argc, char** argv)
         });
         menu.attach(tray);
         tray.show();
-    }
-    QList<QUrl> files;
-    for (const auto& arg : app.arguments().mid(1)) {
-        QFileInfo file(arg);
-        if (file.isFile()) files.append(QUrl::fromLocalFile(file.absoluteFilePath()));
     }
     controller.addFiles(files);
     controller.startUpdates();

@@ -1,4 +1,10 @@
 #include "controller.h"
+#include "preview.h"
+#include "previewrender.h"
+#include "videoplayback.h"
+#include <QBuffer>
+#include <QCryptographicHash>
+#include <QImageWriter>
 #include <QApplication>
 #include <QClipboard>
 #include <QElapsedTimer>
@@ -8,10 +14,12 @@
 #include <QQuickWindow>
 #include <QQuickItem>
 #include <QQuickImageProvider>
-#include <QMediaPlayer>
 #include <QVideoFrame>
 #include <QVideoSink>
 #include <QTest>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QTemporaryDir>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -445,7 +453,7 @@ void about()
 #ifdef Q_OS_LINUX
         check(has("FFmpeg/FFmpeg") && has("unicode-org/icu"),"Linux upstream sources");
 #else
-        check(!has("FFmpeg") && c.licenseText("FFmpeg").isEmpty(),"Windows notices");
+        check(has("FFmpeg/FFmpeg") && !has("unicode-org/icu"),"Windows upstream sources");
 #endif
     }
 #endif
@@ -461,15 +469,19 @@ void about()
     check(has("MIT License") && has("Xiaoqiang") && has("THE SOFTWARE IS PROVIDED"),"Riwo notice");
     check(c.licenseText("Asio").contains("Boost Software License") &&
           c.licenseText("Nayuki").contains("Project Nayuki"),"additional notices");
-#ifdef Q_OS_LINUX
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
     if (versions["qtBuild"]=="6.5.2") {
         ui.click("licenseBack");
         QTest::qWait(animationWait);
         auto view = ui.item("componentScroll")->property("contentItem").value<QQuickItem*>();
         check(view && view->property("contentHeight").toReal()>view->height(),"scrollable components");
         view->setProperty("contentY",view->property("contentHeight").toReal()-view->height());
-        ui.settle("qml-linux-components");
+        ui.settle("qml-media-components");
+#ifdef Q_OS_LINUX
         ui.click("license7");
+#else
+        ui.click("license6");
+#endif
         ui.settle("qml-ffmpeg");
         check(sourceUrl()=="https://github.com/FFmpeg/FFmpeg/tree/n6.0","FFmpeg source tag");
         check(has("FFmpeg 6.0") && has("LGPL"),"FFmpeg notice");
@@ -477,6 +489,7 @@ void about()
         check(has("GNU LESSER GENERAL PUBLIC LICENSE") && has("Version 2.1"),"FFmpeg license");
         ui.click("FFmpeg-ThirdParty");
         check(has("Additional third-party notices"),"FFmpeg third-party notices");
+#ifdef Q_OS_LINUX
         ui.click("licenseBack");
         QTest::qWait(animationWait);
         ui.click("license8");
@@ -484,6 +497,7 @@ void about()
         check(sourceUrl()=="https://github.com/unicode-org/icu/releases/tag/release-56-1","ICU release");
         check(has("ICU4C 56.1") && has("Third-Party Software Licenses"),"ICU notices");
         check(c.licenseText("QtWayland").contains("Wayland Protocol"),"Wayland notices");
+#endif
         view->setProperty("contentY",0);
     }
 #endif
@@ -505,17 +519,53 @@ void about()
     // Show the real update sheet without contacting a release server.
     auto context = ui.engine.rootContext();
     const auto updater = context->contextProperty("updater");
-    QVariantMap update{{"version","v0.2.0"},{"source","Gitee"},{"notes","New features\n\n• File sharing\n• Downloads"},
+    const QString notes = "## Riwo Drop v0.2.0\n\nShare files directly from your browser. "
+                          "[Release details](https://example.org/release)\n\n"
+                          "### New features\n\n- **File sharing** on demand\n- Faster downloads\n"
+                          "- Direct transfers between devices\n\n### Fixes\n\n- Resume interrupted downloads";
+    QVariantMap update{{"version","v0.2.0"},{"source","Gitee"},{"notes",notes},
                        {"phase","available"},{"configured",true},{"portable",true}};
     const auto render = [&] {
         context->setContextProperty("updater",QVariantMap{{"automatic",false},{"previews",true},{"info",update}});
         QTest::qWait(50);
     };
+    const QString longVersion = "v0.2.0-preview."+QString(80,'9');
+    update["version"] = longVersion;
     render();
-    check(ui.item("updateBadge")->isVisible(),"available update in title bar");
+    auto badge = ui.item("updateBadge");
+    check(badge->property("text").toString().startsWith("New v0.2.0") && badge->width()<240 &&
+          badge->property("tip").toString().contains(longVersion) && !ui.item("networkStatus")->property("truncated").toBool(),
+          "long preview tag fits the title bar and keeps the full tooltip");
+    update["version"] = "v0.2.0";
+    render();
+    check(badge->isVisible() && badge->property("text")=="New v0.2.0" &&
+          badge->property("glyph")=="Upgrade" && badge->property("tip")=="Version v0.2.0 is available",
+          "title bar identifies the new version");
+    ui.shot("qml-update-badge");
     ui.menuAction("checkUpdates");
     ui.settle("qml-updates");
     check(ui.item("updateAction")->property("text")=="Download update","translated update sheet");
+    auto document = ui.item("updateNotes")->findChild<QTextDocument*>();
+    check(document && document->firstBlock().blockFormat().headingLevel()==2 &&
+          document->firstBlock().text()=="Riwo Drop v0.2.0","Markdown heading in release notes");
+    const auto feature = document->find("File sharing");
+    check(feature.currentList() && feature.charFormat().fontWeight()==QFont::Bold &&
+          document->find("Release details").charFormat().anchorHref()=="https://example.org/release",
+          "Markdown list, emphasis and link in release notes");
+    ui.checkTextWheel("updateNotesScroll");
+    update["notes"] = "![Screenshot](qrc:/example.png) [Local](file:///example) <img src='qrc:/image'/> `a < b`";
+    render();
+    check(document->toPlainText().contains("Screenshot Local <img src='qrc:/image'/> a < b") &&
+          !document->find("Local").charFormat().isAnchor() && !document->toHtml().contains("<img"),
+          "release notes keep image labels and code but disable embedded HTML, images and local links");
+    const QString command = "riwodrop --file "+QString(120,'x');
+    update["notes"] = "```\n"+command+"\n```";
+    render();
+    auto notesView = ui.item("updateNotesScroll")->property("contentItem").value<QQuickItem*>();
+    check(document->toPlainText()==command && notesView &&
+          notesView->property("contentWidth").toReal()>=ui.item("updateNotes")->property("contentWidth").toReal(),
+          "wide code blocks remain readable in the release notes viewport");
+    update["notes"] = notes;
     update["phase"] = "downloading";
     update["percent"] = 63;
     update["amount"] = "14.9 MiB / 23.6 MiB";
@@ -552,10 +602,11 @@ void about()
     ui.openMenu();
     ui.settle("qml-update-notice");
     check(ui.item("checkUpdatesBadge")->isVisible() && ui.item("checkUpdates")->property("badge")=="新版" &&
-          ui.item("updateBadge")->property("text")=="v0.2.0" &&
+          badge->property("text")=="新版 v0.2.0" && badge->property("tip")=="发现新版本 v0.2.0" &&
           ui.item("toastText")->property("text")=="发现新版本 v0.2.0","background update in both locations");
     QTest::keyClick(ui.window,Qt::Key_Escape);
     QTest::qWait(animationWait);
+    ui.shot("qml-update-badge-zh");
     ui.click("updateBadge");
     QTest::qWait(animationWait);
     check(ui.item("updateAction")->isVisible(),"open update from title badge");
@@ -563,11 +614,16 @@ void about()
     update["preview"] = true;
     update["percent"] = 63;
     update["amount"] = "14.9 MiB / 23.6 MiB";
-    update["notes"] = "更新测试";
+    update["notes"] = "## Riwo Drop v0.2.0\n\n### 新功能\n\n- **按需分享**，可直接在浏览器中分享文件\n"
+                      "- 支持设备间直传\n- 改善大文件下载稳定性\n\n[查看详情](https://example.org/release)";
     render();
     ui.shot("qml-update-progress-zh");
+    check(document->find("查看详情").charFormat().foreground().color()==c.palettes()["Aurora"].toMap()["accent"].value<QColor>(),
+          "release links follow the dark theme");
     update["phase"] = "ready";
+    update["notes"] = "更新测试";
     render();
+    check(document->toPlainText()=="更新测试","plain release notes");
     check(ui.item("updateAction")->isEnabled() &&
           ui.item("updateStatus")->property("text").toString().contains("自动停止分享"),"explain share shutdown");
     update["problems"] = QVariantList{QVariantMap{{"reason","busy"},{"detail","12345"}}};
@@ -584,7 +640,7 @@ void about()
                                      QVariantMap{{"source","GitHub"},{"reason","notFound"}}};
     render();
     const auto previewOnly = ui.item("updateStatus")->property("text").toString();
-    check(previewOnly.contains("Gitee") && previewOnly.contains("预览版 v0.1.1") &&
+    check(!ui.item("updateNotesScroll")->isVisible() && previewOnly.contains("Gitee") && previewOnly.contains("预览版 v0.1.1") &&
           previewOnly.contains("GitHub") && previewOnly.contains("404"),"explain both release sources");
     ui.shot("qml-preview-only");
     update["problems"] = QVariantList{QVariantMap{{"source","Gitee"},{"reason","timeout"}},
@@ -1737,12 +1793,47 @@ void restoration(const QString& folder)
     }
     {
         Desktop ui(offline());
-        check(ui.controller.shared().size()==1 && ui.controller.shared().first().toMap()["id"]==id,
-              "restore with stable identity");
+        check(ui.controller.shared().size()==1 && ui.controller.shared().first().toMap()["id"]==id &&
+              ui.item("more0_0")->isEnabled() && ui.item("noteAction0_0")->isVisible() && !ui.warnings,
+              "restored row keeps its identity and enables text actions when ready");
+    }
+    const QString largeId(24,'L');
+    QFile large(folder+"/large.mp4");
+    check(large.open(QIODevice::WriteOnly) && large.resize(4*1024*1024),"larger restore fixture");
+    large.close();
+    const QJsonArray saved{QJsonObject{{"id",id},{"path",path}},
+                           QJsonObject{{"id",largeId},{"path",large.fileName()}}};
+    prefs.setValue("share/files",QJsonDocument(saved).toJson(QJsonDocument::Compact));
+    prefs.sync();
+    {
+        drop::Controller c(offline());
+        // No event loop turn yet. No snapshot has been delivered to the UI.
+        const auto initial = c.shared();
+        check(initial.size()==2 && initial[0].toMap()["name"]=="restore.txt" &&
+              initial[1].toMap()["name"]=="large.mp4" && initial[0].toMap()["restoring"].toBool() &&
+              initial[1].toMap()["restoring"].toBool() && c.previewSource(largeId,{}).file.path.isEmpty(),
+              "all saved rows appear before disk work completes, without an unpublished preview");
+        QList<QVariantList> observed;
+        QObject::connect(&c,&drop::Controller::filesChanged,&c,[&] { observed.append(c.shared()); });
+        check(QTest::qWaitFor([&] { return !c.session()["preparing"].toInt(); }),"restore completes");
+        check(observed.size()==2 && observed[0].size()==2 && observed[1].size()==2 &&
+              !observed[0][0].toMap()["restoring"].toBool() && observed[0][1].toMap()["restoring"].toBool() &&
+              observed[1][0].toMap()["id"]==id && observed[1][1].toMap()["id"]==largeId &&
+              !observed[1][1].toMap()["restoring"].toBool(),"smaller file ready first without reordering");
+    }
+    {
+        drop::Controller c(offline());
+        c.remove(largeId);
+        check(!prefs.value("share/files").toByteArray().contains(largeId.toLatin1()),
+              "cancel a pending restore immediately");
+        check(QTest::qWaitFor([&] { return c.shared().size()==1 && !c.session()["preparing"].toInt(); }) &&
+              c.shared().first().toMap()["id"]==id &&
+              c.previewSource(largeId,{}).file.path.isEmpty(),"old restore events cannot resurrect a cancelled file");
     }
     check(file.remove(),"remove original");
     Desktop ui(offline());
-    check(ui.controller.shared().isEmpty(),"missing original removed");
+    check(ui.controller.shared().isEmpty() && !prefs.value("share/files").toByteArray().contains(id.toLatin1()),
+          "missing original removed");
 }
 
 void preferences(const QString& folder)
@@ -2179,7 +2270,10 @@ void filePreview(const QString& folder)
         return c.shared().first().toMap();
     };
 
-    const auto text = QStringLiteral("Riwo 文件预览\n<b>plain text</b>\n第二行");
+    const auto text = QStringLiteral("# Riwo Drop 文件预览\n\n在 **纯文本** 和 **渲染预览** 之间切换。\n\n"
+                                     "## 使用说明\n\n- 本机和其他设备分享的文件均可预览\n"
+                                     "- 点击 `复制全文` 获取原始文本\n\n> 切换标签不会修改文件。\n\n"
+                                     "示例代码：`<b>plain text</b>`");
     QFile file(folder+"/sample.md");
     check(file.open(QIODevice::WriteOnly) && file.write(text.toUtf8())>0,"write preview text");
     file.close();
@@ -2190,11 +2284,146 @@ void filePreview(const QString& folder)
     ui.click("previewFile");
     opened("text");
     auto body = ui.item("previewText");
+    auto modes = ui.item("previewModes");
+    auto indicator = ui.item("previewTabIndicator");
+    const auto sourceX = indicator->x(), renderedX = sourceX+indicator->width();
+    auto sourceView = ui.item("previewScroll");
+    auto renderedView = ui.item("renderedScroll");
+    auto switching = [&](QQuickItem* view) {
+        return indicator->x()>sourceX && indicator->x()<renderedX &&
+               view->opacity()>0 && view->opacity()<1;
+    };
+    auto formatted = ui.item("renderedText");
     check(body->isVisible() && body->property("readOnly").toBool() && body->property("text")==text,
           "immutable snapshot displayed as selectable plain text");
+    check(modes->isVisible() && modes->property("currentIndex")==0 && !formatted->isVisible(),
+          "Markdown opens in source mode");
     ui.shot("qml-preview-text");
+    ui.click("previewRenderedTab");
+    check(QTest::qWaitFor([&] { return switching(renderedView); },500),"tab indicator slides while the rendered page fades in");
+    ui.shot("qml-preview-switch");
+    check(QTest::qWaitFor([&] { return indicator->x()==renderedX && renderedView->opacity()==1; }),
+          "rendered tab transition settles");
+    auto rendered = [&] {
+        return QTest::qWaitFor([&] { return sheet->property("renderStatus")=="document" &&
+            formatted->isVisible() && formatted->property("sourceSize").toSize().width()>0; });
+    };
+    drop::OfflineDocument markdown;
+    markdown.load(text,"markdown",QFont());
+    auto document = &markdown;
+    check(rendered() && !body->isVisible() &&
+          document->firstBlock().blockFormat().headingLevel()==1 &&
+          document->find("纯文本").charFormat().fontWeight()==QFont::Bold &&
+          document->toPlainText().contains("<b>plain text</b>"),"render Markdown from the original snapshot");
+    ui.shot("qml-preview-markdown");
+    if (QGuiApplication::platformName()=="offscreen") {
+        ui.click("copyPreview");
+        check(QGuiApplication::clipboard()->text()==text,"copy source while viewing formatted text");
+    }
+    ui.click("previewSourceTab");
+    check(body->isVisible() && body->property("text")==text,"switch back without changing the source");
+    check(QTest::qWaitFor([&] { return switching(sourceView); },500),"source tab transition");
+    ui.click("previewRenderedTab");
+    check(QTest::qWaitFor([&] { return indicator->x()==renderedX && renderedView->opacity()==1; }),
+          "reversing a transition settles on the last selected tab");
     QTest::keyClick(ui.window,Qt::Key_Escape);
     check(QTest::qWaitFor([&]{return !sheet->property("visible").toBool();}),"escape closes preview");
+
+    auto openMarkup = [&](const QString& name, const QByteArray& data) {
+        file.setFileName(folder+"/"+name);
+        check(file.open(QIODevice::WriteOnly) && file.write(data)==data.size(),"write markup");
+        file.close();
+        share(file.fileName());
+        doubleClick("fileRow0_0");
+        opened("text");
+        check(modes->isVisible() && modes->property("currentIndex")==0 && body->isVisible() &&
+              indicator->x()==sourceX && sourceView->opacity()==1,
+              "new document resets the selected tab");
+    };
+    openMarkup("page.HTML","<html><head><title>Test</title><script>doNotRun()</script></head>"
+               "<body background='qrc:/missing'><h2>应用说明</h2><p>文件可在<b>局域网</b>内分享。</p>"
+               "<img src='qrc:/missing' alt='示意图'><a href='file:///example'>本地文件</a></body></html>");
+    ui.click("previewRenderedTab");
+    drop::OfflineDocument html;
+    html.load(body->property("text").toString(),"html",QFont());
+    document = &html;
+    const auto renderedHtml = c.renderMarkup(body->property("text").toString(),"html",QFont());
+    check(rendered() && document->find("局域网").charFormat().fontWeight()==QFont::Bold &&
+          !document->find("本地文件").charFormat().isAnchor() && !renderedHtml.contains("qrc:/missing") &&
+          !renderedHtml.contains("doNotRun"),"offline HTML rendering excludes scripts and resource loads");
+    ui.settle("qml-preview-html");
+    close();
+    openMarkup("drawing.svg","<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100'>"
+               "<rect width='200' height='100' rx='15' fill='#3476bc'/>"
+               "<circle cx='100' cy='50' r='30' fill='white'/><image href='file:///missing'/></svg>");
+    const auto tabsOrigin = modes->mapToScene({});
+    ui.click("previewRenderedTab");
+    check(QTest::qWaitFor([&] { return ui.item("previewImage")->isVisible() &&
+          ui.item("previewImage")->property("sourceSize").toSize().width()>0; }),"render isolated SVG");
+    ui.settle("qml-preview-svg");
+    check(modes->mapToScene({})==tabsOrigin,"SVG zoom tools do not move the tab bar");
+    close();
+    openMarkup("pages.markdown",QByteArray(65530,' ')+"\n\n## Final heading\n");
+    ui.click("previewNext");
+    const auto lastPage = body->property("text");
+    ui.click("previewRenderedTab");
+    check(!ui.item("previewNext")->isVisible() && rendered(),"render across source page boundaries");
+    ui.click("previewSourceTab");
+    check(body->property("text")==lastPage && sheet->property("pageIndex")==1,"restore the page in source mode");
+    close();
+    openMarkup("broken.svg","<svg><rect>");
+    ui.click("previewRenderedTab");
+    check(QTest::qWaitFor([&] {return sheet->property("renderStatus")=="unsupported";}) &&
+          !ui.item("previewImage")->isVisible() && !ui.item("previewMessage")->property("text").toString().isEmpty(),
+          "invalid SVG does not reuse a previous drawing");
+    ui.click("previewSourceTab");
+    check(body->isVisible() && body->property("text")=="<svg><rect>","invalid SVG source remains available");
+    close();
+
+    const QByteArray table = "<table>"+QByteArray("<tr><td>Project</td><td>Release version</td><td>Changes</td><td>Result</td></tr>").repeated(800)+"</table>";
+    openMarkup("rows.html",table);
+    QElapsedTimer switchTime;
+    switchTime.start();
+    ui.click("previewRenderedTab");
+    check(switchTime.elapsed()<500 && rendered(),"large table yields to the UI and renders");
+    auto view = renderedView->property("contentItem").value<QQuickItem*>();
+    const auto height = view->property("contentHeight").toReal();
+    check(height>view->height()*4 && formatted->height()<height/2,"only a band of the table is painted");
+    auto firstBand = formatted->property("source");
+    view->setProperty("contentY",height-view->height());
+    check(QTest::qWaitFor([&] {return formatted->y()>0 && formatted->property("source")!=firstBand;}),
+          "scrolling requests another band");
+    ui.settle("qml-preview-table");
+    close();
+    openMarkup("complex.md",QByteArray("x\n").repeated(33000));
+    ui.click("previewRenderedTab");
+    check(rendered(),"dense documents render without a line-count cutoff");
+    close();
+    const QByteArray split(128*1024-1,'a');
+    const auto tail = QStringLiteral("🌿\r\n## End").toUtf8();
+    openMarkup("ranges.md",split+tail);
+    check(sheet->property("more").toBool(),"source is paged before reaching EOF");
+    ui.click("previewRenderedTab");
+    check(rendered() && ui.item("previewNext")->isVisible(),"segmented rendering is navigable");
+    auto hint = ui.item("previewPageHint");
+    auto busy = ui.item("previewPageSpinner");
+    check(QTest::qWaitFor([&]{return !busy->isVisible() && hint->property("text")=="还有内容，请翻页继续";}),
+          "finishing prefetch leaves a static continuation hint");
+    ui.click("previewNext");
+    check(QTest::qWaitFor([&]{return sheet->property("section")==1;}) && rendered(),
+          "the next section renders independently");
+    check(!busy->isVisible() && hint->property("text")=="已到末页","mark the final rendered section");
+    ui.click("previewSourceTab");
+    check(body->property("text").toString()==QString::fromUtf8(tail).replace("\r\n","\n"),
+          "range boundary preserves a split UTF-8 character");
+    ui.click("previewPrevious");
+    check(sheet->property("section")==0 && body->property("text").toString().endsWith('a'),
+          "previous section is available from cache");
+    close();
+    openMarkup("cancel.md",QByteArray("- **Delivery**: review `build` status and release notes.\n").repeated(5000));
+    ui.click("previewRenderedTab");
+    ui.click("previewSourceTab");
+    close();
 
     const auto path = folder+"/image.png";
     QImage png(480,320,QImage::Format_RGB32);
@@ -2204,6 +2433,7 @@ void filePreview(const QString& folder)
     doubleClick("fileRow0_0");
     opened("image");
     auto picture = ui.item("previewImage");
+    check(!modes->isVisible(),"no text modes for raster images");
     check(picture->isVisible() && picture->property("sourceSize").toSize()==png.size(),"decoded PNG");
     ui.shot("qml-preview-image");
     auto canvas = ui.item("imageCanvas");
@@ -2292,7 +2522,7 @@ void filePreview(const QString& folder)
     downloads.setAvailable({remote});
     QTest::qWait(animationWait);
     doubleClick("fileRow1_0");
-    opened("large");
+    opened("failed");
     close();
 
     QTcpServer slow;
@@ -2303,11 +2533,89 @@ void filePreview(const QString& folder)
     QTest::qWait(animationWait);
     doubleClick("fileRow1_0");
     opened("loading");
+    check(ui.item("previewSpinner")->property("running").toBool(),"initial read shows activity");
+    ui.settle("qml-preview-loading");
     check(QTest::qWaitFor([&]{return slow.hasPendingConnections();}),"preview starts GET");
     auto socket = slow.nextPendingConnection();
+    auto preview = static_cast<drop::Preview*>(ui.engine.imageProvider("preview"));
+    QSignalSpy received(preview,&drop::Preview::ready);
     close();
     check(QTest::qWaitFor([&]{return socket->state()==QAbstractSocket::UnconnectedState;},2000),
           "closing preview aborts a stalled GET");
+    check(received.isEmpty(),"cancelled read cannot publish a stale preview");
+
+    // A progressive JPEG should paint the first scan while the peer is idle.
+    QImage progressive(1200,800,QImage::Format_RGB32);
+    for (int y=0; y<progressive.height(); ++y)
+        for (int x=0; x<progressive.width(); ++x)
+            progressive.setPixel(x,y,qRgb((x*y)%256,(13*x+37*y)%256,(7*x+5*y)%256));
+    QByteArray jpeg;
+    QBuffer encoded(&jpeg);
+    encoded.open(QIODevice::WriteOnly);
+    QImageWriter encoder(&encoded,"jpeg");
+    encoder.setProgressiveScanWrite(true);
+    check(encoder.write(progressive) && jpeg.size()>128*1024 && jpeg.size()<2*1024*1024,"progressive JPEG fixture");
+    encoded.close();
+    remote.file.bytes = jpeg.size();
+    remote.file.sha = QString::fromLatin1(QCryptographicHash::hash(jpeg,QCryptographicHash::Sha256).toHex());
+    downloads.setAvailable({remote});
+    QTest::qWait(animationWait);
+    doubleClick("fileRow1_0");
+    check(QTest::qWaitFor([&]{return slow.hasPendingConnections();}),"remote image requested");
+    socket = slow.nextPendingConnection();
+    check(QTest::qWaitFor([&]{return socket->bytesAvailable()>0;}),"remote JPEG request");
+    socket->readAll();
+    socket->write("HTTP/1.1 200 OK\r\nContent-Length: "+QByteArray::number(jpeg.size())+
+                  "\r\nConnection: close\r\n\r\n"+jpeg.left(128*1024));
+    opened("image");
+    check(picture->property("sourceSize").toSize().width()==1024 && sheet->property("progress").toInt()>=0,
+          "first progressive scan is displayed before the remaining bytes");
+    check(ui.item("previewDetailStatus")->isVisible() &&
+          QTest::qWaitFor([&]{return sheet->property("progress").toInt()==100*128*1024/jpeg.size();}),
+          "incomplete JPEG shows the actual received percentage even if the sender stalls");
+    ui.settle("qml-preview-refining");
+    socket->write(jpeg.mid(128*1024));
+    socket->disconnectFromHost();
+    check(QTest::qWaitFor([&] {return picture->property("sourceSize").toSize()==progressive.size() &&
+                                     sheet->property("progress").toInt()==-1;}),
+          "complete image replaces the low-detail scan after verification");
+    check(!ui.item("previewDetailStatus")->isVisible(),"completed image clears the progress hint");
+    close();
+
+    // Advertise a file larger than the former cap. Only deliver the first
+    // range, then keep the connection for the second range stalled.
+    remote.file.name = "stream.md";
+    remote.file.bytes = 64*1024*1024;
+    remote.file.imageFile = false;
+    remote.file.textFile = true;
+    downloads.setAvailable({remote});
+    QTest::qWait(animationWait);
+    doubleClick("fileRow1_0");
+    check(QTest::qWaitFor([&]{return slow.hasPendingConnections();}),"first preview range requested");
+    socket = slow.nextPendingConnection();
+    check(QTest::qWaitFor([&] {return socket->bytesAvailable()>0;}) &&
+          socket->readAll().toLower().contains("range: bytes=0-16383"),"small first range");
+    socket->write("HTTP/1.1 206 Partial Content\r\nContent-Length: 16384\r\n"
+                  "Content-Range: bytes 0-16383/67108864\r\nConnection: close\r\n\r\n"+QByteArray(16384,'x'));
+    socket->disconnectFromHost();
+    opened("text");
+    check(body->property("text").toString()==QString(16384,'x') &&
+          QTest::qWaitFor([&]{return slow.hasPendingConnections();}),"first page usable during prefetch");
+    check(busy->isVisible() && busy->property("running").toBool() &&
+          hint->property("text")=="正在预读后续内容…","show ongoing prefetch beside the page controls");
+    ui.settle("qml-preview-prefetch");
+    socket = slow.nextPendingConnection();
+    ui.click("previewNext");
+    check(sheet->property("turning").toBool() && body->property("text").toString()==QString(16384,'x'),
+          "retain the visible page during network stalls");
+    check(busy->isVisible() && hint->property("text")=="正在加载…" &&
+          !ui.item("previewNext")->isEnabled(),"avoid duplicate page requests while stalled");
+    ui.click("previewRenderedTab");
+    check(rendered(),"tabs remain responsive while waiting for the network");
+    close();
+    check(!busy->property("running").toBool() && !preview->readingSection(),"close stops activity");
+    check(QTest::qWaitFor([&]{return socket->state()==QAbstractSocket::UnconnectedState;},2000),
+          "closing preview cancels the next range");
 
     file.setFileName(folder+"/binary.txt");
     check(file.open(QIODevice::WriteOnly) && file.write("a\0b",3)==3,"binary fixture");
@@ -2355,7 +2663,7 @@ void filePreview(const QString& folder)
     close();
 
     file.setFileName(folder+"/paged.txt");
-    const auto prefix = QString(359,'W')+"\n"+QString("line\n").repeated(13035);
+    const auto prefix = QString(359,'W')+"\n"+QString("line\n").repeated(2047);
     const auto suffix = QStringLiteral("🌿尾页");
     const auto all = (prefix+suffix).toUtf8();
     check(file.open(QIODevice::WriteOnly) && file.write(all)==all.size(),"paged text fixture");
@@ -2363,12 +2671,12 @@ void filePreview(const QString& folder)
     share(file.fileName());
     doubleClick("fileRow0_0");
     opened("text");
-    check(body->property("text")==prefix,"first page ends before surrogate pair");
+    check(!modes->isVisible() && body->property("text")==prefix,"ordinary text has no render tab and keeps surrogate pairs");
     auto textView = ui.item("previewScroll")->property("contentItem").value<QQuickItem*>();
     auto horizontal = ui.item("previewScrollHBar");
     auto x = [&]{return textView->property("contentX").toReal();};
     auto y = [&]{return textView->property("contentY").toReal();};
-    check(body->property("lineCount").toInt()==13037 && textView->property("contentWidth").toReal()>textView->width()
+    check(body->property("lineCount").toInt()==2049 && textView->property("contentWidth").toReal()>textView->width()
           && horizontal->isVisible() && horizontal->opacity()==0,"long lines overflow without wrapping or a permanent bar");
     const auto middle = textView->mapToScene(textView->boundingRect().center()).toPoint();
     ui.wheel(middle,-120,Qt::AltModifier);
@@ -2499,12 +2807,31 @@ void filePreview(const QString& folder)
     opened("text");
     check(!body->property("readOnly").toBool() && body->property("text")==edited,"original note stays editable");
     close();
+    const QString longNote = QString(16383,'x')+QStringLiteral("🌿")+QString(140000,'n');
+    addNote(longNote);
+    doubleClick("fileRow0_0");
+    opened("text");
+    check(body->property("text")==longNote.left(16385) && !body->property("readOnly").toBool(),
+          "long lines are split without splitting a surrogate pair");
+    body->setProperty("text","first");
+    ui.click("previewNext");
+    check(body->property("text")==QString(16384,'n'),"paged editor loads the next section");
+    body->setProperty("text","second");
+    ui.click("previewPrevious");
+    check(body->property("text")=="first","paged editor keeps edits across navigation");
+    ui.click("saveNote");
+    check(QTest::qWaitFor([&]{return !sheet->property("visible").toBool();}),"paged note saved");
+    QFile savedPages(c.shared().first().toMap()["path"].toString());
+    check(savedPages.open(QIODevice::ReadOnly) && savedPages.readAll()=="firstsecond"+QByteArray(140000-16384,'n'),
+          "paged note preserves unedited sections");
+    savedPages.close();
+
     if (isolated) {
         const QString huge(32*1024*1024+1,'n');
         addNote(huge);
         ui.click("noteAction0_0");
         check(QTest::qWaitFor([&]{return QGuiApplication::clipboard()->text()==huge;},8000) &&
-              !sheet->property("visible").toBool(),"note copy bypasses ordinary preview size limit");
+              !sheet->property("visible").toBool(),"large note copy reads the complete file");
         QGuiApplication::clipboard()->clear();
         const auto fixture = c.shared().first().toMap();
         c.remove(fixture["id"].toString());
@@ -2519,11 +2846,11 @@ void videoPreview(const QString& folder, const QString& fixture)
     auto& c = ui.controller;
     const auto path = folder+"/colors.mp4";
     // Six seconds of silent H.264, switching from red to blue halfway.
-    // Pad with a valid MP4 free box beyond the text/image preview limit.
+    // Pad with a valid MP4 free box to exercise large-file streaming.
     check(QFile::copy(fixture,path),"copy video fixture");
     QFile clip(path);
     check(clip.open(QIODevice::Append) && clip.write("\0\0\0\0free",8)==8 &&
-          clip.resize(drop::previewLimit+1024),"large video fixture");
+          clip.resize(32*1024*1024+1024),"large video fixture");
     clip.close();
     c.addFiles({QUrl::fromLocalFile(path)});
     check(QTest::qWaitFor([&]{return c.shared().size()==1;}),"video snapshot");
@@ -2532,41 +2859,106 @@ void videoPreview(const QString& folder, const QString& fixture)
     const auto bytes = clip.size();
     check(clip.remove(),"remove original video");
     QTest::qWait(animationWait);
-    auto open = [&]() -> QPointer<QMediaPlayer> {
+    auto player = ui.engine.findChild<drop::VideoPlayback*>();
+    check(player,"video controller");
+    auto open = [&]() {
         check(QTest::qWaitFor([&]{ return ui.find("videoPreview")!=nullptr; }),"video component loaded");
-        auto player = ui.item("videoPreview")->findChild<QMediaPlayer*>("videoPlayer");
-        check(player,"video player");
         const bool started = QTest::qWaitFor([&]{
-            return player->error()!=QMediaPlayer::NoError ||
-                   (player->isPlaying() && player->position()>0 && player->videoSink() &&
+            return player->failed() ||
+                   (player->playing() && player->position()>0 && player->videoSink() &&
                     player->videoSink()->videoFrame().isValid());
         },8000);
-        if (!started || player->error()!=QMediaPlayer::NoError)
-            std::cerr << "media status " << player->mediaStatus() << " error " <<
-                player->errorString().toStdString() << " position " << player->position() << '\n';
-        check(started && player->error()==QMediaPlayer::NoError,"video autoplays and decodes frames");
+        check(started && !player->failed(),"video autoplays and decodes frames");
+        const auto textures = qgetenv("RIWODROP_TEST_TEXTURES");
+        if (textures=="1")
+            check(player->videoSink()->videoFrame().handleType()==QVideoFrame::RhiTextureHandle,
+                  "native renderer receives a shared video texture");
+        else if (textures=="0")
+            check(player->videoSink()->videoFrame().handleType()==QVideoFrame::NoHandle,
+                  "fallback playback does not depend on shared textures");
         QTest::qWait(animationWait);
-        return player;
+        return ui.item("videoPreview")->property("mediaUrl").toUrl();
     };
-    auto close = [&](QPointer<QMediaPlayer> player) {
+    auto close = [&] {
+        QSignalSpy stopped(player,&drop::VideoPlayback::released);
         ui.click("closePreview");
-        check(QTest::qWaitFor([&]{return player.isNull();}),"closing releases player");
-        QTest::qWait(animationWait);
+        check(!player->videoSink(),"detach the video before the exit transition");
+        check(QTest::qWaitFor([&]{return !stopped.isEmpty() && !ui.find("videoPreview");}),
+              "closing releases player and unloads the view");
     };
     QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
                        ui.item("fileRow0_0")->mapToScene({85,30}).toPoint());
-    auto player = open();
-    check(player->source().isLocalFile() && ui.link().isEmpty(),"play snapshot offline");
+    check(open().isLocalFile() && ui.link().isEmpty(),"play snapshot offline");
+    auto resume = ui.item("videoResume");
+    auto screen = ui.item("videoOutput");
+    auto showsBlue = [&] {
+        auto sink = player->videoSink();
+        if (!sink || !sink->videoFrame().isValid()) return false;
+        if (!sink->rhi()) return sink->videoFrame().toImage().pixelColor(0,0).blue()>160;
+        // Inspect the rendered picture away from the central play button.
+        // Converting a live GPU frame on the GUI thread creates another QRhi
+        // that can race the scene graph's texture conversion in Qt 6.5.
+        const auto rect = screen->property("contentRect").toRectF();
+        const auto point = screen->mapToScene(rect.center()-QPointF(rect.width()*.25,0));
+        const auto image = ui.window->grabWindow();
+        const auto pixel = (point*image.devicePixelRatio()).toPoint();
+        return image.valid(pixel) && image.pixelColor(pixel).blue()>160;
+    };
+    auto picture = screen->mapToScene({screen->width()*.3,screen->height()/2}).toPoint();
+    check(!resume->isVisible(),"no resume overlay during playback");
+    QTest::mouseClick(ui.window,Qt::LeftButton,Qt::NoModifier,picture);
+    QTest::qWait(QApplication::doubleClickInterval()+50);
+    check(player->playing() && !resume->isVisible(),"single picture click keeps playing");
+    QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,picture);
+    check(QTest::qWaitFor([&]{return player->paused() && resume->isVisible();}),"double click pauses video");
+    check(QLineF(resume->mapToScene(resume->boundingRect().center()),
+                 screen->mapToScene(screen->boundingRect().center())).length()<1,
+          "resume control is centered over the picture");
+    ui.settle("qml-video-paused");
+    QTest::mouseClick(ui.window,Qt::LeftButton,Qt::NoModifier,picture);
+    QTest::qWait(QApplication::doubleClickInterval()+50);
+    check(player->paused() && resume->isVisible(),"single click outside the center keeps video paused");
+    QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,picture);
+    check(QTest::qWaitFor([&]{return player->playing() && !resume->isVisible();}),"double click resumes video");
     ui.click("videoToggle");
-    check(QTest::qWaitFor([&]{return player->playbackState()==QMediaPlayer::PausedState;}),"pause video");
+    check(QTest::qWaitFor([&]{return player->paused() && resume->isVisible();}),"pause with toolbar");
     auto seek = ui.item("videoSeek");
     check(seek->isEnabled(),"seek available");
-    QTest::mouseClick(ui.window,Qt::LeftButton,Qt::NoModifier,
-                      seek->mapToScene({seek->width()*.7,seek->height()/2}).toPoint());
-    check(QTest::qWaitFor([&]{ return player->position()>3000; }),"seek through controls");
-    ui.click("videoToggle");
-    check(QTest::qWaitFor([&]{return player->isPlaying();}),"resume video");
-    close(player);
+    auto at = [&](qreal ratio) {
+        return seek->mapToScene({seek->width()*ratio,seek->height()/2}).toPoint();
+    };
+    auto thumb = [&] { return seek->property("position").toReal(); };
+    QTest::mouseClick(ui.window,Qt::LeftButton,Qt::NoModifier,at(.7));
+    check(thumb()>.65 && player->position()>3000,"paused seek holds its target immediately");
+    check(QTest::qWaitFor([&]{return !player->seeking() && showsBlue();}),
+          "paused seek displays the blue frame");
+    ui.click("videoResume");
+    check(QTest::qWaitFor([&]{return player->playing() && !resume->isVisible();}),"single click on center button resumes video");
+    auto drag = [&](qreal from,qreal to) {
+        seek = ui.item("videoSeek");
+        QTest::mousePress(ui.window,Qt::LeftButton,Qt::NoModifier,at(from));
+        for (int i=1; i<=12; ++i) {
+            const qreal progress = from+(to-from)*i/12;
+            QTest::mouseMove(ui.window,at(progress),2);
+            QTest::qWait(14);
+            check(std::abs(thumb()-progress)<.035 && !player->seeking(),"drag follows the pointer without decoding intermediate targets");
+        }
+        const auto held = thumb();
+        QTest::mouseRelease(ui.window,Qt::LeftButton,Qt::NoModifier,at(to));
+        check(std::abs(thumb()-held)<.005,"release keeps the thumb at the drag target");
+        for (int i=0; i<12; ++i) {
+            QTest::qWait(12);
+            check(std::abs(thumb()-held)<.08,"old clock events cannot undo the seek");
+        }
+        check(QTest::qWaitFor([&]{ return !player->seeking() && player->playing(); }),"seek resumes playback");
+    };
+    drag(.7,.18);
+    player->seek(4400);
+    player->seek(900);
+    player->seek(3900);
+    check(QTest::qWaitFor([&] { return !player->seeking() && player->position()>=3700 && showsBlue(); }),
+        "rapid seeks land on the last requested frame");
+    close();
 
     ui.startLan();
     drop::Item item{row["id"].toString(),"colors.mp4",row["sha"].toString(),bytes};
@@ -2578,10 +2970,36 @@ void videoPreview(const QString& folder, const QString& fixture)
     ui.click("more1_0");
     QTest::qWait(animationWait);
     ui.click("previewFile");
-    player = open();
-    check(player->source().scheme()=="http" && c.downloads.finished().isEmpty() &&
+    check(open().scheme()=="http" && c.downloads.finished().isEmpty() &&
           c.downloads.active().isEmpty(),"stream without saving a download");
-    close(player);
+    drag(.1,.77);
+    player->seek(1100);
+    close();
+    QTcpServer stalled;
+    check(stalled.listen(QHostAddress::LocalHost),"listen for a stalled video request");
+    auto waiting = remote;
+    waiting.base = QUrl("http://127.0.0.1:"+QString::number(stalled.serverPort()));
+    c.downloads.setAvailable({waiting});
+    QTest::qWait(animationWait);
+    ui.click("more1_0");
+    QTest::qWait(animationWait);
+    ui.click("previewFile");
+    check(QTest::qWaitFor([&]{return stalled.hasPendingConnections() && ui.find("videoPreview");}),
+          "player starts the network request");
+    auto client = stalled.nextPendingConnection();
+    QTest::qWait(animationWait);
+    // Let the server remain silent throughout the closing animation.
+    check(!ui.item("videoResume")->isVisible(),"the loading player is not paused");
+    QSignalSpy released(player,&drop::VideoPlayback::released);
+    QElapsedTimer closing;
+    closing.start();
+    ui.click("closePreview");
+    check(!player->videoSink() && QTest::qWaitFor([&]{return !ui.find("videoPreview");},1000) &&
+          closing.elapsed()<1000,"close while the video probe is stalled");
+    client->abort();
+    stalled.close();
+    check(QTest::qWaitFor([&]{return !released.isEmpty();},6000),"stalled decoder released in background");
+    c.downloads.setAvailable({remote});
     c.downloads.setDefaultFolder(QUrl::fromLocalFile(folder));
     c.downloads.start(remote.key());
     check(QTest::qWaitFor([&]{return c.downloads.finished().size()==1;},8000),"download video");
@@ -2591,9 +3009,8 @@ void videoPreview(const QString& folder, const QString& fixture)
     QTest::qWait(animationWait);
     QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
                        ui.item("fileRow3_0")->mapToScene({85,30}).toPoint());
-    player = open();
-    check(player->source().toLocalFile()==path && ui.link().isEmpty(),"play downloaded video offline");
-    close(player);
+    check(open().toLocalFile()==path && ui.link().isEmpty(),"play downloaded video offline");
+    close();
     check(!ui.warnings,"video QML warnings");
 }
 

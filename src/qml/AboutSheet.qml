@@ -28,9 +28,11 @@ Sheet {
           summary: qsTr("HTTP/2 协议支持"), url: "https://github.com/nghttp2/nghttp2" }
     ].concat(packagedKit && Qt.platform.os==="linux" ? [
         { name: "Qt Wayland", version: version.qtBuild, license: "LGPL v3", file: "QtWayland",
-          summary: qsTr("Wayland 窗口与输入支持"), url: qtArchive+"qtwayland-everywhere-src-"+version.qtBuild+".tar.xz" },
+          summary: qsTr("Wayland 窗口与输入支持"), url: qtArchive+"qtwayland-everywhere-src-"+version.qtBuild+".tar.xz" }
+    ] : [], packagedKit ? [
         { name: "FFmpeg", version: "6.0", license: "LGPL v2.1+", file: "FFmpeg",
-          summary: qsTr("音视频解码与播放"), url: "https://github.com/FFmpeg/FFmpeg/tree/n6.0" },
+          summary: qsTr("音视频解码与播放"), url: "https://github.com/FFmpeg/FFmpeg/tree/n6.0" }
+    ] : [], packagedKit && Qt.platform.os==="linux" ? [
         { name: "ICU", version: "56.1", license: "ICU", file: "ICU",
           summary: qsTr("Unicode 文本处理与本地化"), url: "https://github.com/unicode-org/icu/releases/tag/release-56-1" }
     ] : [])

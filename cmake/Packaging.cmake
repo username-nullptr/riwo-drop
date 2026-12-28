@@ -56,6 +56,7 @@ if(WIN32)
         endif()
     endif()
     install(DIRECTORY licenses DESTINATION . PATTERN "linux" EXCLUDE)
+    install(FILES ${drop_ffmpeg_notices} docs/windows-sources.md DESTINATION licenses)
 
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(CPACK_GENERATOR TGZ)

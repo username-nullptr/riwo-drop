@@ -70,6 +70,9 @@ QIcon icon(Glyph glyph, QColor color)
     }
     case Start:
         p.drawPolygon(QPolygon{{6,4},{20,12},{6,20}}); break;
+    case PlayFilled:
+        p.setBrush(color);
+        p.drawPolygon(QPolygon{{7,5},{19,12},{7,19}}); break;
     case Pause:
         p.drawLine(8,5,8,19); p.drawLine(16,5,16,19); break;
     case Stop:
@@ -117,6 +120,9 @@ QIcon icon(Glyph glyph, QColor color)
         if (glyph == Upload) { p.translate(0,21); p.scale(1,-1); }
         p.drawLine(12,3,12,16); line({{7,11},{12,16},{17,11}});
         p.resetTransform(); line({{4,16},{4,20},{20,20},{20,16}}); break;
+    case Upgrade:
+        p.drawEllipse(2,2,20,20);
+        p.drawLine(12,8,12,17); line({{8,12},{12,8},{16,12}}); break;
     case SelectArea:
         line({{3,7},{3,4},{4,3},{7,3}});
         line({{17,3},{20,3},{21,4},{21,7}});

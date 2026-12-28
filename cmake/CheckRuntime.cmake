@@ -14,3 +14,12 @@ endif()
 message(STATUS "Checking packaged runtime: ${executable}")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${env} "${executable}" --check-runtime
     WORKING_DIRECTORY "${root}" TIMEOUT 30 COMMAND_ERROR_IS_FATAL ANY)
+if(CMAKE_HOST_WIN32)
+    # A successful default launch alone can hide a missing backup plugin.
+    foreach(backend IN ITEMS ffmpeg windows)
+        message(STATUS "Checking Qt Multimedia backend: ${backend}")
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${env}
+            "QT_MEDIA_BACKEND=${backend}" "${executable}" --check-runtime
+            WORKING_DIRECTORY "${root}" TIMEOUT 30 COMMAND_ERROR_IS_FATAL ANY)
+    endforeach()
+endif()

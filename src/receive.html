@@ -200,9 +200,42 @@ dialog::backdrop{background:#08081999}
 #nameConflict button:not(:last-child){color:var(--ink);border:1px solid var(--border);background:var(--field)}
 #previewTitle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 #previewSave{background:var(--brand);color:white}
+#previewModes{position:relative;flex:none;display:flex;align-self:center;margin-top:12px;padding:3px;
+  background:var(--field);border:1px solid var(--line);border-radius:12px}
+#previewModes::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 3px);
+  background:var(--tint);border-radius:8px;pointer-events:none}
+#previewModes[data-view=rendered]::before{transform:translateX(100%)}
+#previewModes button{position:relative;width:min(128px,38vw);min-height:36px;padding:0;background:none;color:var(--muted);border-radius:8px}
+#previewModes [aria-selected=true]{color:var(--accent)}
+#previewPages{display:contents}
+/* Keep the tabs stationary when the source pager gives way to the rendered document. */
+#previewModes:not([hidden])+#previewPages{display:flex;flex-direction:column;min-height:0;height:58vh;height:58dvh}
+#previewModes:not([hidden])+#previewPages :is(#previewFrame,#previewRendered,#previewBody){flex:1}
+#previewPager{flex:none;font-variant-numeric:tabular-nums}
+#previewHint{flex:1;color:var(--muted);font-size:14px}
+#previewRendered{position:relative;margin-top:12px;min-height:0;overflow:hidden;background:var(--field);border-radius:12px}
+#previewRendered :is(img,iframe){display:block;width:100%;height:100%;object-fit:contain;border:0}
+#previewRendered p{padding:18px;text-align:center}
 #previewFrame{display:flex;flex-direction:column;margin-top:12px;background:var(--field);border-radius:12px}
 #previewBody{background:var(--field);border-radius:12px;padding:12px;min-height:0;
   max-height:68vh;overflow:auto;overscroll-behavior:contain;color:var(--text)}
+#previewBody[aria-busy=true],#previewHint,#previewMediaStatus{
+  display:flex;align-items:center;gap:8px}
+#previewBody[aria-busy=true]{justify-content:center;min-height:110px;color:var(--muted)}
+#previewMediaStatus{position:absolute;z-index:2;top:12px;left:50%;transform:translateX(-50%);
+  padding:8px 14px;border-radius:24px;color:white;background:#10161dd9;
+  pointer-events:none;font-size:13px;white-space:nowrap}
+#previewBody.image-pending{height:60vh;padding:0;overflow:hidden}
+#previewBody.image-pending img{width:100%;height:100%;object-fit:contain}
+#previewPages [aria-busy=true]::before,#previewMediaStatus::before{
+  content:"";flex:none;width:16px;height:16px;border-radius:50%;box-sizing:border-box;
+  border:2px solid var(--line);border-top-color:var(--accent);border-right-color:var(--accent)}
+#previewMediaStatus::before{border-color:#ffffff45;border-top-color:white;border-right-color:white}
+#previewRendered[aria-busy=true]::before{position:absolute;z-index:1;pointer-events:none;
+  width:26px;height:26px;left:calc(50% - 13px);top:calc(50% - 29px);border-width:3px}
+#previewRendered[aria-busy=true]>p{position:absolute;top:calc(50% + 6px);
+  margin:0;padding:0;width:100%;pointer-events:none;color:var(--muted)}
+#previewRendered:not([hidden])[aria-busy=true]+#previewPager #previewHint[aria-busy=false]{visibility:hidden}
 #previewBody pre,#noteEditor{white-space:pre;overflow-wrap:normal;word-break:normal}
 #previewBody pre{margin:0;width:max-content;font:14px/1.6 monospace}
 #previewBody:is(.text,.editing){margin:14px;padding:0;border-radius:0}
@@ -215,6 +248,12 @@ dialog::backdrop{background:#08081999}
 #previewBody.image{display:flex;height:60vh;padding:0;overflow:auto;overflow-anchor:none}
 #previewBody.video{padding:0;background:black;overflow:hidden}
 #previewBody video{display:block;width:100%;height:min(60vh,65vw);height:min(60dvh,65vw);object-fit:contain}
+#videoResume{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0;
+  width:clamp(48px,16vw,76px);aspect-ratio:1;border-radius:50%;border:1px solid #ffffff38;
+  color:#ffffffe6;background:#080b1086}
+#videoResume svg{width:56%;height:56%;fill:currentColor;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+#videoResume:hover{background:#080b10a6}
+#videoResume:active{background:#080b10c0}
 #previewBody img{flex:none;margin:auto;user-select:none}
 #previewBody img.pannable{cursor:grab}
 #previewBody img.pannable:active{cursor:grabbing}
@@ -263,9 +302,10 @@ dialog::backdrop{background:#08081999}
   #previewCopy{grid-area:2/1/3/-1}
   #previewSave{grid-area:2/2}
   #previewSave:not([hidden])+#previewCopy{grid-column:1}
-  #previewFrame{margin-top:8px}
+  #previewFrame,#previewRendered{margin-top:8px}
   #previewBody{max-height:60vh;max-height:60dvh}
   #imageTools,#previewPager{gap:6px}
+  #previewHint{font-size:12px;flex-basis:100%;justify-content:center;min-height:18px}
   #imageTools .quick,#previewPager .quick{padding-inline:8px}
 }
 @media(max-width:360px){
@@ -281,8 +321,15 @@ dialog::backdrop{background:#08081999}
   #pager button{padding:0 6px}
 }
 @media (prefers-reduced-motion:no-preference){
+  #previewPages [aria-busy=true]::before,#previewMediaStatus::before{animation:preview-spin .85s linear infinite}
+  @keyframes preview-spin{to{transform:rotate(360deg)}}
   body,section,.file,#status,a,button,footer,p,svg rect{transition:background-color .3s,color .3s,border-color .3s,fill .3s}
   #choices svg{transition:transform .15s}
+  #previewModes::before{transition:transform .3s cubic-bezier(.33,1,.68,1)}
+  #previewModes[data-view=source]+#previewPages #previewBody{--preview-shift:-10px}
+  #previewModes[data-view=source]+#previewPages #previewBody,
+  #previewModes[data-view=rendered]+#previewPages #previewRendered>*{animation:preview-enter .3s cubic-bezier(.33,1,.68,1)}
+  @keyframes preview-enter{from{opacity:.35;transform:translateX(var(--preview-shift,10px))}}
 }
 </style>
 <main>
@@ -406,7 +453,26 @@ Riwo Drop <span id="status" role="status">正在连接</span>
     <button class="quick" id="previewCopy" hidden>复制全文</button>
     <button class="quick" id="previewClose" aria-label="关闭">✕</button>
   </div>
-  <div class="scroll-frame" id="previewFrame"><div id="previewBody" role="status"></div></div>
+  <div id="previewModes" role="tablist" aria-label="查看方式" hidden>
+    <button id="previewSourceTab" role="tab" aria-controls="previewFrame">纯文本</button>
+    <button id="previewRenderedTab" role="tab" aria-controls="previewRendered">渲染预览</button>
+  </div>
+  <div id="previewPages">
+    <div class="scroll-frame" id="previewFrame">
+      <div id="previewBody" role="status"></div>
+      <button type="button" id="videoResume" aria-label="继续播放" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5L19 12L7 19Z"/></svg>
+      </button>
+      <span id="previewMediaStatus" role="status" hidden></span>
+    </div>
+    <div id="previewRendered" role="tabpanel" aria-labelledby="previewRenderedTab" hidden></div>
+    <div id="previewPager" class="row" hidden>
+      <span id="previewHint" role="status"></span>
+      <button class="quick" id="previewPrevious">上一页</button>
+      <span id="previewPage"></span>
+      <button class="quick" id="previewNext">下一页</button>
+    </div>
+  </div>
   <div id="previewError" role="status"></div>
   <div id="imageTools" class="row" hidden>
     <button class="quick" id="zoomOut" aria-label="缩小">−</button>
@@ -414,14 +480,11 @@ Riwo Drop <span id="status" role="status">正在连接</span>
     <button class="quick" id="zoomIn" aria-label="放大">+</button>
     <button class="quick" id="zoomFit">适应窗口</button>
   </div>
-  <div id="previewPager" class="row" hidden>
-    <button class="quick" id="previewPrevious">上一页</button>
-    <span id="previewPage"></span>
-    <button class="quick" id="previewNext">下一页</button>
-  </div>
 </dialog>
 <script>/*sha256*/</script>
+<script>/*marked*/</script>
 <script>
+const markedSource = document.currentScript?.previousElementSibling?.textContent || '';
 const $ = id => document.getElementById(id);
 const base = location.pathname.replace(/\/$/, '');
 const size = n => n < 1024 ? n+' B' : n < 1048576 ? (n/1024).toFixed(1)+' KiB' : (n/1048576).toFixed(1)+' MiB';
@@ -627,24 +690,50 @@ document.addEventListener('wheel',event => {
   if (dy) view.scrollTop += dy*(mode===2 ? view.clientHeight : unit);
 },{passive:false});
 
-let previewRequest, imageURL, activeVideo, dirty = false, saving = false;
+let previewRequest, previewRender, imageURL, activeImage, activeVideo, dirty = false, saving = false;
+function mediaStatus(text = '') {
+  const status = $('previewMediaStatus');
+  status.textContent = text;
+  status.hidden = !text;
+}
 function clearPreview() {
   previewRequest?.abort();
   previewRequest = null;
+  previewRender?.abort();
+  previewRender = null;
+  if (activeImage) {
+    activeImage.onload = activeImage.onerror = null;
+    activeImage.removeAttribute('src');
+    activeImage = null;
+  }
   if (activeVideo) {
-    activeVideo.onerror = null;
-    activeVideo.pause();
-    activeVideo.removeAttribute('src');
-    activeVideo.load();
+    const video = activeVideo;
     activeVideo = null;
+    $('videoResume').hidden = true;
+    $('videoResume').onclick = null;
+    video.onerror = null;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
   }
   previewBody.textContent = '';
   previewBody.className = '';
+  mediaStatus();
+  previewBody.removeAttribute('aria-busy');
+  $('previewRendered').removeAttribute('aria-busy');
+  $('previewHint').removeAttribute('aria-busy');
+  $('previewHint').textContent = '';
+  $('previewFrame').hidden = false;
+  $('previewModes').hidden = $('previewRendered').hidden = true;
+  $('previewModes').removeAttribute('data-view');
+  $('previewRendered').textContent = '';
+  $('previewSourceTab').onclick = $('previewRenderedTab').onclick = null;
   dirty = false;
   $('previewSave').hidden = true;
   $('previewSave').onclick = null;
   $('previewError').textContent = '';
   $('imageTools').hidden = $('previewCopy').hidden = true;
+  $('previewCopy').disabled = false;
   $('previewCopy').onclick = null;
   $('previewPager').hidden = true;
   $('previewPrevious').onclick = $('previewNext').onclick = null;
@@ -670,6 +759,7 @@ function imageType(data,fileSize = data.length) {
 }
 
 async function copyText(button,text,label = button) {
+  const preview = button===$('previewCopy') && previewRequest;
   button.disabled = true;
   try {
     if (typeof text!=='string' && navigator.clipboard?.write && window.ClipboardItem) {
@@ -689,11 +779,16 @@ async function copyText(button,text,label = button) {
         if (!document.execCommand('copy')) throw Error();
       } finally { field.remove(); button.focus(); }
     }
+    if (preview && previewRequest!==preview) return;
     label.textContent = '已复制';
-  } catch { label.textContent = '复制失败'; }
+  } catch {
+    if (preview && previewRequest!==preview) return;
+    label.textContent = '复制失败';
+  }
   button.setAttribute('data-feedback',label.textContent);
   button.disabled = false;
   setTimeout(() => {
+    if (preview && previewRequest!==preview) return;
     label.textContent = button.title;
     button.setAttribute('data-feedback','');
   },1500);
@@ -759,38 +854,363 @@ function previewImage(picture,signal) {
   fit();
 }
 
-function previewText(text) {
+function markupType(name) {
+  if (/\.(md|markdown|mdown|mkd)$/i.test(name)) return 'markdown';
+  if (/\.(html?|xhtml)$/i.test(name)) return 'html';
+  if (/\.svg$/i.test(name)) return 'svg';
+  return '';
+}
+
+// This code also runs in a dedicated worker. Shared file content only travels
+// through postMessage, never through the worker's script source.
+function preparePreview({type,data,text,encoding,partial,continuation}) {
+  if (type==='copy') return decodeText(data);
+  if (type==='svg' && data) text = decodeText(data);
+  if (type==='text') {
+    encoding ||= data[0]===255 && data[1]===254 ? 'utf-16le' :
+                 data[0]===254 && data[1]===255 ? 'utf-16be' : 'utf-8';
+    let consumed = data.length;
+    if (partial) {
+      if (encoding==='utf-8') {
+        let start = consumed-1;
+        while (start>0 && (data[start]&192)===128) --start;
+        const c = data[start];
+        if (consumed-start<(c>=240 ? 4 : c>=224 ? 3 : c>=192 ? 2 : 1)) consumed = start;
+        const newline = data.lastIndexOf(10,consumed-1);
+        if (newline>consumed*.75) consumed = newline+1;
+        if (data[consumed-1]===13) --consumed;
+      } else {
+        const view = new DataView(data.buffer,data.byteOffset);
+        const last = () => view.getUint16(consumed-2,encoding==='utf-16le');
+        if (last()>=0xd800 && last()<=0xdbff) consumed -= 2;
+        if (last()===13) consumed -= 2;
+      }
+    }
+    text = decodeText(data.subarray(0,consumed),encoding,continuation);
+    const offsets = [0];
+    let lines = 0, run = 0, start = 0;
+    for (let i=0; i<text.length; ++i) {
+      const ch = text.charCodeAt(i);
+      if (ch===10 || ch===13 || ch===8232 || ch===8233) {
+        if (ch===13 && text.charCodeAt(i+1)===10) ++i;
+        ++lines;
+        run = 0;
+      } else ++run;
+      if (i+1-start>=65536 || lines>=2048 || run>=16384) {
+        if (ch>=0xd800 && ch<=0xdbff) ++i;
+        offsets.push(start=i+1);
+        lines = run = 0;
+      }
+    }
+    if (start!==text.length) offsets.push(text.length);
+    return {text,offsets,encoding,consumed};
+  }
+  const body = type==='markdown' ? marked.parse(text) : text;
+  if (type==='html' && /\b(?:rowspan|colspan)\s*=\s*["']?\s*\d{3,}/i.test(body)) throw RangeError();
+  let depth=0;
+  for (const match of body.matchAll(/<\s*(\/?)\s*([\w:-]+)[^>]*>/g)) {
+    const name=match[2].toLowerCase();
+    if (match[1]) depth=Math.max(0,depth-1);
+    else {
+      if (!/^(br|img|hr|meta|input|link)$/.test(name) && !match[0].endsWith('/>') && ++depth>128)
+        throw RangeError();
+    }
+  }
+  return body;
+}
+
+function previewJob(job,signal) {
+  if (signal.aborted) throw Error();
+  if (!window.Worker) return preparePreview(job);
+  const code = [job.type==='markdown' ? markedSource : '', '\n', decodeText.toString(), '\n',
+    preparePreview.toString(), '\nonmessage = ({data}) => postMessage(preparePreview(data));'];
+  const url = URL.createObjectURL(new Blob(code,{type:'text/javascript'}));
+  return new Promise((resolve,reject) => {
+    let worker;
+    try { worker = new Worker(url); }
+    finally { URL.revokeObjectURL(url); }
+    const stop = () => finish(reject,new Error());
+    function finish(callback,value) {
+      worker.terminate();
+      signal.removeEventListener('abort',stop);
+      callback(value);
+    }
+    signal.addEventListener('abort',stop,{once:true});
+    worker.onmessage = event => finish(resolve,event.data);
+    worker.onerror = event => { event.preventDefault(); stop(); };
+    worker.postMessage(job,job.data ? [job.data.buffer] : []);
+  });
+}
+
+// Never insert a shared document into the receiver DOM. The frame has a unique
+// origin, no scripts, forms or network access, and inert content cannot navigate.
+function renderMarkup(text,type) {
+  if (type==='svg') {
+    const image = node('img');
+    image.alt = 'SVG 预览';
+    image.onerror = () => {
+      if (image.src===imageURL) {
+        $('previewRendered').removeAttribute('aria-busy');
+        image.replaceWith(node('p','文件损坏或格式不受支持'));
+      }
+    };
+    image.src = imageURL = URL.createObjectURL(new Blob([text],{type:'image/svg+xml;charset=utf-8'}));
+    return image;
+  }
+  const frame = node('iframe');
+  frame.setAttribute('sandbox','');
+  frame.referrerPolicy = 'no-referrer';
+  frame.title = '渲染预览';
+  const markdown = type==='markdown';
+  const theme = document.documentElement?.style;
+  const color = markdown && theme?.getPropertyValue('--text') || '#202124';
+  const background = markdown && theme?.getPropertyValue('--field') || '#fff';
+  const accent = markdown && theme?.getPropertyValue('--accent') || '#1559ad';
+  frame.srcdoc = '<!doctype html><html inert><head><meta charset="utf-8">'+
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">'+
+    '<meta http-equiv="x-dns-prefetch-control" content="off">'+
+    '<style>body{font:15px/1.65 system-ui;margin:18px;overflow-wrap:anywhere;color:'+color+';background:'+background+'}'+
+    'a{color:'+accent+'}pre,code{font-family:monospace}pre{overflow:auto;padding:12px;background:#8882;border-radius:8px}'+
+    'img{max-width:100%}table{border-collapse:collapse}th,td{border:1px solid #8887;padding:5px 10px}'+
+    'blockquote{margin-left:0;padding-left:1em;border-left:3px solid '+accent+'}</style></head>'+
+    text;
+  return frame;
+}
+
+$('previewModes').onkeydown = event => {
+  if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+  event.preventDefault();
+  const toSource = event.key==='Home' || (event.key!=='End' && $('previewFrame').hidden);
+  const next = $(toSource ? 'previewSourceTab' : 'previewRenderedTab');
+  next.click();
+  next.focus();
+};
+
+function previewPager(pages,display,stream) {
+  let page = 0, rendered = false;
+  function update(mode = rendered) {
+    rendered = mode;
+    const index = stream?.index || 0, offset = stream?.offset || 0;
+    $('previewPager').hidden = stream ? rendered && stream.svg : rendered || pages<=1;
+    $('previewPage').textContent = (rendered ? index+1 : offset+page+1)+' / '+
+      (stream?.more ? '…' : rendered ? index+1 : offset+pages);
+    const more = stream?.more || (!rendered && page+1<pages);
+    const hint = $('previewHint');
+    const label = stream?.moving ? '正在加载…' : stream?.prefetching ? '正在预读后续内容…' :
+      more ? '还有内容，请翻页继续' : '已到末页';
+    if (label!==hint.textContent) hint.textContent = label;
+    hint.setAttribute('aria-busy',String(!!(stream?.moving || stream?.prefetching)));
+    $('previewPrevious').disabled = !!stream?.moving || (index===0 && (rendered || page===0));
+    $('previewNext').disabled = !!stream?.moving || !more;
+  }
+  function show(index) {
+    page = index;
+    display(page);
+    update();
+  }
+  function turn(direction) {
+    if (stream?.moving) return;
+    const next = page+direction;
+    if (rendered || next<0 || next>=pages) return stream?.turn(direction);
+    show(next);
+  }
+  $('previewPrevious').onclick = () => turn(-1);
+  $('previewNext').onclick = () => turn(1);
+  if (stream) stream.update = update;
+  show(stream?.backwards ? pages-1 : 0);
+  return update;
+}
+
+// Keep byte offsets for backtracking but retain only adjacent decoded ranges.
+// The first range is small so the user can start reading on a slow link.
+async function previewStream(file,request,loaded) {
+  const signal = request.signal, local = localBlob(file), meter = {bytes:0};
+  const direct = !local && file.onDemand && browserDownload(file,signal,meter);
+  const ranges = [{first:0,offset:0}], cache = new Map();
+  let encoding, current;
+  async function load(index) {
+    const {first,offset} = ranges[index];
+    const end = Math.min(file.size,first+(index || local ? 131072 : 16384));
+    const part = local ? local.slice(first,end) : direct ? await direct.read(first,end-1) : null;
+    if (signal.aborted) throw Error();
+    const blob = part || await readChunk(file,first,end-1,signal,meter);
+    const data = new Uint8Array(await blob.arrayBuffer());
+    if (signal.aborted || data.length!==end-first) throw Error();
+    const job = {type:'text',data,encoding,partial:end<file.size,continuation:first>0};
+    const result = await previewJob(job,signal);
+    if (signal.aborted || !result.text) throw Error();
+    encoding = result.encoding;
+    const next = first+result.consumed;
+    const more = next<file.size;
+    if (more) ranges[index+1] = {first:next,offset:offset+result.offsets.length-1};
+    return {...result,index,offset,more};
+  }
+  function read(index) {
+    if (!cache.has(index)) {
+      const pending = load(index);
+      cache.set(index,pending);
+      // Failed speculative reads are retried when the user actually turns the page.
+      pending.catch(() => { if (cache.get(index)===pending) cache.delete(index); });
+    }
+    return cache.get(index);
+  }
+  async function show(index,backwards) {
+    const section = await read(index);
+    if (signal.aborted) return;
+    loaded();
+    previewRender?.abort();
+    previewRender = null;
+    $('previewRendered').textContent = '';
+    $('previewRendered').removeAttribute('aria-busy');
+    $('previewError').textContent = '';
+    previewBody.textContent = '';
+    // The user may have switched tabs while this request was in flight.
+    const rendered = $('previewFrame').hidden;
+    const state = current = {...section,backwards,rendered,signal,async turn(direction) {
+      if (state!==current || state.moving || signal.aborted) return;
+      state.moving = true;
+      state.update();
+      $('previewError').textContent = '';
+      try { await show(index+direction,direction<0); }
+      catch {
+        if (!signal.aborted && state===current) {
+          state.moving = false;
+          state.update();
+          $('previewError').textContent = '读取失败，可再次翻页重试';
+        }
+      }
+    }};
+    state.prefetching = section.more && !cache.has(index+1);
+    previewText(section.text,file,section.offsets,state);
+    for (const key of cache.keys()) if (Math.abs(index-key)>1) cache.delete(key);
+    if (state.prefetching) {
+      function settled() {
+        if (signal.aborted || current!==state) return;
+        state.prefetching = false;
+        state.update();
+      }
+      read(index+1).then(settled,settled);
+    }
+  }
+  await show(0,false);
+}
+
+function previewText(text,file,offsets,stream) {
   previewBody.className = 'text';
   const copy = $('previewCopy');
   copy.hidden = false;
   copy.textContent = copy.title = '复制全文';
-  copy.onclick = () => copyText(copy,text);
-  const size = 64*1024, pages = Math.ceil(text.length/size);
-  const boundary = pos => pos>0 && (/[\udc00-\udfff]/.test(text[pos]) ||
-    (text[pos]==='\n' && text[pos-1]==='\r')) ? pos-1 : pos;
+  copy.onclick = () => copyText(copy,stream ? readForCopy(file,stream.signal) : text);
+  const pages = offsets.length-1;
   const content = node('pre');
   previewBody.append(content);
-  let page = 0;
-  function renderPage() {
-    content.textContent = text.slice(boundary(page*size),boundary((page+1)*size));
+  const updatePager = previewPager(pages,page => {
+    content.textContent = text.slice(offsets[page],offsets[page+1]);
     previewBody.scrollLeft = previewBody.scrollTop = 0;
-    $('previewPage').textContent = (page+1)+' / '+pages;
-    $('previewPrevious').disabled = page===0;
-    $('previewNext').disabled = page+1===pages;
+  },stream);
+  const type = !file.note && markupType(file.name);
+  if (!type) return;
+  if (stream) stream.svg = type==='svg';
+  const source = $('previewSourceTab'), rendered = $('previewRenderedTab'), panel = $('previewRendered');
+  const modes = $('previewModes'), frame = $('previewFrame');
+  modes.hidden = false;
+  function switchMode(showRendered) {
+    if (frame.hidden!==showRendered) modes.setAttribute('data-view',showRendered ? 'rendered' : 'source');
+    source.setAttribute('aria-selected',String(!showRendered));
+    rendered.setAttribute('aria-selected',String(showRendered));
+    source.tabIndex = showRendered ? -1 : 0;
+    rendered.tabIndex = showRendered ? 0 : -1;
+    frame.hidden = showRendered;
+    updatePager(showRendered);
+    panel.hidden = !showRendered;
+    if (!showRendered) {
+      if (previewRender) {
+        previewRender.abort();
+        previewRender = null;
+        panel.textContent = '';
+        panel.removeAttribute('aria-busy');
+      }
+      return;
+    }
+    if (panel.children.length || previewRender) return;
+    const task = previewRender = new AbortController();
+    panel.setAttribute('aria-busy','true');
+    $('previewError').textContent = '';
+    function display(body) {
+      if (previewRender!==task) return;
+      panel.textContent = '';
+      const content = renderMarkup(body,type);
+      const done = () => {
+        if (panel.children[0]===content) panel.removeAttribute('aria-busy');
+      };
+      content.addEventListener('load',done,{once:true});
+      content.addEventListener('error',done,{once:true});
+      panel.append(content);
+      previewRender = null;
+    }
+    function failed() {
+      if (previewRender!==task) return;
+      switchMode(false);
+      $('previewError').textContent = '无法渲染此文档，已切回纯文本';
+      source.focus();
+    }
+    try {
+      const result = stream && type==='svg' ? readFile(file,task).then(data => {
+        if (task.signal.aborted) throw Error();
+        return previewJob({type,data},task.signal);
+      }) : previewJob({type,text},task.signal);
+      if (typeof result==='string') display(result);
+      else {
+        panel.append(node('p','正在渲染…'));
+        result.then(display).catch(failed);
+      }
+    } catch { failed(); }
   }
-  $('previewPager').hidden = pages<=1;
-  $('previewPrevious').onclick = () => { --page; renderPage(); };
-  $('previewNext').onclick = () => { ++page; renderPage(); };
-  renderPage();
+  source.onclick = () => switchMode(false);
+  rendered.onclick = () => switchMode(true);
+  switchMode(!!stream?.rendered);
+}
+
+async function readForCopy(file,signal) {
+  const request = new AbortController();
+  const cancel = () => request.abort();
+  signal?.addEventListener('abort',cancel,{once:true});
+  try {
+    const data = await readFile(file,request);
+    return await previewJob({type:'copy',data},request.signal);
+  } finally {
+    signal?.removeEventListener('abort',cancel);
+  }
 }
 
 async function readFile(file,request = new AbortController()) {
-  if (!Number.isSafeInteger(file.size) || file.size<0 || (!file.note && file.size>32*1024*1024))
+  let timeout;
+  function progress() {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => request.abort('timeout'),30000);
+  }
+  progress();
+  let stop;
+  try {
+    const cancelled = new Promise((_,reject) => {
+      stop = () => reject(new Error());
+      request.signal.addEventListener('abort',stop,{once:true});
+    });
+    return await Promise.race([readPreviewBytes(file,request,progress),cancelled]);
+  } finally {
+    clearTimeout(timeout);
+    request.signal.removeEventListener('abort',stop);
+  }
+}
+
+async function readPreviewBytes(file,request,progress) {
+  if (!Number.isSafeInteger(file.size) || file.size<0)
     throw new RangeError();
   const local = localBlob(file);
   if (local) return new Uint8Array(await local.arrayBuffer());
   if (file.onDemand && file.size) {
-    const meter = {bytes:0}, signal = request.signal;
+    const meter = {count:0,get bytes() { return this.count; },set bytes(n) { this.count=n; progress(); }};
+    const signal = request.signal;
     const direct = browserDownload(file,signal,meter);
     try {
       const data = new Uint8Array(file.size);
@@ -804,32 +1224,32 @@ async function readFile(file,request = new AbortController()) {
       return data;
     } finally { direct.close(); }
   }
-  const timeout = setTimeout(() => request.abort(),30000);
-  try {
-    // Peers receive neither the browser's owner ID nor the sharing page URL.
-    const res = await fetch(file.url || base+'/get/'+file.id,{
-      credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:request.signal
-    });
-    if (res.status!==200 || Number(res.headers.get('Content-Length'))!==file.size) throw Error();
-    const data = new Uint8Array(file.size);
-    const reader = res.body.getReader();
-    let offset = 0;
-    for (;;) {
-      const {value,done} = await reader.read();
-      if (done) break;
-      if (offset+value.length>data.length) throw Error();
-      data.set(value,offset);
-      offset += value.length;
-    }
-    if (offset!==data.length || request.signal.aborted) throw Error();
-    return data;
-  } finally { clearTimeout(timeout); }
+  // Peers receive neither the browser's owner ID nor the sharing page URL.
+  const res = await fetch(file.url || base+'/get/'+file.id,{
+    credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:request.signal
+  });
+  const digest = res.headers.get('X-File-SHA256');
+  if (res.status!==200 || Number(res.headers.get('Content-Length'))!==file.size ||
+      (digest && digest!==file.sha256)) throw Error();
+  const data = new Uint8Array(file.size);
+  const reader = res.body.getReader();
+  let offset = 0;
+  for (;;) {
+    const {value,done} = await reader.read();
+    if (done) break;
+    progress();
+    if (offset+value.length>data.length) throw Error();
+    data.set(value,offset);
+    offset += value.length;
+  }
+  if (offset!==data.length || request.signal.aborted) throw Error();
+  return data;
 }
 
-function decodeText(data) {
-  const encoding = data[0]===255 && data[1]===254 ? 'utf-16le' :
+function decodeText(data,encoding,continuation = false) {
+  encoding ||= data[0]===255 && data[1]===254 ? 'utf-16le' :
                    data[0]===254 && data[1]===255 ? 'utf-16be' : 'utf-8';
-  const text = new TextDecoder(encoding,{fatal:true}).decode(data);
+  const text = new TextDecoder(encoding,{fatal:true,ignoreBOM:continuation}).decode(data);
   if (/[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]/.test(text)) throw Error();
   return text;
 }
@@ -851,30 +1271,47 @@ async function saveNoteAs(file) {
   } catch { notice('另存失败，请刷新后重试。'); }
 }
 
-function editNote(file,text) {
+function editNote(file,text,offsets) {
   const editor = node('textarea');
   editor.id = 'noteEditor';
   editor.wrap = 'off';
   previewBody.className = 'editing';
-  editor.value = text;
+  const paged = text.length>128*1024 || offsets.length>6;
+  const edits = new Map();
+  const original = i => text.slice(offsets[i],offsets[i+1]);
+  let page = 0;
+  if (paged) previewPager(offsets.length-1,index => {
+    page = index;
+    editor.value = edits.get(page) ?? original(page);
+    editor.scrollLeft = editor.scrollTop = 0;
+  });
+  else editor.value = text;
+  function value() {
+    if (!dirty) return text;
+    if (!paged) return editor.value;
+    return offsets.slice(0,-1).map((_,i) => edits.get(i) ?? original(i)).join('');
+  }
   editor.setAttribute('aria-label','编辑便签');
   previewBody.append(editor);
   const save = $('previewSave'), copy = $('previewCopy');
   copy.hidden = save.hidden = false;
   copy.textContent = copy.title = '复制全文';
-  copy.onclick = () => copyText(copy,dirty ? editor.value : text);
+  copy.onclick = () => copyText(copy,value());
   const localOnly = !enabled;
   save.textContent = localOnly ? '另存为' : '保存';
   save.disabled = true;
   editor.oninput = () => {
     dirty = true;
-    save.disabled = !editor.value.trim();
+    if (paged) edits.set(page,editor.value);
+    save.disabled = !paged && !editor.value.trim();
   };
   save.onclick = async () => {
     if (saving || save.disabled) return;
     saving = save.disabled = editor.readOnly = true;
     try {
-      const updated = new File([editor.value],file.name,{type:'text/plain'});
+      const contents = value();
+      if (!contents.trim()) return;
+      const updated = new File([contents],file.name,{type:'text/plain'});
       if (localOnly) downloadFile(updated);
       else if (!await upload({files:[updated],note:true,replace:file})) throw Error();
       dirty = false;
@@ -897,24 +1334,59 @@ function isVideo(file) {
 
 function previewVideo(file) {
   const video = activeVideo = node('video');
+  const resume = $('videoResume');
   video.controls = video.playsInline = true;
+  video.preload = 'metadata';
+  const buffering = () => {
+    if (activeVideo!==video || video.error) return;
+    resume.hidden = true;
+    mediaStatus('正在缓冲…');
+  };
+  const ready = () => {
+    if (activeVideo!==video) return;
+    mediaStatus();
+    resume.hidden = !video.paused || video.ended || video.seeking || video.error || video.readyState<2;
+  };
+  video.onplay = () => { if (activeVideo===video) resume.hidden = true; };
+  video.onwaiting = video.onseeking = buffering;
+  video.oncanplay = video.onended = video.onpause = ready;
+  video.onseeked = () => { if (video.paused || video.readyState>=3) ready(); };
+  video.onplaying = () => {
+    if (activeVideo!==video) return;
+    ready();
+    $('previewError').textContent = '';
+  };
+  buffering();
   video.crossOrigin = 'anonymous';
   video.setAttribute('aria-label',file.name);
   video.onerror = () => {
-    if (activeVideo===video) $('previewError').textContent = '无法播放视频，请检查分享是否有效或浏览器是否支持该格式。';
+    if (activeVideo!==video) return;
+    mediaStatus();
+    resume.hidden = true;
+    $('previewError').textContent = '无法播放视频，请检查分享是否有效或浏览器是否支持该格式。';
   };
   // Let the browser stream and seek with Range requests, including large files.
   previewBody.className = 'video';
   previewBody.append(video);
   const local = localBlob(file);
   video.src = local ? (imageURL = URL.createObjectURL(local)) : (file.url || base+'/get/'+file.id)+'?play=1';
-  return video.play().catch(error => {
-    if (activeVideo!==video || error.name==='AbortError') return;
+  const play = () => video.play().catch(error => {
+    if (activeVideo!==video) return;
+    ready();
+    if (error.name==='AbortError') return;
     if (error.name==='NotAllowedError') {
       $('previewError').textContent = '请点击播放按钮开始播放。';
-      video.onplaying = () => { if (activeVideo===video) $('previewError').textContent = ''; };
     } else video.onerror();
   });
+  resume.onclick = play;
+  video.onclick = event => event.preventDefault();
+  video.ondblclick = event => {
+    event.preventDefault();
+    if (activeVideo!==video || video.error) return;
+    if (video.paused) return play();
+    video.pause();
+  };
+  return play();
 }
 
 async function showPreview(file) {
@@ -922,34 +1394,69 @@ async function showPreview(file) {
   $('previewTitle').textContent = file.name;
   if (!previewDialog.open) previewDialog.showModal();
   if (isVideo(file)) return previewVideo(file);
-  const message = text => { previewBody.textContent = text; };
-  message('正在加载…');
+  const message = (text,busy = false) => {
+    previewBody.textContent = text;
+    previewBody.setAttribute('aria-busy',String(busy));
+  };
+  message('正在加载…',true);
   const request = previewRequest = new AbortController();
+  const slow = setTimeout(() => {
+    if (previewRequest===request) message('读取较慢，可随时关闭预览',true);
+  },1500);
   try {
-    const data = await readFile(file,request);
-    if (previewRequest!==request) return;
-    message('');
-    const type = imageType(data);
-    if (type) {
-      const picture = node('img');
+    if (!Number.isSafeInteger(file.size) || file.size<0) throw Error();
+    const large = file.size>131072 || (file.size>16384 && file.textFile && !localBlob(file));
+    const streamImage = large && (file.imageFile ?? /\.(png|jpe?g|gif|bmp|webp|ico|tiff?)$/i.test(file.name));
+    if (large && !streamImage && !(file.note && file.mine))
+      return await previewStream(file,request,() => { clearTimeout(slow); message(''); });
+    const data = streamImage ? null : await readFile(file,request);
+    if (previewRequest!==request || request.signal.aborted) return;
+    clearTimeout(slow);
+    const type = data && imageType(data);
+    if (type || streamImage) {
+      message('');
+      previewBody.className = 'image-pending';
+      mediaStatus('正在加载完整图片…');
+      const picture = activeImage = node('img');
       picture.alt = file.name;
-      picture.onload = () => { if (!request.signal.aborted) previewImage(picture,request.signal); };
-      picture.onerror = () => { if (previewRequest===request) message('图片损坏或格式不受支持'); };
-      imageURL = URL.createObjectURL(new Blob([data],{type}));
-      picture.src = imageURL;
+      picture.decoding = 'async';
+      picture.referrerPolicy = 'no-referrer';
+      picture.crossOrigin = 'anonymous';
+      picture.onload = () => {
+        if (request.signal.aborted) return;
+        mediaStatus();
+        previewImage(picture,request.signal);
+      };
+      picture.onerror = () => {
+        if (previewRequest===request) {
+          mediaStatus();
+          previewBody.className = '';
+          message('图片损坏或格式不受支持');
+        }
+      };
+      const blob = data ? new Blob([data],{type}) : localBlob(file);
+      picture.src = blob ? (imageURL = URL.createObjectURL(blob)) : file.url || base+'/get/'+file.id;
       previewBody.append(picture);
       return;
     }
-    let text;
-    try { text = decodeText(data); } catch { return message('文件损坏或格式不受支持'); }
-    if (file.note && file.mine) return editNote(file,text);
+    let text, offsets;
+    try {
+      const job = {type:'text',data};
+      ({text,offsets} = data.length>65536 ? await previewJob(job,request.signal) : preparePreview(job));
+    } catch {
+      if (previewRequest===request) message('文件损坏或格式不受支持');
+      return;
+    }
+    if (previewRequest!==request || request.signal.aborted) return;
+    message('');
+    if (file.note && file.mine) return editNote(file,text,offsets);
     if (!text) return message('空文件');
-    previewText(text);
+    previewText(text,file,offsets);
   } catch (error) {
     request.abort();
-    if (previewRequest===request) message(error instanceof RangeError ? '文件过大，无法预览' :
+    if (previewRequest===request) message(request.signal.reason==='timeout' ? '读取超时，请稍后重试' :
       '无法读取文件，文件可能已更改或分享已失效');
-  }
+  } finally { clearTimeout(slow); }
 }
 
 function previewActions(file) {
@@ -1795,7 +2302,7 @@ function render() {
     const title = f.note ? node('strong',f.note.replace(/\s+/g,' ').trim()+(complete ? '' : '…'),'excerpt') :
                            node('strong',f.name);
     title.title = f.note || f.name;
-    const text = f.note || (f.textFile ?? /\.(txt|log|md|csv|json|xml|ini)$/i.test(f.name));
+    const text = f.note || (f.textFile ?? (markupType(f.name) || /\.(txt|log|csv|json|xml|ini)$/i.test(f.name)));
     const image = f.imageFile ?? /\.(png|jpe?g|gif|bmp|webp|ico|tiff?)$/i.test(f.name);
     const type = f.note ? 'note' : text ? 'text' : isVideo(f) ? 'video' : image ? 'image' : 'other';
     detail.append(title,node('p',size(f.size)+(f.mine ? '' : ' · '+f.source)),fileMark(type));
@@ -1817,7 +2324,7 @@ function render() {
       action.append(icon('M10 9h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM4 15a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2'),label);
       action.title = label.textContent;
       action.setAttribute('aria-label','复制 '+f.name);
-      action.onclick = () => copyText(action,complete ? f.note : readFile(f).then(decodeText),label);
+      action.onclick = () => copyText(action,complete ? f.note : readForCopy(f),label);
       row.append(action);
     }
     row.append(fileAction(f));

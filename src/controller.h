@@ -3,6 +3,8 @@
 #include "downloads.h"
 #include "relay.h"
 #include "updates.h"
+#include <QColor>
+#include <QFont>
 #include <QSet>
 #include <QSettings>
 #include <QTimer>
@@ -76,6 +78,8 @@ public:
     QString localName() const { return nearby::localName(); }
 
     QVariantMap versions() const;
+    Q_INVOKABLE QString renderMarkup(const QString& source, const QString& type, const QFont& font,
+                                     const QColor& linkColor = QColor()) const;
     Q_INVOKABLE QString licenseText(const QString& name) const;
     QVariantList addresses() const;
     Q_INVOKABLE void refreshInterfaces() { catalog.refreshInterfaces(); }
@@ -125,6 +129,7 @@ private:
     Bindings bindings(const QString& address,const QString& adapterId) const;
     void merge(CatalogChange change = CatalogChange::Manifest);
     void restoreShares();
+    void refreshShares();
     void saveShares();
     void update(State next, const QString& message, bool error);
 
@@ -148,7 +153,7 @@ private:
     QVariantList outgoing;
     QSet<QPair<QString,QString>> pendingNoteWrites;
     QString hostId;
-    QJsonArray remembered;
+    QSet<QString> removing;
     struct Event { QString time, message, id; };
     QList<Event> log;
     quint64 lastEventId = 0;

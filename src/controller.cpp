@@ -1,6 +1,8 @@
 #include "controller.h"
 #include "art.h"
 #include "preview.h"
+#include "previewrender.h"
+#include "videoplayback.h"
 #include "themes.h"
 #include <riwo/core/global.h>
 #include <asio/version.hpp>
@@ -226,6 +228,21 @@ QVariantMap Controller::versions() const
                 .arg(ASIO_VERSION/100%1000).arg(ASIO_VERSION%100)}};
 }
 
+QString Controller::renderMarkup(const QString& source, const QString& type, const QFont& font,
+                                 const QColor& linkColor) const
+{
+    if (type!="markdown" && type!="html") return {};
+    OfflineDocument doc;
+    doc.load(source,type,font,linkColor);
+    auto html = doc.toHtml();
+    if (type=="html") {
+        // Qt preserves image URLs on exported body, table and cell backgrounds.
+        static const QRegularExpression background(R"re( background="[^"]*")re");
+        html.remove(background);
+    }
+    return html;
+}
+
 QString Controller::licenseText(const QString& name) const
 {
     QFile file(":/licenses/"+name+".txt");
@@ -240,6 +257,7 @@ void Controller::load(QQmlApplicationEngine& engine)
     auto preview = new Preview(*this);
     engine.addImageProvider("preview",preview);
     engine.rootContext()->setContextProperty("filePreview",preview);
+    engine.rootContext()->setContextProperty("videoPlayback",new VideoPlayback(&engine));
     engine.rootContext()->setContextProperty("bridge",this);
     engine.rootContext()->setContextProperty("downloads",&downloads);
     engine.rootContext()->setContextProperty("updater",&updates);
@@ -563,10 +581,10 @@ void Controller::update(State next,const QString& message,bool error)
                              state.discoveryId!=next.discoveryId || state.adapterId!=next.adapterId;
     const bool changedLan = state.lan!=next.lan;
     const bool changedItems = state.items!=next.items;
+    const bool changedLocal = state.localShares!=next.localShares;
     const bool changedSession = changedLink || changedLan || state.shareCommand!=next.shareCommand ||
         state.uploads!=next.uploads || state.clients!=next.clients || state.preparing!=next.preparing ||
         state.receiving!=next.receiving;
-    const bool prepared = state.preparing && !next.preparing;
     state = std::move(next);
     if (changedLink) {
         downloads.setReceiverTls(state.link.isEmpty() ? nullptr : state.receiverTls);
@@ -579,18 +597,13 @@ void Controller::update(State next,const QString& message,bool error)
     }
     if (changedLan || changedLink) catalog.advertise(state);
     if (changedItems && !changedLink) catalog.manifestChanged();
-    if (changedItems) {
-        outgoing.clear();
-        for (const auto& item : std::as_const(state.items)) {
-            if (!item.source.isEmpty()) continue;
-            outgoing.append(QVariantMap{{"id",item.id},{"name",item.name},{"sha",item.sha},
-                {"size",formatSize(item.bytes)},{"path",item.path},
-                {"note",item.note},{"completeNote",item.completeNote()},{"textFile",item.textFile},
-                {"imageFile",item.imageFile},{"videoType",item.videoType}});
-        }
-        Q_EMIT filesChanged();
+    if (changedLocal) {
+        removing.removeIf([&](const QString& id) {
+            return std::ranges::find(state.localShares,id,&LocalShare::id)==state.localShares.end();
+        });
+        saveShares();
     }
-    if (changedItems || prepared) saveShares();
+    if (changedItems || changedLocal) refreshShares();
     if (changedItems || changedLink) merge();
     if (!shareBusy() && restartPending) {
         restartPending = false;
@@ -750,12 +763,12 @@ void Controller::saveNote(const QString& id, const QString& sha, const QString& 
 
 void Controller::remove(const QString& id)
 {
-    // A concurrent restore or file preparation must not resurrect this entry.
-    for (auto i=remembered.size(); i>0; --i)
-        if (remembered.at(i-1).toObject()["id"]==id) {
-            remembered.removeAt(i-1);
-            persist("share/files",QJsonDocument(remembered).toJson(QJsonDocument::Compact));
-        }
+    // Persist the intent now, but remove the row only after the relay has
+    // withdrawn it from the manifest and acknowledged the change.
+    if (std::ranges::find(state.localShares,id,&LocalShare::id)!=state.localShares.end()) {
+        removing.insert(id);
+        saveShares();
+    }
     relay.remove(id);
 }
 
@@ -785,39 +798,54 @@ void Controller::restoreShares()
 {
     const auto paths = QJsonDocument::fromJson(prefs.value("share/files").toByteArray()).array();
     static const QRegularExpression valid("^[A-Za-z0-9_-]{24}$");
+    QSet<QString> ids, keys;
     for (const auto& value : paths) {
         const auto file = value.toObject();
         const auto path = file["path"].toString();
         const auto id = file["id"].toString();
-        const QFileInfo info(path);
-        if (info.isAbsolute() && info.isFile() && valid.match(id).hasMatch())
-            remembered.append(file);
+        const auto key = pathKey(path);
+        if (!QDir::isAbsolutePath(path) || !valid.match(id).hasMatch() ||
+            ids.contains(id) || keys.contains(key)) continue;
+        ids.insert(id);
+        keys.insert(key);
+        state.localShares.append({id,path});
+        if (state.localShares.size()==maxFiles) break;
     }
-    if (paths!=remembered)
-        persist("share/files",QJsonDocument(remembered).toJson(QJsonDocument::Compact));
-    // The worker prepends completed snapshots. Enqueue in reverse order.
-    for (auto i=remembered.size(); i>0; --i) {
-        auto file = remembered.at(i-1).toObject();
-        relay.share(file["path"].toString(),file["id"].toString());
+    if (paths.size()!=state.localShares.size()) saveShares();
+    if (state.localShares.isEmpty()) return;
+    state.preparing = int(state.localShares.size());
+    refreshShares();
+    relay.restore(state.localShares);
+}
+
+void Controller::refreshShares()
+{
+    QHash<QString,const Item*> ready;
+    for (const auto& item : std::as_const(state.items))
+        if (item.source.isEmpty()) ready.insert(item.id,&item);
+    outgoing.clear();
+    for (const auto& file : std::as_const(state.localShares)) {
+        if (auto item = ready.value(file.id); item && !removing.contains(file.id)) {
+            outgoing.append(QVariantMap{{"id",file.id},{"name",item->name},{"sha",item->sha},
+                {"size",formatSize(item->bytes)},{"path",file.path},{"restoring",false},
+                {"note",item->note},{"completeNote",item->completeNote()},{"textFile",item->textFile},
+                {"imageFile",item->imageFile},{"videoType",item->videoType}});
+        } else {
+            auto name = QFileInfo(file.path).fileName();
+            if (name.startsWith(file.id+"-")) name.remove(0,file.id.size()+1);
+            outgoing.append(QVariantMap{{"id",file.id},{"name",name},{"path",file.path},{"restoring",true}});
+        }
     }
+    Q_EMIT filesChanged();
 }
 
 void Controller::saveShares()
 {
-    // Keep pending restores in the settings until the worker has finished.
     QJsonArray files;
-    for (const auto& item : state.items) {
-        if (!item.path.isEmpty()) files.append(QJsonObject{{"id",item.id},{"path",item.path}});
-    }
-    if (state.preparing) {
-        for (const auto& previous : std::as_const(remembered))
-            if (std::ranges::none_of(files,[&](const QJsonValue& file) {
-                return file.toObject()["id"]==previous.toObject()["id"];
-            })) files.append(previous);
-    }
-    if (files==remembered) return;
-    remembered = files;
-    persist("share/files",QJsonDocument(files).toJson(QJsonDocument::Compact));
+    for (const auto& file : std::as_const(state.localShares))
+        if (!removing.contains(file.id)) files.append(QJsonObject{{"id",file.id},{"path",file.path}});
+    const auto bytes = QJsonDocument(files).toJson(QJsonDocument::Compact);
+    if (bytes!=prefs.value("share/files").toByteArray()) persist("share/files",bytes);
 }
 
 QUrl Controller::suggestedPath(const QString& name) const

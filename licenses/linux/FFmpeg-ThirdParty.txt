@@ -1,7 +1,7 @@
 FFmpeg n6.0 | Additional third-party notices
 
 These notices are reproduced from the FFmpeg library sources. They
-include optional code that may be absent from the Linux build.
+include optional code that may be absent from a particular build.
 
 ------------------------------------------------------------
 libavcodec/aacdec_fixed.c

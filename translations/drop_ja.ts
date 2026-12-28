@@ -468,6 +468,46 @@
 <context>
     <name>PreviewSheet</name>
     <message>
+        <source>正在渲染…</source>
+        <translation>描画中…</translation>
+    </message>
+    <message>
+        <source>正在加载完整图片…</source>
+        <translation>画像全体を読み込み中…</translation>
+    </message>
+    <message>
+        <source>正在预读后续内容…</source>
+        <translation>続きを先読み中…</translation>
+    </message>
+    <message>
+        <source>还有内容，请翻页继续</source>
+        <translation>次のページに続きます</translation>
+    </message>
+    <message>
+        <source>已到末页</source>
+        <translation>最終ページです</translation>
+    </message>
+    <message>
+        <source>无法渲染此文档，已切回纯文本</source>
+        <translation>文書を描画できないため、プレーンテキストに戻りました。</translation>
+    </message>
+    <message>
+        <source>读取失败，可再次翻页重试</source>
+        <translation>読み込みに失敗しました。もう一度ページをめくってください。</translation>
+    </message>
+    <message>
+        <source>读取较慢，可随时关闭预览</source>
+        <translation>読み込みに時間がかかっています。プレビューはいつでも閉じられます</translation>
+    </message>
+    <message>
+        <source>纯文本</source>
+        <translation>プレーンテキスト</translation>
+    </message>
+    <message>
+        <source>渲染预览</source>
+        <translation>プレビュー</translation>
+    </message>
+    <message>
         <source>适应窗口</source>
         <translation>ウィンドウに合わせる</translation>
     </message>
@@ -478,10 +518,6 @@
     <message>
         <source>正在加载…</source>
         <translation>読み込み中…</translation>
-    </message>
-    <message>
-        <source>文件或图片尺寸过大，无法预览</source>
-        <translation>ファイルまたは画像が大きすぎるためプレビューできません</translation>
     </message>
     <message>
         <source>无法读取文件，文件可能已更改或分享已失效</source>
@@ -1332,10 +1368,6 @@
 </context>
 <context>
     <name>drop::Preview</name>
-    <message>
-        <source>文件过大，无法复制</source>
-        <translation>ファイルが大きすぎてコピーできません</translation>
-    </message>
     <message>
         <source>无法读取或复制文本</source>
         <translation>テキストの読み込みまたはコピーができません</translation>

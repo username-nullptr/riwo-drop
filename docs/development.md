@@ -120,6 +120,12 @@ ctest --test-dir build-joint -C Release --output-on-failure
 
 单独构建应用可运行 `cmake --build build --config Release --target RiwoDrop`。完整测试前应先构建所有目标。
 
+## 跨平台与硬件加速
+
+文件读写、网络和多媒体优先使用 Qt、Riwo 或 C++ 标准库的跨平台接口。调用系统 API 时，用平台条件隔离头文件、初始化和资源释放，并在 CMake 的对应平台分支链接系统库。
+
+启用硬件加速前，检查当前窗口的渲染器和设备是否可用。保留通用路径，避免强制修改整个应用的渲染后端。修改后分别验证加速和回退路径，参考[视频纹理共享测试](testing.md#windows-视频纹理共享)。
+
 ## 修改界面与翻译
 
 - 桌面入口是 [Main.qml](../src/qml/Main.qml)。新增 QML 文件时，同步检查 [CMake 的资源清单](../CMakeLists.txt)。新引入的 Qt 模块也要检查[部署清单](../cmake/QtRuntime.cmake)。

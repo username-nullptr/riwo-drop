@@ -22,20 +22,20 @@ cmake --install build --config Release --prefix build/stage
 
 `cmake --install` 只安装文件。要验证该目录，请手动执行[运行时自检](#运行时自检)。CPack 不依赖 `build/stage` 的内容。
 
-| 目标平台 | CPack 生成器 | 0.1.0 产物 | 配置条件 |
+| 目标平台 | CPack 生成器 | 0.1.2 产物 | 配置条件 |
 | --- | --- | --- | --- |
 | Windows x64 | `ZIP` | `RiwoDrop-Windows-x64.zip` | 默认生成，使用 Release 运行库 |
 | Windows x64 | `NSIS` | `RiwoDrop-Windows-x64.exe` | 配置时找到 `makensis` |
 | Linux x86-64 | `TGZ` | `RiwoDrop-Linux-x86_64.tar.gz` | 默认生成，文件名带目标处理器名称 |
-| Debian / Ubuntu amd64 | `DEB` | `riwodrop_0.1.0_amd64.deb` | 配置时找到 `dpkg-shlibdeps` |
+| Debian / Ubuntu amd64 | `DEB` | `riwodrop_0.1.2_amd64.deb` | 配置时找到 `dpkg-shlibdeps` |
 | macOS | `DragNDrop` | 包含 `RiwoDrop.app` 的 DMG | 使用 SDK 的 `macdeployqt`，尚未实机验证 |
 
 安装可选打包工具后，保持其所在目录在 PATH 中，重新运行 CMake 配置。若只需一个格式，在 CPack 命令末尾加上生成器名称，例如 Windows 加 `-G ZIP`，Linux 加 `-G TGZ`。
 
 ## 发布更新
 
-1. 在 [CMakeLists.txt](../CMakeLists.txt) 中设置三段版本号，按上文构建并运行 CPack。发行标签可用 `v0.1.0`，应用按数字逐段比较，默认仅提示更高的正式版本。旧版 `1.0` 不会被视为低于 `0.1.0`。
-2. 在 [Gitee](https://gitee.com/jin-xiaoqiang/riwo-drop/releases) 和 [GitHub](https://github.com/username-nullptr/riwo-drop/releases) 以同一标签创建公开正式发行版，填写更新说明。将**同一批文件**上传至两个发行版，保留 CPack 文件名和目录结构。除了 Git 标签，还需在两边分别发布附件。
+1. 在 [CMakeLists.txt](../CMakeLists.txt) 中设置三段版本号，按上文构建并运行 CPack。发行标签可用 `v0.1.2`，应用按数字逐段比较，默认仅提示更高的正式版本。旧版 `1.0` 不会被视为低于 `0.1.2`。
+2. 在 [Gitee](https://gitee.com/jin-xiaoqiang/riwo-drop/releases) 和 [GitHub](https://github.com/username-nullptr/riwo-drop/releases) 以同一标签创建公开正式发行版，填写 Markdown 更新说明。客户端只显示图片的替代文字，不渲染内嵌 HTML。链接请使用完整的 HTTP 或 HTTPS 地址。将**同一批文件**上传至两个发行版，保留 CPack 文件名和目录结构。除了 Git 标签，还需在两边分别发布附件。
 3. 每个包都要附上 CPack 生成的同名 `.sha256` 文件。例如 Windows 便携版上传 `RiwoDrop-Windows-x64.zip` 和 `RiwoDrop-Windows-x64.zip.sha256`。校验文件包含 64 位十六进制摘要、空格及原始文件名。另请核对[许可和源码清单](#发布前检查)。
 4. 用安装在独立目录的上一版本手动「检查更新」，验证下载、取消、安装和重启。断开主源后复测备用源。若主仓库没有更新包而镜像有，客户端只接受与主仓库相同的标签。两个仓库都没有公开正式发行版时，检查会提示无法获取发行版。
 
@@ -47,7 +47,7 @@ cmake --install build --config Release --prefix build/stage
 
 ```sh
 set -e
-tag=v0.1.0
+tag=v0.1.2
 input=$(mktemp)
 trap 'rm -f "$input"' EXIT
 for sum in build/packages/*.sha256; do
@@ -58,11 +58,13 @@ done
 
 Windows ZIP 和 Linux TGZ 的 `RiwoUpdater` 从解压后的暂存目录运行，最多等待主进程退出 60 秒。它只替换包中包含的应用文件，备份被覆盖的文件，并对安装结果运行 `--check-runtime`。复制失败或自检失败时尝试回滚。如果恢复也失败，请保留应用缓存 `updates/update-*/backup` 以供手动恢复。NSIS、DEB 和 DMG 由系统安装流程处理。
 
+Linux 便携版更新时，请保留归档里的动态库软链接。更新助手只接受应用库目录内由 Riwo 的 core、system、crypto、http 和 websocket 模块生成的同目录版本链接，例如 `lib/libriwo.core.so.2 -> libriwo.core.so.2.0.0`。目标必须是同一模块、同一主版本的普通文件。更新和回滚会保留相对链接。
+
 ## 安装目录与依赖
 
 ### Windows
 
-主程序、Riwo 动态库、Qt DLL、MSVC 运行库、OpenSSL 3、nghttp2 和 `qt.conf` 位于同一目录。`platforms/`、`multimedia/`、`tls/`、`qml/`、`translations/`、`licenses/` 等子目录需一起分发。媒体播放使用 Windows 后端。
+主程序、Riwo 动态库、Qt DLL、MSVC 运行库、OpenSSL 3、nghttp2 和 `qt.conf` 位于同一目录。`platforms/`、`multimedia/`、`tls/`、`qml/`、`translations/`、`licenses/` 等子目录需一起分发。Qt 6.5.2 默认选择 `multimedia/ffmpegmediaplugin.dll`，保留 `windowsmediaplugin.dll` 作为备用。Windows 自检会分别验证默认选择、FFmpeg 和 Windows 原生后端。
 
 安装时报 `Missing runtime dependency` 时，在 CMake 缓存中核对 `DROP_SSL_DLL`、`DROP_CRYPTO_DLL` 和 `DROP_NGHTTP2_DLL`，分别指向与本次构建匹配的 `libssl-3-x64.dll`、`libcrypto-3-x64.dll` 和 `nghttp2.dll`。
 
@@ -126,7 +128,7 @@ if ($check.ExitCode -ne 0) { throw "Riwo Drop runtime check failed ($($check.Exi
   dir=$(mktemp -d) || exit 1
   tar -xzf build/packages/RiwoDrop-Linux-x86_64.tar.gz -C "$dir"
   "$dir/RiwoDrop-Linux-x86_64/bin/RiwoDrop" --check-runtime
-  deb=build/packages/riwodrop_0.1.0_amd64.deb
+  deb=build/packages/riwodrop_0.1.2_amd64.deb
   dpkg-deb -f "$deb" Depends
   dpkg-deb -x "$deb" "$dir/deb"
   "$dir/deb/usr/bin/RiwoDrop" --check-runtime
@@ -144,8 +146,8 @@ if ($check.ExitCode -ne 0) { throw "Riwo Drop runtime check failed ($($check.Exi
 
 应用发行版上传各平台的程序包和对应的 `.sha256`。发行说明可使用下面的链接。
 
-> Riwo Drop 使用 [Qt 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/)。Linux 版还使用 [Qt Wayland 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/qtwayland-everywhere-src-6.5.2.tar.xz)、[FFmpeg 6.0](https://github.com/FFmpeg/FFmpeg/tree/n6.0) 和 [ICU4C 56.1](https://github.com/unicode-org/icu/releases/tag/release-56-1)。在「关于」中选择组件可以查看许可并访问上游源码。
+> Riwo Drop 使用 [Qt 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/)。Windows 和 Linux 版使用 [FFmpeg 6.0](https://github.com/FFmpeg/FFmpeg/tree/n6.0)。Linux 版还使用 [Qt Wayland 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/qtwayland-everywhere-src-6.5.2.tar.xz) 和 [ICU4C 56.1](https://github.com/unicode-org/icu/releases/tag/release-56-1)。在「关于」中选择组件可以查看许可并访问上游源码。
 
-Qt 的通用模块包括 Qt Base、Declarative、Multimedia、SVG、Translations 和 WebSockets。Linux 的 Qt 多媒体插件静态链接 FFmpeg。对应的配置参数、上游归档地址和校验值见[插件重建说明](linux-sources.md)，随 Linux 包安装到 `licenses/linux-sources.md`。
+Qt 的通用模块包括 Qt Base、Declarative、Multimedia、SVG、Translations 和 WebSockets。Windows 和 Linux 的 Qt 6.5.2 多媒体插件静态链接 FFmpeg。对应的配置参数、上游归档地址和校验值见 [Windows 插件重建说明](windows-sources.md)和 [Linux 插件重建说明](linux-sources.md)，随各自平台的应用安装到 `licenses/`。
 
 更换 SDK、组件或编译选项时，核对实际分发内容，更新[Windows 说明](../licenses/Qt.txt)、[Linux 说明](../cmake/Qt-Linux.txt)、[Linux 组件声明](../licenses/linux/) 和[关于页](../src/qml/AboutSheet.qml)。上游链接便于查阅源码。分发前仍需核对所用许可对源码可用性和重新链接的要求，参见 [Qt 许可 FAQ](https://www.qt.io/faq/qt-open-source-licensing) 和 [FFmpeg 许可说明](https://ffmpeg.org/legal.html)。

@@ -469,6 +469,46 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
 <context>
     <name>PreviewSheet</name>
     <message>
+        <source>正在渲染…</source>
+        <translation>Renderizando…</translation>
+    </message>
+    <message>
+        <source>正在加载完整图片…</source>
+        <translation>Carregando a imagem completa…</translation>
+    </message>
+    <message>
+        <source>正在预读后续内容…</source>
+        <translation>Carregando mais conteúdo…</translation>
+    </message>
+    <message>
+        <source>还有内容，请翻页继续</source>
+        <translation>Continue na próxima página</translation>
+    </message>
+    <message>
+        <source>已到末页</source>
+        <translation>Última página</translation>
+    </message>
+    <message>
+        <source>无法渲染此文档，已切回纯文本</source>
+        <translation>Não foi possível renderizar o documento. Voltamos ao texto simples.</translation>
+    </message>
+    <message>
+        <source>读取失败，可再次翻页重试</source>
+        <translation>Falha na leitura. Vire a página novamente para tentar de novo.</translation>
+    </message>
+    <message>
+        <source>读取较慢，可随时关闭预览</source>
+        <translation>A leitura está demorando. Você pode fechar a prévia a qualquer momento.</translation>
+    </message>
+    <message>
+        <source>纯文本</source>
+        <translation>Texto simples</translation>
+    </message>
+    <message>
+        <source>渲染预览</source>
+        <translation>Prévia</translation>
+    </message>
+    <message>
         <source>适应窗口</source>
         <translation>Ajustar à janela</translation>
     </message>
@@ -479,10 +519,6 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>正在加载…</source>
         <translation>Carregando…</translation>
-    </message>
-    <message>
-        <source>文件或图片尺寸过大，无法预览</source>
-        <translation>Arquivo ou imagem grande demais para a prévia</translation>
     </message>
     <message>
         <source>无法读取文件，文件可能已更改或分享已失效</source>
@@ -1333,10 +1369,6 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
 </context>
 <context>
     <name>drop::Preview</name>
-    <message>
-        <source>文件过大，无法复制</source>
-        <translation>Arquivo grande demais para copiar</translation>
-    </message>
     <message>
         <source>无法读取或复制文本</source>
         <translation>Não foi possível ler ou copiar o texto</translation>

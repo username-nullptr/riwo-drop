@@ -12,7 +12,7 @@ ctest --test-dir build -C Release -N
 ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error
 ```
 
-第一条 CTest 命令只列出测试。完整配置下应能看到 20 项，包含 1 项网页测试。若缺少网页测试，检查配置时能否找到 Node.js 18.1 或更高版本，重新配置后再看列表。
+第一条 CTest 命令只列出测试。完整配置下 Windows 有 22 项，Linux 有 21 项，均包含 1 项网页测试。若缺少网页测试，检查配置时能否找到 Node.js 18.1 或更高版本，重新配置后再看列表。
 
 缩小排查范围时，可分别运行下面的命令。只复测失败项之前要保留上一次 CTest 的测试目录。
 
@@ -63,7 +63,7 @@ ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error
 )
 ```
 
-布局测试会实际测量文字宽度。如果 `selection` 报告多语言按钮挤占插画区域，先用 `fc-match sans` 和 `fc-match Ubuntu` 检查实际匹配的字体。1.0 测试使用 Ubuntu 字体。下面的配置只写入独立测试目录，请放在上面子 shell 内的 `ctest` 命令之前。
+布局测试会实际测量文字宽度。先用 `fc-match sans` 确认系统默认字体并运行原始测试，再用 Ubuntu 字体复测。两次都应通过 `selection`，包括最小窗口宽度下俄语按钮右侧至少 100 像素的插画留白。下面的配置只写入独立测试目录，请在第二轮测试时放在上面子 shell 内的 `ctest` 命令之前。
 
 ```sh
 XDG_CONFIG_HOME=$(mktemp -d) || exit 1
@@ -96,6 +96,19 @@ Remove-Item Env:RIWODROP_SHOTS
 RIWODROP_SHOTS=1 ctest --test-dir build -C Release -R '^tray$' --output-on-failure
 ```
 
+### Windows 视频纹理共享
+
+常规 `video` 测试使用软件渲染。Windows 的 `video` 测试使用 FFmpeg，`video_windows` 使用备用的 Windows 原生后端。以下命令在 D3D11 和 OpenGL 环境中检查本地、网络与已下载视频。`RIWODROP_TEST_TEXTURES` 设为 `1` 要求共享纹理，设为 `0` 要求普通帧。测试只验证传帧方式，不能确定硬件解码器是否启用。
+
+```powershell
+cmake -E env --unset=QT_QUICK_BACKEND --unset=QT_MEDIA_BACKEND QSG_RHI_BACKEND=d3d11 RIWODROP_TEST_TEXTURES=1 `
+    ./build/window_test.exe -platform windows --video (Resolve-Path test/colors.mp4).Path
+cmake -E env --unset=QT_QUICK_BACKEND QT_MEDIA_BACKEND=windows QSG_RHI_BACKEND=d3d11 RIWODROP_TEST_TEXTURES=1 `
+    ./build/window_test.exe -platform windows --video (Resolve-Path test/colors.mp4).Path
+cmake -E env --unset=QT_QUICK_BACKEND QT_MEDIA_BACKEND=windows QSG_RHI_BACKEND=opengl RIWODROP_TEST_TEXTURES=0 `
+    ./build/window_test.exe -platform windows --video (Resolve-Path test/colors.mp4).Path
+```
+
 ## 测试清单
 
 测试名与 [CMake 注册项](../CMakeLists.txt) 一致。大部分窗口用例由 [window_test.cpp](../test/window_test.cpp) 按参数分组执行。
@@ -108,13 +121,31 @@ RIWODROP_SHOTS=1 ctest --test-dir build -C Release -R '^tray$' --output-on-failu
 | [后台下载](../test/download_test.cpp) | `download` | 多分片下载中立即暂停再继续、WS 和 WSS 直连及断线续传、HTTP/2 转发、错误区间、校验、另存为、历史恢复和外部删除 |
 | [软件更新](../test/update_test.cpp) | `updates`、`about` | 定时轮询、运行中发布新版本、失败后恢复、手动与自动检查重叠、正式版与预览版、更新设置、主备切换、跳过版本、下载进度与速度、分享中的安装入口、重定向、摘要和签名校验、文件回滚及更新界面 |
 | [网页](../test/receive_test.mjs) | `mobile_receive` | 二维码、按需分享、传输速度、直连回退、重复刷新与撤销、预览、下载、分页与页面恢复 |
-| 桌面主流程 | `desktop`、`download_ui`、`preferences` | 拖放、分享恢复、下载交互、设置持久化 |
-| 预览 | `preview`、`video` | 文本、图片、取消请求、[测试视频](../test/colors.mp4)的播放与跳转 |
+| [进程单例](../test/instance_test.cpp) | `instance` | 重复启动时唤起主进程、转交文件路径、退出后重新启动 |
+| 桌面主流程 | `desktop`、`download_ui`、`preferences` | 拖放、启动时立即显示分享列表、小文件优先就绪、恢复中取消、下载交互、设置持久化 |
+| 预览 | `preview`、`mobile_receive`、`video` | 标签切换动画、Markdown 跨页排版、大表格按可见区域绘制、密集文本和跨段 Unicode、长行和便签分页、静态 HTML 和 SVG、渐进式 JPEG 首轮扫描、GIF 播放、慢网络下的预读、重试与取消、[测试视频](../test/colors.mp4)的暂停定位、连续拖动、松手后进度保持、网络无响应时关闭预览 |
 | 菜单与窗口 | `menu`、`tray`、`about` | 标题菜单、[托盘](../test/tray_test.cpp)、关于页和许可说明 |
 | 风格与语言 | `themes`、`languages`、`mobile_themes` | 多语言布局、主题与网页配色 |
 | 列表交互 | `selection`、`scrolling`、`list_motion` | 多选、滚动、分页和列表动画 |
 
+### Linux 便携版升级回归
+
+`updates` 覆盖 Riwo 动态库软链接不变、指向新版本、与普通文件互换、自检失败回滚，以及拒绝不符合包布局的链接。发布前还应分别从上一版本和当前版本的 TGZ 直接解包，保留原始链接，在隔离的用户配置下用新包内的 `RiwoUpdater` 升级旧目录。确认助手退出码为 0、重启后版本正确、额外文件保持原样。再在新副本中损坏中文翻译，验证自检失败后能恢复原文件和链接。单独对两份包运行 `--check-runtime` 无法覆盖文件替换过程。
+
 ## 版本验证记录
+
+### 0.1.2 发布前回归
+
+Windows x64 和 WSL2 Ubuntu 26.04.1 x86-64 均使用 Qt 6.5.2 和 Release 配置。分别从 Riwo 源码联合构建，再使用同一份 Riwo 安装出的 SDK 构建。网页测试共 77 个用例，在 CTest 中计为一项。
+
+| 平台 | 两种构建各自的结果 | 额外验证 |
+| --- | --- | --- |
+| Windows | 22 项通过，0 项跳过。ZIP 和 NSIS 解包后 244 个应用文件一致 | D3D11 和 OpenGL 三组视频测试通过。用实际 ZIP 验证 0.1.1 升级文件替换及失败回滚，未执行更新助手重启 |
+| Linux | 默认 DejaVu Sans 字体下 21 项通过，0 项跳过。TGZ、DEB 解包后自检通过 | 联合构建在 Ubuntu 字体下也通过 21 项。保留 TGZ 原始软链接，从 0.1.1 升级、重启及失败回滚通过 |
+
+以上结果未覆盖安装向导、系统安装卸载、真实手机、跨物理设备传输及 macOS。
+
+### 迁移至 CPack 时的历史记录
 
 下表记录 Riwo Drop 1.0 迁移至 CPack 时的测试。它描述当时的构建结果，后续提交应重新验证。
 

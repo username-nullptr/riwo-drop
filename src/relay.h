@@ -20,11 +20,11 @@ QString safeName(QString name);
 QString pathKey(const QString& path);
 bool hasImageSuffix(const QString& name);
 bool hasTextSuffix(const QString& name);
+QString markupType(const QString& name);
 QString videoTypeForName(const QString& name);
 
 // Only notes carry a bounded UTF-8 excerpt in the file list.
 inline constexpr qsizetype noteLimit = 192;
-inline constexpr qint64 previewLimit = 32*1024*1024;
 QString noteExcerpt(QByteArrayView bytes);
 
 struct Item {
@@ -54,6 +54,13 @@ struct Bindings {
     QStringList lan;
 };
 
+struct LocalShare {
+    QString id, path;
+    bool operator==(const LocalShare&) const = default;
+};
+
+inline constexpr int maxFiles = 256;
+
 struct State {
     // Local acknowledgement. File and connection events carry the last completed command.
     quint64 shareCommand = 0;
@@ -63,6 +70,8 @@ struct State {
     bool running() const { return !discoveryId.isEmpty(); }
     QByteArray fingerprint;
     std::chrono::steady_clock::time_point expires{};
+    // Saved order, including pending restores. Only items can be served.
+    QList<LocalShare> localShares;
     QList<Item> items;
     int clients = 0, preparing = 0, receiving = 0;
     bool uploads = false;
@@ -90,7 +99,8 @@ public:
     void stop(quint64 command = 0);
     void setTheme(QJsonObject theme);
     void allowUploads(bool enabled);
-    void share(QString path, QString id = {});
+    void restore(QList<LocalShare> files);
+    void share(QString path);
     void note(QString text, QString title = "便签");
     void saveNote(QString id, QString sha, QString text, QString destination, std::function<void(bool)> done);
     void remove(QString id);

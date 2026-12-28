@@ -1,6 +1,6 @@
 # Riwo Drop
 
-当前版本 **0.1.0**。从右上角菜单选择[检查更新](docs/usage.md#检查更新)。客户端优先使用 [Gitee](https://gitee.com/jin-xiaoqiang/riwo-drop/releases)，失败时尝试 [GitHub](https://github.com/username-nullptr/riwo-drop/releases)。维护者请参阅[发布更新](docs/packaging.md#发布更新)。
+当前版本 **0.1.2**。从右上角菜单选择[检查更新](docs/usage.md#检查更新)。客户端优先使用 [Gitee](https://gitee.com/jin-xiaoqiang/riwo-drop/releases)，失败时尝试 [GitHub](https://github.com/username-nullptr/riwo-drop/releases)。维护者请参阅[发布更新](docs/packaging.md#发布更新)。
 
 Riwo Drop 是一款局域网文件和文字分享应用。电脑之间可以自动发现分享，手机扫码即可收发文件，无需安装客户端。桌面端使用 C++20 和 Qt 6，内置 HTTP、HTTPS 和 WebSocket 服务。界面、插画和二维码均可离线使用。
 
@@ -46,10 +46,10 @@ ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error
 cpack --config build/CPackConfig.cmake -C Release
 ```
 
-| 平台 | 交付格式 | 历史验证结果（迁移至 CPack 时） |
+| 平台 | 交付格式 | 0.1.2 发布前验证结果 |
 | --- | --- | --- |
-| Windows x64 | ZIP、NSIS 安装程序 | Qt 6.5.2，19 项测试通过，两个包解包后自检通过 |
-| Linux x86-64 | TGZ、DEB | WSL2 Ubuntu 26.04.1，Qt 6.5.2，19 项测试通过，两个包解包后自检通过 |
+| Windows x64 | ZIP、NSIS 安装程序 | Qt 6.5.2，22 项测试通过，两个包解包后自检通过 |
+| Linux x86-64 | TGZ、DEB | WSL2 Ubuntu 26.04.1，Qt 6.5.2，21 项测试通过，两个包解包后自检通过，TGZ 从 0.1.1 升级及失败回滚通过 |
 | macOS | APP、DMG | 已有打包配置，尚未实机验证 |
 
 以上验证未覆盖安装向导、系统安装与卸载。另见[版本验证记录](docs/testing.md#版本验证记录)、[运行时自检](docs/packaging.md#运行时自检)和[发布前检查](docs/packaging.md#发布前检查)。

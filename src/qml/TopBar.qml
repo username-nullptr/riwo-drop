@@ -104,11 +104,19 @@ Rectangle {
         Image { source: "image://art/logo/"+Theme.mode; Layout.preferredWidth: 39; Layout.preferredHeight: 39 }
         UiText { text: "Riwo Drop"; font.family: "Segoe UI"; font.bold: true; font.pixelSize: 24 }
         AppButton {
+            id: updateBadge
             objectName: "updateBadge"
             visible: !!updater.info.version
-            glyph: "Download"; glyphSize: 15; kind: "pale"; textSize: 13
-            text: updater.info.version
-            tip: qsTranslate("UpdateSheet","发现新版本 %1").arg(text)
+            glyph: "Upgrade"; glyphSize: 20; kind: "primary"
+            text: badgeLabel.elidedText
+            TextMetrics {
+                id: badgeLabel
+                text: qsTr("新版")+" "+updater.info.version
+                font.family: Theme.font; font.pixelSize: updateBadge.textSize; font.weight: Font.DemiBold
+                elide: Text.ElideRight; elideWidth: 180
+            }
+            tip: qsTranslate("UpdateSheet","发现新版本 %1").arg(updater.info.version)
+            Accessible.name: tip
             onClicked: bar.updatesRequested()
         }
         Item { Layout.fillWidth: true }
@@ -229,7 +237,7 @@ Rectangle {
                     objectName: "checkUpdates"
                     visible: updater.info.configured
                     enabled: visible
-                    text: qsTr("检查更新"); glyph: "Rotate"
+                    text: qsTr("检查更新"); glyph: updater.info.version ? "Upgrade" : "Rotate"
                     badge: updater.info.version ? qsTr("新版") : ""
                     Accessible.name: updater.info.version ? text+" · "+updater.info.version : text
                     onTriggered: bar.updatesRequested()

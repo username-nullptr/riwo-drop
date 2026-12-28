@@ -51,18 +51,20 @@ Item {
         id: controls
         anchors { left: caption.right; leftMargin: hero.compact ? 12 : 22; verticalCenter: parent.verticalCenter }
         spacing: 8
-        AppButton {
+        component HeroButton: AppButton {
+            // Keep long translated labels at full size while leaving room for the artwork.
+            implicitWidth: fullWidth - (hero.compact ? 8 : 0)
+            textSize: hero.compact ? 13 : 14
+            height: 38
+        }
+        HeroButton {
             objectName: "choose"
             text: qsTr("选择文件"); glyph: hero.compact ? "" : "Plus"; kind: "primary"; tip: text+"  Ctrl+O"
-            textSize: hero.compact ? 13 : 14
-            height: 38
             onClicked: hero.choose()
         }
-        AppButton {
+        HeroButton {
             objectName: "note"
             text: qsTr("文字便签"); glyph: hero.compact ? "" : "Note"; kind: "note"; tip: text+"  Ctrl+N"
-            textSize: hero.compact ? 13 : 14
-            height: 38
             onClicked: hero.writeNote()
         }
     }

@@ -108,12 +108,19 @@ Sheet {
             color: Theme.field
             DesktopScrollView {
                 objectName: "updateNotesScroll"
+                contentWidth: Math.max(availableWidth,notes.contentWidth)
                 anchors.fill: parent; anchors.margins: 14
                 UiText {
                     id: notes
+                    objectName: "updateNotes"
                     width: sheet.availableWidth-44
-                    text: sheet.info.notes; wrapMode: Text.Wrap
+                    readonly property string markdown: sheet.info.notes || ""
+                    textFormat: Text.RichText
+                    text: markdown ? bridge.renderMarkup(markdown,"markdown",font,Theme.accent) : ""
+                    wrapMode: Text.Wrap
                     lineHeight: 1.25; color: Theme.text
+                    onLinkActivated: link => { if (/^https?:\/\//i.test(link)) Qt.openUrlExternally(link) }
+                    HoverHandler { cursorShape: notes.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
                 }
             }
         }

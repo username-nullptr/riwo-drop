@@ -230,6 +230,7 @@ function browserDownload(file,signal,meter) {
       const index = new DataView(data).getUint32(0), entry = reads.get(index);
       if (!entry || data.byteLength-4>entry.remaining) return close();
       entry.parts.push(new Uint8Array(data,4));
+      entry.progress();
       meter.bytes += data.byteLength-4;
       entry.remaining -= data.byteLength-4;
       if (!entry.remaining) {
@@ -251,8 +252,13 @@ function browserDownload(file,signal,meter) {
     if (!await ready || channel.readyState!=='open' || control.signal.aborted) return;
     return new Promise(resolve => {
       const index = ++seq;
-      const timer = setTimeout(close,10000);
-      reads.set(index,{parts:[],remaining:last-first+1,finish(blob) { clearTimeout(timer); resolve(blob); }});
+      let timer;
+      function progress() {
+        clearTimeout(timer);
+        timer = setTimeout(close,10000);
+      }
+      progress();
+      reads.set(index,{parts:[],remaining:last-first+1,progress,finish(blob) { clearTimeout(timer); resolve(blob); }});
       try { channel.send(JSON.stringify({index,start:first,end:last+1})); }
       catch { close(); }
     });

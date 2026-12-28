@@ -469,6 +469,46 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
 <context>
     <name>PreviewSheet</name>
     <message>
+        <source>正在渲染…</source>
+        <translation>Rendering in corso…</translation>
+    </message>
+    <message>
+        <source>正在加载完整图片…</source>
+        <translation>Caricamento dell’immagine completa…</translation>
+    </message>
+    <message>
+        <source>正在预读后续内容…</source>
+        <translation>Caricamento di altri contenuti…</translation>
+    </message>
+    <message>
+        <source>还有内容，请翻页继续</source>
+        <translation>Continua alla pagina successiva</translation>
+    </message>
+    <message>
+        <source>已到末页</source>
+        <translation>Ultima pagina</translation>
+    </message>
+    <message>
+        <source>无法渲染此文档，已切回纯文本</source>
+        <translation>Impossibile visualizzare il documento. Ripristinato il testo semplice.</translation>
+    </message>
+    <message>
+        <source>读取失败，可再次翻页重试</source>
+        <translation>Lettura non riuscita. Cambia di nuovo pagina per riprovare.</translation>
+    </message>
+    <message>
+        <source>读取较慢，可随时关闭预览</source>
+        <translation>La lettura richiede più tempo. Puoi chiudere l’anteprima in qualsiasi momento.</translation>
+    </message>
+    <message>
+        <source>纯文本</source>
+        <translation>Testo semplice</translation>
+    </message>
+    <message>
+        <source>渲染预览</source>
+        <translation>Anteprima</translation>
+    </message>
+    <message>
         <source>适应窗口</source>
         <translation>Adatta alla finestra</translation>
     </message>
@@ -479,10 +519,6 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
     <message>
         <source>正在加载…</source>
         <translation>Caricamento…</translation>
-    </message>
-    <message>
-        <source>文件或图片尺寸过大，无法预览</source>
-        <translation>File o immagine troppo grande per l’anteprima</translation>
     </message>
     <message>
         <source>无法读取文件，文件可能已更改或分享已失效</source>
@@ -1333,10 +1369,6 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
 </context>
 <context>
     <name>drop::Preview</name>
-    <message>
-        <source>文件过大，无法复制</source>
-        <translation>File troppo grande per la copia</translation>
-    </message>
     <message>
         <source>无法读取或复制文本</source>
         <translation>Impossibile leggere o copiare il testo</translation>

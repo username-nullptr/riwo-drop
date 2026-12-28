@@ -469,6 +469,46 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
 <context>
     <name>PreviewSheet</name>
     <message>
+        <source>正在渲染…</source>
+        <translation>Darstellung wird vorbereitet…</translation>
+    </message>
+    <message>
+        <source>正在加载完整图片…</source>
+        <translation>Vollständiges Bild wird geladen…</translation>
+    </message>
+    <message>
+        <source>正在预读后续内容…</source>
+        <translation>Weitere Inhalte werden geladen…</translation>
+    </message>
+    <message>
+        <source>还有内容，请翻页继续</source>
+        <translation>Weiter auf der nächsten Seite</translation>
+    </message>
+    <message>
+        <source>已到末页</source>
+        <translation>Letzte Seite</translation>
+    </message>
+    <message>
+        <source>无法渲染此文档，已切回纯文本</source>
+        <translation>Dieses Dokument konnte nicht dargestellt werden. Zurück zur Textansicht.</translation>
+    </message>
+    <message>
+        <source>读取失败，可再次翻页重试</source>
+        <translation>Laden fehlgeschlagen. Zum erneuten Versuchen nochmals umblättern.</translation>
+    </message>
+    <message>
+        <source>读取较慢，可随时关闭预览</source>
+        <translation>Das Lesen dauert länger. Die Vorschau kann jederzeit geschlossen werden.</translation>
+    </message>
+    <message>
+        <source>纯文本</source>
+        <translation>Klartext</translation>
+    </message>
+    <message>
+        <source>渲染预览</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
         <source>适应窗口</source>
         <translation>An Fenster anpassen</translation>
     </message>
@@ -479,10 +519,6 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>正在加载…</source>
         <translation>Wird geladen…</translation>
-    </message>
-    <message>
-        <source>文件或图片尺寸过大，无法预览</source>
-        <translation>Datei oder Bild zu groß für die Vorschau</translation>
     </message>
     <message>
         <source>无法读取文件，文件可能已更改或分享已失效</source>
@@ -1333,10 +1369,6 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
 </context>
 <context>
     <name>drop::Preview</name>
-    <message>
-        <source>文件过大，无法复制</source>
-        <translation>Datei zu groß zum Kopieren</translation>
-    </message>
     <message>
         <source>无法读取或复制文本</source>
         <translation>Text kann nicht gelesen oder kopiert werden</translation>

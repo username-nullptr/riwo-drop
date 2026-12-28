@@ -468,6 +468,46 @@
 <context>
     <name>PreviewSheet</name>
     <message>
+        <source>正在渲染…</source>
+        <translation>Отрисовка…</translation>
+    </message>
+    <message>
+        <source>正在加载完整图片…</source>
+        <translation>Загрузка полного изображения…</translation>
+    </message>
+    <message>
+        <source>正在预读后续内容…</source>
+        <translation>Загрузка продолжения…</translation>
+    </message>
+    <message>
+        <source>还有内容，请翻页继续</source>
+        <translation>Продолжение на следующей странице</translation>
+    </message>
+    <message>
+        <source>已到末页</source>
+        <translation>Последняя страница</translation>
+    </message>
+    <message>
+        <source>无法渲染此文档，已切回纯文本</source>
+        <translation>Не удалось отобразить документ. Включён режим обычного текста.</translation>
+    </message>
+    <message>
+        <source>读取失败，可再次翻页重试</source>
+        <translation>Не удалось загрузить страницу. Попробуйте перелистнуть ещё раз.</translation>
+    </message>
+    <message>
+        <source>读取较慢，可随时关闭预览</source>
+        <translation>Чтение занимает больше времени. Предпросмотр можно закрыть в любой момент.</translation>
+    </message>
+    <message>
+        <source>纯文本</source>
+        <translation>Текст</translation>
+    </message>
+    <message>
+        <source>渲染预览</source>
+        <translation>Просмотр</translation>
+    </message>
+    <message>
         <source>适应窗口</source>
         <translation>По размеру окна</translation>
     </message>
@@ -478,10 +518,6 @@
     <message>
         <source>正在加载…</source>
         <translation>Загрузка…</translation>
-    </message>
-    <message>
-        <source>文件或图片尺寸过大，无法预览</source>
-        <translation>Файл или изображение слишком велико для просмотра.</translation>
     </message>
     <message>
         <source>无法读取文件，文件可能已更改或分享已失效</source>
@@ -1332,10 +1368,6 @@
 </context>
 <context>
     <name>drop::Preview</name>
-    <message>
-        <source>文件过大，无法复制</source>
-        <translation>Файл слишком большой для копирования</translation>
-    </message>
     <message>
         <source>无法读取或复制文本</source>
         <translation>Не удалось прочитать или скопировать текст</translation>

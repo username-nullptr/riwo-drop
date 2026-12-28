@@ -469,6 +469,46 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
 <context>
     <name>PreviewSheet</name>
     <message>
+        <source>正在渲染…</source>
+        <translation>Rendu en cours…</translation>
+    </message>
+    <message>
+        <source>正在加载完整图片…</source>
+        <translation>Chargement de l’image complète…</translation>
+    </message>
+    <message>
+        <source>正在预读后续内容…</source>
+        <translation>Chargement de la suite…</translation>
+    </message>
+    <message>
+        <source>还有内容，请翻页继续</source>
+        <translation>Suite à la page suivante</translation>
+    </message>
+    <message>
+        <source>已到末页</source>
+        <translation>Dernière page</translation>
+    </message>
+    <message>
+        <source>无法渲染此文档，已切回纯文本</source>
+        <translation>Affichage impossible. Retour au texte brut.</translation>
+    </message>
+    <message>
+        <source>读取失败，可再次翻页重试</source>
+        <translation>Échec de la lecture. Tournez à nouveau la page pour réessayer.</translation>
+    </message>
+    <message>
+        <source>读取较慢，可随时关闭预览</source>
+        <translation>La lecture prend du temps. Vous pouvez fermer l’aperçu à tout moment.</translation>
+    </message>
+    <message>
+        <source>纯文本</source>
+        <translation>Texte brut</translation>
+    </message>
+    <message>
+        <source>渲染预览</source>
+        <translation>Aperçu</translation>
+    </message>
+    <message>
         <source>适应窗口</source>
         <translation>Adapter à la fenêtre</translation>
     </message>
@@ -479,10 +519,6 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>正在加载…</source>
         <translation>Chargement…</translation>
-    </message>
-    <message>
-        <source>文件或图片尺寸过大，无法预览</source>
-        <translation>Fichier ou image trop volumineux pour l’aperçu</translation>
     </message>
     <message>
         <source>无法读取文件，文件可能已更改或分享已失效</source>
@@ -1333,10 +1369,6 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
 </context>
 <context>
     <name>drop::Preview</name>
-    <message>
-        <source>文件过大，无法复制</source>
-        <translation>Fichier trop volumineux pour la copie</translation>
-    </message>
     <message>
         <source>无法读取或复制文本</source>
         <translation>Impossible de lire ou de copier le texte</translation>

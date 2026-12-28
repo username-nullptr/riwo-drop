@@ -2,12 +2,13 @@ FFmpeg 6.0 (n6.0)
 Copyright (c) 2000-2023 the FFmpeg developers and other contributors.
 https://github.com/FFmpeg/FFmpeg/tree/n6.0
 
-Riwo Drop for Linux loads Qt Multimedia's replaceable FFmpeg plugin.
-The Qt 6.5.2 Linux kit builds the plugin with static FFmpeg libraries.
+Riwo Drop for Windows and Linux uses Qt Multimedia's replaceable FFmpeg
+plugin. The Qt 6.5.2 kits build it with static FFmpeg libraries.
 FFmpeg is used under the GNU Lesser General Public License version 2.1
 or later. See LGPL-2.1-only.txt and FFmpeg-ThirdParty.txt.
 
-The project uses the unmodified Qt plugin. See linux-sources.md for
+The project uses the unmodified Qt plugin. See windows-sources.md or
+linux-sources.md in the corresponding application package for
 build options and instructions for replacing the plugin. The settings
 in Qt's build script do not enable GPL or nonfree
 components. The upstream description below also discusses optional code
