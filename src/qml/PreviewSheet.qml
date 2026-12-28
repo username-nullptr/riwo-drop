@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Dialogs
 
 Sheet {
     id: sheet
@@ -22,17 +23,20 @@ Sheet {
     property bool retry: false
     property int progress: -1
     readonly property bool segmented: section>0 || more
-    property string noteId: ""
+    property string localId: ""
+    property bool isNote: false
+    property string conflictSha: ""
+    property string editId: ""
     property string originalSha: ""
-    readonly property bool editing: !!noteId && kind==="text"
+    readonly property bool editing: !!editId && kind==="text"
     property string markup: ""
     readonly property bool rendered: !!markup && modes.currentIndex===1
     property string renderStatus: ""
     property size documentSize: Qt.size(0,0)
     property rect paintedArea: Qt.rect(0,0,0,0)
     property int revision: 0
-    readonly property bool showImage: kind==="image" || (rendered && renderStatus==="svg")
-    readonly property bool firstLoad: kind==="loading" || (kind==="video" && video.status===Loader.Loading) ||
+    readonly property bool showImage: kind==="image" || kind==="pdf" || (rendered && renderStatus==="svg")
+    readonly property bool firstLoad: kind==="loading" || ((kind==="video" || kind==="audio") && video.status===Loader.Loading) ||
                                       (rendered && renderStatus==="loading")
     readonly property bool loadingImage: kind==="image" && progress>=0
     readonly property bool hasNext: more || (!rendered && pageIndex+1<pageCount)
@@ -68,25 +72,90 @@ Sheet {
             renderStatus = ""
         }
     }
+    property string fileName: ""
+    property string initialText: ""
     property bool dirty: false
+    function checkConflict() {
+        if (!editing || !dirty || saving || discard.visible || saveDraft.visible || conflict.visible) return
+        const row = bridge.shared.find(entry => entry.id===editId)
+        const diskSha = row && (row.missing ? "missing" : row.sha)
+        if (diskSha && diskSha!==originalSha && diskSha!==conflictSha) {
+            conflictSha = diskSha
+            conflict.open()
+        }
+    }
+    onDirtyChanged: if (dirty) Qt.callLater(checkConflict)
     property bool saving: false
     property bool changingPage: false
     closePolicy: dirty || saving ? Popup.NoAutoClose : Popup.CloseOnEscape
 
-    function save() {
+    function startEdit() {
+        const latest = bridge.shared.find(entry => entry.id===localId)
+        if (latest) {
+            originalSha = latest.sha
+            info.text = latest.size
+            isNote = !!latest.note
+        }
+        modes.currentIndex = 0
+        markup = ""
+        more = turning = retry = false
+        pageOffset = section = pageIndex = 0
+        editId = localId
+        kind = "loading"
+        progress = -1
+        filePreview.edit(localId)
+    }
+    function save(expected = "", reload = false, destination = "") {
         if (!saveButton.enabled || !editing) return
-        saving = true
         const value = pageCount>1 ? filePreview.fullText() : body.text
-        if (value.trim()) bridge.saveNote(noteId,originalSha,value)
-        else saving = false
+        if (!reload && isNote && !value.trim()) return
+        saving = true
+        filePreview.saveText(editId,originalSha,value,destination,expected,reload)
+    }
+    FileDialog {
+        id: saveDraft
+        title: qsTr("另存为")
+        fileMode: FileDialog.SaveFile
+        onAccepted: sheet.save("",false,selectedFile)
+    }
+    Sheet {
+        id: conflict
+        objectName: "editConflict"
+        width: Math.min(570,sheet.width)
+        ColumnLayout {
+            anchors.fill: parent; spacing: 16
+            UiText {
+                text: sheet.conflictSha==="missing" ? qsTr("原文件已被删除") : qsTr("原文件已被其他程序修改")
+                font.pixelSize: 17
+            }
+            UiText {
+                Layout.fillWidth: true; wrapMode: Text.Wrap
+                text: sheet.conflictSha==="missing" ? qsTr("强制保存将重新创建原文件。") :
+                      qsTr("重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。")
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                AppButton {
+                    objectName: "reloadText"
+                    visible: sheet.conflictSha!=="missing"
+                    text: qsTr("重新加载"); kind: "primary"
+                    onClicked: { conflict.close(); sheet.save(sheet.conflictSha,true) }
+                }
+                AppButton {
+                    objectName: "overwriteText"
+                    text: qsTr("强制保存"); kind: "border"
+                    onClicked: { conflict.close(); sheet.save(sheet.conflictSha) }
+                }
+            }
+        }
     }
     function requestClose() {
         if (saving) return
         if (dirty) discard.open()
         else close()
     }
-    Shortcut { sequence: "Ctrl+S"; enabled: sheet.opened && sheet.editing && !discard.visible; onActivated: sheet.save() }
-    Shortcut { sequence: "Escape"; enabled: sheet.opened && sheet.dirty && !discard.visible; onActivated: sheet.requestClose() }
+    Shortcut { sequence: "Ctrl+S"; enabled: sheet.opened && sheet.editing && !discard.visible && !conflict.visible && !saveDraft.visible; onActivated: sheet.save() }
+    Shortcut { sequence: "Escape"; enabled: sheet.opened && sheet.dirty && !discard.visible && !conflict.visible && !saveDraft.visible; onActivated: sheet.requestClose() }
     Sheet {
         id: discard
         width: 400
@@ -116,16 +185,25 @@ Sheet {
     function turn(direction) {
         if (turning) return
         const index = pageIndex+direction
+        if (kind==="pdf") return goToPage(index)
         if (!rendered && index>=0 && index<pageCount) return readPage(index)
         turning = true
         retry = false
         filePreview.advance(direction)
     }
+    function goToPage(index) {
+        if (turning || index===pageIndex || index<0 || index>=pageCount) return
+        turning = true
+        retry = false
+        filePreview.showPdfPage(index)
+    }
 
     function show(file) {
-        noteId = file.note && file.id ? file.id : ""
+        localId = file.id || ""
+        isNote = !!file.note
+        editId = isNote ? localId : ""
         originalSha = file.sha || ""
-        title.text = file.name
+        fileName = file.name
         info.text = file.size
         kind = "loading"
         open()
@@ -149,7 +227,7 @@ Sheet {
         formattedScroll.contentItem.contentX = formattedScroll.contentItem.contentY = 0
         kind = ""
         dirty = false
-        noteId = ""
+        editId = localId = conflictSha = initialText = ""
         body.text = ""
         pageCount = 0
         progress = -1
@@ -164,9 +242,17 @@ Sheet {
     Connections {
         target: filePreview
         function onReadProgress(percent) { sheet.progress = percent }
-        function onVideoReady(source) {
-            sheet.kind = "video"
-            video.setSource("VideoPreview.qml", { mediaUrl: source })
+        function onMediaReady(source,audio) {
+            sheet.kind = audio ? "audio" : "video"
+            video.setSource("VideoPreview.qml", { mediaUrl: source, audioOnly: audio, fileName: title.text })
+        }
+        function onPdfPageReady(index,pages) {
+            sheet.turning = sheet.retry = false
+            sheet.pageCount = pages
+            sheet.pageIndex = index
+            sheet.kind = "pdf"
+            canvas.cancelFlick()
+            canvas.contentX = canvas.contentY = 0
         }
         function onRenderReady(status,extent,area,serial) {
             sheet.renderStatus = status
@@ -211,7 +297,12 @@ Sheet {
             if (sheet.editing) {
                 sheet.pageCount = filePreview.singleEditor() ? 1 : pages
                 if (sheet.pageCount>1) sheet.readPage(0)
-                else body.text = filePreview.fullText()
+                else {
+                    sheet.changingPage = true
+                    body.text = filePreview.fullText()
+                    sheet.initialText = body.text
+                    sheet.changingPage = false
+                }
                 body.cursorPosition = 0
                 scroll.contentItem.contentX = scroll.contentItem.contentY = 0
                 sheet.dirty = false
@@ -227,10 +318,19 @@ Sheet {
     }
     Connections {
         target: bridge
-        function onNoteSaved(id,ok,exported) {
-            if (exported || !sheet.saving || sheet.noteId!==id) return
+        function onFilesChanged() { sheet.checkConflict() }
+        function onTextSaved(id,status,sha) {
+            if (!sheet.saving || sheet.editId!==id) return
             sheet.saving = false
-            if (ok) sheet.close()
+            if (status==="conflict") {
+                sheet.conflictSha = sha
+                conflict.open()
+            } else if (status==="reloaded") {
+                sheet.conflictSha = ""
+                sheet.originalSha = sha
+                sheet.dirty = false
+                sheet.startEdit()
+            } else if (status==="saved" || status==="exported") sheet.close()
         }
     }
 
@@ -242,6 +342,7 @@ Sheet {
             UiText {
                 id: title
                 objectName: "previewTitle"
+                text: sheet.fileName+(sheet.dirty ? " *" : "")
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 font.pixelSize: 18; font.weight: Font.DemiBold
@@ -313,13 +414,30 @@ Sheet {
                     }
                 }
                 ModeTab { objectName: "previewSourceTab"; text: qsTr("纯文本") }
-                ModeTab { objectName: "previewRenderedTab"; text: qsTr("渲染预览") }
+                ModeTab {
+                    objectName: "previewRenderedTab"
+                    text: sheet.markup==="csv" || sheet.markup==="tsv" ? qsTr("表格预览") :
+                          ["json","jsonl","ndjson"].includes(sheet.markup) ? qsTr("格式化预览") : qsTr("渲染预览")
+                }
+            }
+            AppButton {
+                objectName: "editText"
+                text: qsTr("编辑"); kind: "pale"
+                visible: !!sheet.localId && sheet.kind==="text" && !sheet.editing
+                onClicked: sheet.startEdit()
+            }
+            AppButton {
+                objectName: "saveDraftAs"
+                text: qsTr("另存为")
+                visible: sheet.editing && !sheet.isNote && sheet.dirty
+                enabled: !sheet.saving
+                onClicked: saveDraft.open()
             }
             AppButton {
                 id: saveButton
                 objectName: "saveNote"
                 visible: sheet.editing
-                enabled: sheet.dirty && !sheet.saving && (sheet.pageCount>1 || body.text.trim().length>0)
+                enabled: sheet.dirty && !sheet.saving && (!sheet.isNote || sheet.pageCount>1 || body.text.trim().length>0)
                 text: qsTr("保存")
                 kind: "primary"; tip: text+"  Ctrl+S"
                 onClicked: sheet.save()
@@ -367,8 +485,7 @@ Sheet {
                     objectName: "previewText"
                     readOnly: !sheet.editing || sheet.saving; selectByMouse: true
                     onTextChanged: if (sheet.editing && !sheet.changingPage) {
-                        if (sheet.pageCount>1) filePreview.editPage(sheet.pageIndex,text)
-                        sheet.dirty = true
+                        sheet.dirty = sheet.pageCount>1 ? filePreview.editPage(sheet.pageIndex,text) : text!==sheet.initialText
                     }
                     wrapMode: TextEdit.NoWrap; textFormat: TextEdit.PlainText
                     color: Theme.text; selectionColor: Theme.brand; selectedTextColor: "white"
@@ -492,7 +609,7 @@ Sheet {
                       sheet.rendered && sheet.renderStatus==="loading" ? qsTr("正在渲染…") :
                       sheet.firstLoad ? qsTr("正在加载…") :
                       sheet.kind==="unsupported" || (sheet.rendered && sheet.renderStatus==="unsupported") ? qsTr("文件损坏或格式不受支持") :
-                      sheet.kind==="videoError" ? qsTr("无法加载视频播放器") :
+                      sheet.kind==="videoError" ? qsTr("无法加载播放器") :
                       sheet.kind==="failed" ? qsTr("无法读取文件，文件可能已更改或分享已失效") :
                       sheet.kind==="text" && !sheet.editing && !body.length ? qsTr("空文件") : ""
             }
@@ -540,7 +657,8 @@ Sheet {
             horizontalAlignment: Text.AlignHCenter
         }
         RowLayout {
-            visible: sheet.rendered ? sheet.segmented && sheet.markup!=="svg" : sheet.pageCount>1 || sheet.segmented
+            visible: sheet.rendered ? sheet.segmented && (sheet.markup==="html" || sheet.markup==="markdown")
+                                    : sheet.pageCount>1 || sheet.segmented
             Layout.fillWidth: true
             spacing: 12
             Spinner {
@@ -564,7 +682,29 @@ Sheet {
                 enabled: !sheet.turning && (sheet.section>0 || (!sheet.rendered && sheet.pageIndex>0))
                 onClicked: sheet.turn(-1)
             }
+            TextField {
+                objectName: "pdfPageNumber"
+                visible: sheet.kind==="pdf"
+                enabled: !sheet.turning
+                Layout.preferredWidth: Math.max(56,String(sheet.pageCount).length*10+24)
+                color: Theme.text
+                horizontalAlignment: TextInput.AlignHCenter
+                selectByMouse: true
+                validator: IntValidator { bottom: 1; top: sheet.pageCount }
+                background: Rectangle { radius: 6; color: Theme.field; border.color: Theme.line }
+                text: String(sheet.pageIndex+1)
+                onEditingFinished: {
+                    if (acceptableInput) sheet.goToPage(Number(text)-1)
+                    text = Qt.binding(() => String(sheet.pageIndex+1))
+                }
+            }
             UiText {
+                visible: sheet.kind==="pdf"
+                text: "/ "+sheet.pageCount
+                color: Theme.muted
+            }
+            UiText {
+                visible: sheet.kind!=="pdf"
                 text: (sheet.rendered ? sheet.section+1 : sheet.pageOffset+sheet.pageIndex+1)+" / "+
                     (sheet.more ? "…" : sheet.rendered ? sheet.section+1 : sheet.pageOffset+sheet.pageCount)
                 color: Theme.muted

@@ -2,6 +2,7 @@
 #include <QAbstractTextDocumentLayout>
 #include <QBuffer>
 #include <QImageReader>
+#include <QJSEngine>
 #include <QPainter>
 #include <QRegularExpression>
 #include <QTextBlock>
@@ -151,7 +152,17 @@ try {
             return Q_EMIT painted(image.isNull() ? "unsupported" : "svg",image);
         }
         document = std::make_unique<OfflineDocument>();
-        document->load(source,type,font);
+        if (type=="markdown" || type=="html") {
+            document->load(source,type,font);
+        } else {
+            QFile script(":/structured-preview.js");
+            if (!script.open(QIODevice::ReadOnly)) return Q_EMIT painted("limited");
+            QJSEngine engine;
+            const auto formatter = engine.evaluate(QString::fromUtf8(script.readAll())+"\nstructuredPreview");
+            const auto html = formatter.call({source,type,color.lightness()>128});
+            if (!html.isString() || cancelled()) return Q_EMIT painted("limited");
+            document->load(html.toString(),"html",font);
+        }
         if (cancelled()) return;
         document->setDocumentMargin(0);
         document->setTextWidth(view.width());
@@ -186,10 +197,34 @@ try {
     Q_EMIT painted("limited");
 }
 
+void PreviewRenderer::openPdf(std::shared_ptr<QFile> input)
+{
+    inputFile = std::move(input);
+    inputFile->moveToThread(QThread::currentThread());
+    reader = std::make_unique<QImageReader>(inputFile.get(),"pdf");
+    pageCount = reader->imageCount();
+    pdfPage(0);
+}
+
+void PreviewRenderer::pdfPage(int index)
+{
+    if (cancelled()) return;
+    QImage image;
+    if (index>=0 && index<pageCount && reader->jumpToImage(index)) {
+        const auto size = reader->size();
+        if (!size.isEmpty()) {
+            reader->setBackgroundColor(Qt::white);
+            reader->setScaledSize(size.scaled(2560,2560,Qt::KeepAspectRatio).expandedTo({1,1}));
+            image = reader->read();
+        }
+    }
+    if (!cancelled()) Q_EMIT pdfRendered(index,pageCount,image);
+}
+
 void PreviewRenderer::animate(std::shared_ptr<QFile> input, QSize size)
 {
-    gif = std::move(input);
-    gif->moveToThread(QThread::currentThread());
+    inputFile = std::move(input);
+    inputFile->moveToThread(QThread::currentThread());
     gifSize = size;
     nextFrame();
 }
@@ -201,8 +236,8 @@ void PreviewRenderer::nextFrame()
     if (!reader || !reader->canRead()) {
         if (reader && reader->loopCount()>=0 && loops++>=reader->loopCount()) return;
         reader.reset();
-        if (!gif->seek(0)) return;
-        reader = std::make_unique<QImageReader>(gif.get(),"gif");
+        if (!inputFile->seek(0)) return;
+        reader = std::make_unique<QImageReader>(inputFile.get(),"gif");
         reader->setScaledSize(gifSize);
     }
     auto frame = reader->read();

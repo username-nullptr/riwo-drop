@@ -103,24 +103,23 @@ ColumnLayout {
                 Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 74
                 Image {
                     id: illustration
-                    readonly property bool qr: !!side.link
                     objectName: "shareImage"
+                    readonly property url targetSource: side.link ? "image://art/qr/"+encodeURIComponent(side.link) :
+                        "image://art/device/"+Theme.mode
+                    // Size the outgoing image by its own source, but retire its link immediately.
+                    readonly property bool qr: source.toString().startsWith("image://art/qr/")
+                    readonly property bool canZoom: qr && source===targetSource
+                    onTargetSourceChanged: if (zoom.visible) zoom.close()
                     anchors.centerIn: parent
                     width: Math.min(parent.width,qr ? 164 : 230)
                     height: Math.min(parent.height,qr ? 164 : 154)
-                    source: qr ? "image://art/qr/"+encodeURIComponent(side.link) :
-                        "image://art/device/"+Theme.mode
+                    source: targetSource
+                    Theme.FadeThrough on source {}
+                    scale: .94 + .06 * opacity
                     fillMode: Image.PreserveAspectFit
                     cache: false; smooth: !qr
-                    onSourceChanged: {
-                        appear.restart()
-                        if (zoom.visible) zoom.close()
-                    }
-                    TapHandler { enabled: illustration.qr; onTapped: zoom.open() }
-                    HoverHandler { enabled: illustration.qr; cursorShape: Qt.PointingHandCursor }
-                    NumberAnimation on opacity {
-                        id: appear; from: 0; to: 1; duration: Theme.ms; easing.type: Easing.OutCubic
-                    }
+                    TapHandler { enabled: illustration.canZoom; onTapped: zoom.open() }
+                    HoverHandler { enabled: illustration.canZoom; cursorShape: Qt.PointingHandCursor }
                 }
             }
             Sheet {
@@ -139,7 +138,7 @@ ColumnLayout {
                     Image {
                         objectName: "largeQr"
                         Layout.preferredWidth: 328; Layout.preferredHeight: 328
-                        source: zoom.visible && illustration.qr ? illustration.source : ""
+                        source: zoom.visible && illustration.canZoom ? illustration.source : ""
                         cache: false; smooth: false
                     }
                     UiText {
@@ -157,9 +156,16 @@ ColumnLayout {
                     !side.link ? qsTr("等待网络恢复，或重新选择地址") :
                     !side.info.uploads ? qsTr("手机扫码下载，上传已关闭") :
                     qsTr("手机连接同一网络，扫码收发文件")
+                Theme.FadeThrough on text {}
             }
             UiText {
-                visible: side.info.discoverable
+                // Reserve space before fading in the name so it never overlaps the hint.
+                property real expansion: side.info.discoverable ? 1 : 0
+                Behavior on expansion { NumberAnimation { duration: Theme.ms; easing.type: Easing.InOutQuad } }
+                visible: expansion>0
+                opacity: Math.max(0,2*expansion-1)
+                Layout.preferredHeight: implicitHeight*expansion
+                Layout.topMargin: (expansion-1)*parent.spacing
                 Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle
                 font.pixelSize: 13; color: Theme.muted; text: bridge.localName || side.info.address
             }

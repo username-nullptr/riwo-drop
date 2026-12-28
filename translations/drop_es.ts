@@ -279,6 +279,10 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <source>复制文本</source>
         <translation>Copiar texto</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>Falta el archivo original</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -505,6 +509,14 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Texto plano</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>Tabla</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>Con formato</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>Vista previa</translation>
     </message>
@@ -561,8 +573,44 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Archivo dañado o formato no compatible</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>No se pudo cargar el reproductor de vídeo</translation>
+        <source>无法加载播放器</source>
+        <translation>No se pudo cargar el reproductor.</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Guardar como</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>Se eliminó el archivo original</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>Otra aplicación modificó el archivo</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>Sobrescribir volverá a crear el archivo original.</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>Recargar descarta tus cambios y comparte el archivo del disco. Sobrescribir sustituye ese archivo por tu versión.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>Recargar</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>Forzar guardado</translation>
     </message>
 </context>
 <context>
@@ -646,6 +694,10 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
     <message>
         <source>已保存</source>
         <translation>Guardado</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>El archivo original cambió</translation>
     </message>
 </context>
 <context>
@@ -1230,8 +1282,8 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>No se puede reproducir el vídeo. Comprueba el enlace y la compatibilidad del formato.</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>No se puede reproducir el archivo. Comprueba que siga compartido y que el dispositivo admita el formato.</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1338,6 +1390,14 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
     <message>
         <source>已另存到 %1</source>
         <translation>Guardado en %1</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>No se pudo guardar. Comprueba el archivo y el destino.</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Guardado</translation>
     </message>
 </context>
 <context>

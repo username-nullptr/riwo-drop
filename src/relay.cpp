@@ -6,6 +6,7 @@
 #include <riwo/crypto.h>
 #include <riwo/http/protocol/range.h>
 #include <riwo/system/temporary.h>
+#include <riwo/system/filesystem_watcher.h>
 #include <riwo/websocket/server.h>
 #include <QBuffer>
 #include <QDateTime>
@@ -22,6 +23,7 @@
 #include <QDir>
 #include <QStandardPaths>
 #include <QStringDecoder>
+#include <QStringEncoder>
 #include <QFile>
 #include <QSaveFile>
 #include <QUrl>
@@ -29,6 +31,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <set>
 #include <string_view>
 #include <system_error>
@@ -73,6 +76,25 @@ bool imageHeader(QByteArrayView bytes, qint64 size)
         (header.starts_with("BM") && bytes.size()>=26 && qFromLittleEndian<quint32>(bytes.data()+2)==size) ||
         (header.starts_with("RIFF") && bytes.size()>=12 && header.substr(8,4)=="WEBP") ||
         header.starts_with("\0\0\x01\0"sv) || header.starts_with("II*\0"sv) || header.starts_with("MM\0*"sv);
+}
+
+QString audioHeader(const QByteArray& bytes, const QString& name)
+{
+    const auto type = audioTypeForName(name);
+    if (bytes.startsWith("RIFF") && bytes.mid(8,4)=="WAVE") return "audio/wav";
+    if (bytes.startsWith("fLaC")) return "audio/flac";
+    if (bytes.startsWith("OggS") && (bytes.contains("OpusHead") || bytes.contains("vorbis") ||
+                                     type=="audio/ogg")) return "audio/ogg";
+    if (bytes.mid(4,4)=="ftyp" && (type=="audio/mp4" || bytes.mid(8,3)=="M4A" ||
+                                   bytes.mid(8,3)=="M4B")) return "audio/mp4";
+    if (bytes.size()>=10 && bytes.startsWith("ID3") && uchar(bytes[3])>=2 && uchar(bytes[3])<=4)
+        return type.isEmpty() ? "audio/mpeg" : type;
+    if (bytes.size()>=4 && uchar(bytes[0])==0xff && (uchar(bytes[1])&0xe0)==0xe0) {
+        if ((uchar(bytes[1])&0xf6)==0xf0) return "audio/aac";
+        if ((uchar(bytes[1])&6)==2 && (uchar(bytes[1])&0x18)!=8 &&
+            (uchar(bytes[2])&0xf0)!=0xf0 && (uchar(bytes[2])&12)!=12) return "audio/mpeg";
+    }
+    return {};
 }
 
 QString videoHeader(const QByteArray& bytes, const QString& name)
@@ -144,6 +166,10 @@ public:
         }
         item.imageFile = imageHeader(prefix,item.bytes);
         if (item.imageFile) return;
+        item.pdfFile = !browserNote && item.note.isEmpty() && (prefix.startsWith("%PDF-") || prefix.startsWith("\n%PDF-"));
+        if (item.pdfFile) return;
+        if (!browserNote && item.note.isEmpty()) item.audioType = audioHeader(prefix,item.name);
+        if (!item.audioType.isEmpty()) return;
         item.videoType = videoHeader(prefix,item.name);
         if (!item.videoType.isEmpty()) return;
         if (!decoder.isValid()) {
@@ -152,9 +178,86 @@ public:
             checkText(prefix);
         }
         if (browserNote && plain) item.note = noteExcerpt(prefix);
-        item.textFile = plain && (!item.note.isEmpty() || !prefix.startsWith("%PDF-"));
+        item.textFile = plain;
     }
 };
+
+struct Stamp {
+    qint64 bytes = -1;
+    std::filesystem::file_time_type modified{};
+    bool operator==(const Stamp&) const = default;
+};
+
+Stamp stamp(const QString& path)
+{
+    const auto native = QFileInfo(path).filesystemFilePath();
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(native,ec)) return {};
+    const auto size = std::filesystem::file_size(native,ec);
+    if (ec) return {};
+    const auto modified = std::filesystem::last_write_time(native,ec);
+    if (ec) return {};
+    return {qint64(size),modified};
+}
+
+QString diskDigest(const QString& path)
+{
+    if (!QFileInfo::exists(path)) return "missing";
+    QFile input(path);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!input.open(QIODevice::ReadOnly) || !hash.addData(&input) || input.error()!=QFile::NoError)
+        throw std::runtime_error("read");
+    return QString::fromLatin1(hash.result().toHex());
+}
+
+QByteArray editedBytes(const Item& item, const TextEdit& edit)
+{
+    const auto& text = edit.text;
+    auto original = edit.original;
+    auto prefix = edit.prefix;
+    if (prefix.isNull()) {
+        QFile input(item.path);
+        if (!input.open(QIODevice::ReadOnly)) throw std::runtime_error("open");
+        const auto bytes = input.readAll();
+        if (input.error()!=QFile::NoError) throw std::runtime_error("read");
+        prefix = bytes.left(4);
+        QStringDecoder decoder(QStringConverter::encodingForData(prefix).value_or(QStringConverter::Utf8),
+                               QStringConverter::Flag::Stateless);
+        original = decoder(bytes);
+        if (decoder.hasError()) throw std::runtime_error("decode");
+    }
+    const auto encoding = QStringConverter::encodingForData(prefix).value_or(QStringConverter::Utf8);
+
+    // TextArea normalizes newlines. Reuse the original line endings by line,
+    // including mixed CRLF/LF files, and extend the last style for added lines.
+    QString restored;
+    restored.reserve(text.size()+1);
+    if (encoding!=QStringConverter::Utf8 || prefix.startsWith("\xef\xbb\xbf"))
+        restored += QChar::ByteOrderMark;
+    qsizetype cursor = 0;
+    QString ending = "\n";
+    for (qsizetype i=0; i<text.size(); ++i) {
+        auto ch = text[i];
+        if (ch!='\r' && ch!='\n') {
+            restored += ch;
+            continue;
+        }
+        if (ch=='\r' && i+1<text.size() && text[i+1]=='\n') ++i;
+        while (cursor<original.size() && original[cursor]!='\r' && original[cursor]!='\n') ++cursor;
+        if (cursor<original.size()) {
+            ending = original[cursor++];
+            if (ending=="\r" && cursor<original.size() && original[cursor]=='\n') {
+                ending += '\n';
+                ++cursor;
+            }
+        }
+        restored += ending;
+    }
+    QStringEncoder encoder(encoding,QStringConverter::Flag::Stateless);
+    QByteArray result = encoder(restored);
+    if (encoder.hasError()) throw std::runtime_error("encode");
+    return result;
+}
 
 constexpr auto reconnectGrace = std::chrono::seconds(2);
 constexpr auto pollingGrace = std::chrono::seconds(20);
@@ -195,7 +298,18 @@ QString markupType(const QString& name)
     if (ext=="md" || ext=="markdown" || ext=="mdown" || ext=="mkd") return "markdown";
     if (ext=="html" || ext=="htm" || ext=="xhtml") return "html";
     if (ext=="svg") return "svg";
+    if (ext=="csv" || ext=="tsv" || ext=="json" || ext=="jsonl" || ext=="ndjson") return ext;
     return {};
+}
+
+QString audioTypeForName(const QString& name)
+{
+    static const QHash<QString,QString> types{
+        {"mp3","audio/mpeg"},{"wav","audio/wav"},{"flac","audio/flac"},
+        {"m4a","audio/mp4"},{"m4b","audio/mp4"},{"aac","audio/aac"},
+        {"ogg","audio/ogg"},{"oga","audio/ogg"},{"opus","audio/ogg"}
+    };
+    return types.value(QFileInfo(name).suffix().toLower());
 }
 
 QString videoTypeForName(const QString& name)
@@ -306,7 +420,14 @@ struct Relay::Impl {
     std::map<QString, std::set<Exchange*>> transfers;
 
     QJsonObject theme;
+    // Only uploads from HTTP-only browsers need server-side temporary storage.
     std::map<QString, File> storage;
+    struct Local {
+        Stamp stamp;
+        std::mutex gate; // Keep short text reads out of QSaveFile::commit on Windows.
+    };
+    using Source = std::shared_ptr<Local>;
+    std::map<QString,Source> local;
     std::set<QString> preparingPaths;
     std::map<QString,std::shared_ptr<std::atomic_bool>> restoring;
     std::set<QString> saving;
@@ -346,9 +467,15 @@ struct Relay::Impl {
     quint16 sessionPort = 0;
     quint64 binding = 0;
     riwo::work_canceller_t expiry, webExpiry;
+    using Watcher = riwo::system::filesystem_watcher;
+    Watcher watcher = Watcher::open(io).value();
+    std::map<QString,riwo::work_canceller_t> pendingChanges;
     std::thread thread;
 
-    explicit Impl(Observer observer) : update(std::move(observer)), thread([this] { io.run(); }) {}
+    explicit Impl(Observer observer) : update(std::move(observer)), thread([this] { io.run(); })
+    {
+        riwo::post(io,[this] { watch(); });
+    }
 
     ~Impl()
     {
@@ -356,6 +483,9 @@ struct Relay::Impl {
         disk.stop();
         disk.join();
         riwo::post(io, [this] {
+            watcher.cancel();
+            for (auto& [id,cancel] : pendingChanges) cancel();
+            pendingChanges.clear();
             close();
             work.reset();
         });
@@ -480,12 +610,13 @@ struct Relay::Impl {
         const auto ip = local ? QString::fromStdString(local->address().to_string()) : QUrl(state.link).host();
         QJsonArray list;
         for (const auto& item : std::as_const(state.items)) {
+            if (item.missing) continue;
             const bool mine = !viewer.isEmpty() && owners.contains(item.id) && owners.at(item.id).owner==viewer;
             // HTTP-only pages renew their shares when polling their own manifest.
             if (mine && !item.onDemand) owners.at(item.id).expires = Clock::now()+pollingGrace;
             list.append(QJsonObject{{"id",item.id},{"name",item.name},{"size",item.bytes},
                 {"sha256",item.sha},{"note",item.note},{"textFile",item.textFile},{"imageFile",item.imageFile},
-                {"videoType",item.videoType},
+                {"videoType",item.videoType},{"audioType",item.audioType},{"pdfFile",item.pdfFile},
                 {"web",item.source},{"mine",mine},{"host",hostId},{"onDemand",item.onDemand},
                 {"source",item.source.isEmpty() ? hostName+" · "+ip : "网页 · "+item.source}});
         }
@@ -577,16 +708,27 @@ struct Relay::Impl {
             auto html = page.readAll();
             QFile client(":/browser-share.js"), hash(":/vendor/sha256.umd.min.js"), license(":/licenses/hash-wasm.txt");
             QFile marked(":/vendor/marked.umd.js"), markedLicense(":/licenses/marked.txt");
+            QFile structured(":/structured-preview.js");
             if (!client.open(QIODevice::ReadOnly) || !hash.open(QIODevice::ReadOnly) || !license.open(QIODevice::ReadOnly) ||
-                !marked.open(QIODevice::ReadOnly) || !markedLicense.open(QIODevice::ReadOnly))
+                !marked.open(QIODevice::ReadOnly) || !markedLicense.open(QIODevice::ReadOnly) ||
+                !structured.open(QIODevice::ReadOnly))
                 return respond(e,Status::internal_server_error,"页面加载失败");
             html.replace("/*browser-share*/",client.readAll());
+            html.replace("/*structured-preview*/",structured.readAll());
             html.replace("/*sha256*/","// "+license.readAll().replace("\n","\n// ")+"\n"+hash.readAll());
             html.replace("/*marked*/","// "+markedLicense.readAll().replace("\n","\n// ")+"\n"+marked.readAll());
             html.replace("{{share-qr}}",qr);
             auto initial = QJsonDocument(theme).toJson(QJsonDocument::Compact);
             html.replace("/*initial-theme*/",initial.replace("<","\\u003c"));
             return respond(e, Status::ok, std::move(html), "text/html; charset=utf-8");
+        });
+        server->on_request<http::method::get>("/s/{key}/preview/{module}", [this](Exchange& e) {
+            const auto module = parameter(e,"module");
+            if (!valid(e) || (module!="pdf.min.mjs" && module!="pdf.worker.min.mjs" && module!="tiff.min.mjs"))
+                return missing(e);
+            QFile source(":/vendor/"+module);
+            if (!source.open(QIODevice::ReadOnly)) return missing(e);
+            return respond(e,Status::ok,source.readAll(),"text/javascript; charset=utf-8");
         });
         server->on_request<http::method::get>("/s/{key}/files", [this](Exchange& e) {
             return manifest(e,false);
@@ -773,14 +915,21 @@ struct Relay::Impl {
         if (item.note.toUtf8().size()>item.bytes || !item.name.endsWith(".txt")) item.note.clear();
         item.textFile = !item.note.isEmpty() || data["text"].toBool();
         item.imageFile = !item.textFile && data["image"].toBool();
-        if (!item.textFile && !item.imageFile) item.videoType = videoTypeForName(item.name);
+        if (!item.textFile && !item.imageFile) {
+            item.pdfFile = data["pdf"].toBool(item.name.endsWith(".pdf",Qt::CaseInsensitive));
+            if (!item.pdfFile) {
+                item.audioType = audioTypeForName(data.contains("audio") ? "file."+data["audio"].toString() : item.name);
+                if (item.audioType.isEmpty()) item.videoType = videoTypeForName(item.name);
+            }
+        }
         const auto publisher = QCryptographicHash::hash(owner.toLatin1(),QCryptographicHash::Sha256).toHex();
         item.source = QString::fromStdString(e.remote_address())+" · "+QString::fromLatin1(publisher.left(6));
         auto previous = std::ranges::find(state.items,id,&Item::id);
         const auto replace = data["replace"].toString();
         if (previous!=state.items.end()) {
             if (!previous->onDemand || owners.at(id).owner!=owner ||
-                (previous->sha!=item.sha && (previous->note.isEmpty() || item.note.isEmpty() || previous->sha!=replace))) {
+                (previous->sha!=item.sha && (!previous->textFile || !item.textFile ||
+                    previous->note.isEmpty()!=item.note.isEmpty() || previous->sha!=replace))) {
                 co_await respond(e,Status::conflict,"分享已更改");
                 co_return;
             }
@@ -876,7 +1025,18 @@ struct Relay::Impl {
         co_await e.respond(std::move(head),riwo::buffer(result.constData(),result.size()),use_awaitable);
     }
 
-    awaitable<void> streamBrowser(Exchange& e,const Item& item,http::response_head head)
+    // Open only for the duration of a block. On Windows a long-lived stream
+    // would prevent QSaveFile from replacing the original during a download.
+    QByteArray readLocalBlock(const Item& item, const Source& source, qint64 start, int length)
+    {
+        std::lock_guard lock(source->gate);
+        if (stamp(item.path)!=source->stamp) return {};
+        QFile file(item.path);
+        if (!file.open(QIODevice::ReadOnly) || !file.seek(start)) return {};
+        return file.read(length);
+    }
+
+    awaitable<void> streamBlocks(Exchange& e,const Item& item,http::response_head head,Source direct)
     {
         const auto size = uint64_t(item.bytes);
         http::resolved_byte_range range{0,size};
@@ -909,10 +1069,15 @@ struct Relay::Impl {
             int(std::min<size_t>(webBlock,config.v2.outbound_stream_buffer)) : webBlock;
         while (range.length) {
             const auto length = int(std::min<uint64_t>(range.length,webBlock));
-            QJsonObject request{{"type","read"},{"start",qint64(range.offset)},{"length",length}};
-            const auto block = co_await askBrowser(item,std::move(request),10);
+            QByteArray block;
+            if (direct) block = readLocalBlock(item,direct,qint64(range.offset),length);
+            else {
+                QJsonObject request{{"type","read"},{"start",qint64(range.offset)},{"length",length}};
+                block = co_await askBrowser(item,std::move(request),10);
+            }
             if (block.size()!=length) {
                 if (started) e.cancel();
+                else if (direct) co_await missing(e);
                 else co_await respond(e,Status::service_unavailable,"等待分享网页响应");
                 co_return;
             }
@@ -926,7 +1091,7 @@ struct Relay::Impl {
                     pace.expires_after(budget.wait);
                     co_await pace.async_wait(use_awaitable);
                 }
-                if (!owners.contains(item.id)) { e.cancel(); co_return; }
+                if (direct ? !local.contains(item.id) : !owners.contains(item.id)) { e.cancel(); co_return; }
                 auto [error,written] = co_await e.response_body().write(
                     riwo::buffer(block.constData()+pos,budget.bytes),asio::as_tuple(use_awaitable));
                 if (error || !written) { e.cancel(); co_return; }
@@ -946,7 +1111,13 @@ struct Relay::Impl {
             co_await missing(e);
             co_return;
         }
-        Item item = *it;
+        const Item item = *it;
+        const auto direct = item.path.isEmpty() ? Source{} : local.at(id);
+        if (direct && (item.missing || stamp(item.path)!=direct->stamp)) {
+            if (!pendingChanges.contains(id)) checkSource(id);
+            co_await missing(e);
+            co_return;
+        }
         transfers[id].insert(&e);
         auto detach = qScopeGuard([&] {
             auto& active = transfers.at(id);
@@ -955,8 +1126,9 @@ struct Relay::Impl {
         });
         http::file_response_options options;
         options.cache_control = "no-store";
-        const bool playing = !item.videoType.isEmpty() && e.query_parameter("play").has_value();
-        options.content_type = playing ? item.videoType.toStdString() : "application/octet-stream";
+        const auto media = item.playbackType();
+        const bool playing = !media.isEmpty() && e.query_parameter("play").has_value();
+        options.content_type = playing ? media.toStdString() : "application/octet-stream";
         // Some mobile download managers only read the ASCII filename parameter.
         static const QRegularExpression nonPortable("[^A-Za-z0-9._-]+");
         auto fallback = safeName(item.name);
@@ -968,13 +1140,22 @@ struct Relay::Impl {
         http::response_head head{Status::ok};
         File file;
         std::optional<http::file_response_source> source;
-        if (item.onDemand) {
+        const bool blocks = item.onDemand || (direct && item.textFile);
+        if (blocks) {
             head.headers.add("Content-Type",*options.content_type);
             head.headers.add("Content-Disposition",*options.content_disposition);
             head.headers.add("Cache-Control","no-store");
         } else {
-            file = storage.at(id);
-            source.emplace(file->path(),e.request(),std::move(options));
+            if (!direct) file = storage.at(id);
+            try {
+                source.emplace(direct ? QFileInfo(item.path).filesystemFilePath() : file->path(),
+                               e.request(),std::move(options));
+            } catch (const std::exception&) {}
+            if (!source || (direct && stamp(item.path)!=direct->stamp)) {
+                if (direct) checkSource(id);
+                co_await missing(e);
+                co_return;
+            }
             head = source->response();
         }
         head.headers.add("X-Content-Type-Options", "nosniff");
@@ -984,8 +1165,8 @@ struct Relay::Impl {
             head.headers.add("Access-Control-Allow-Origin","*");
             head.headers.add("Access-Control-Expose-Headers","Content-Range, X-File-SHA256");
         }
-        if (item.onDemand) {
-            co_await streamBrowser(e,item,std::move(head));
+        if (blocks) {
+            co_await streamBlocks(e,item,std::move(head),direct);
             co_return;
         }
         if (!source->has_body()) {
@@ -1154,9 +1335,10 @@ struct Relay::Impl {
         if (replace) {
             // Recheck ownership and the version after the asynchronous upload.
             auto previous = std::ranges::find(state.items,item.id,&Item::id);
-            if (item.note.isEmpty() || previous==state.items.end() || previous->note.isEmpty() || !owners.contains(item.id) ||
+            if (!item.textFile || previous==state.items.end() || !previous->textFile ||
+                previous->note.isEmpty()!=item.note.isEmpty() || !owners.contains(item.id) ||
                 owners.at(item.id).owner!=owner) {
-                co_await respond(e,Status::conflict,"便签已更改或已取消分享");
+                co_await respond(e,Status::conflict,"分享已更改或已取消");
                 co_return;
             }
             if (*previous==item) {
@@ -1164,7 +1346,7 @@ struct Relay::Impl {
                 co_return;
             }
             if (previous->sha.toStdString()!=*replace) {
-                co_await respond(e,Status::conflict,"便签已更改或已取消分享");
+                co_await respond(e,Status::conflict,"分享已更改或已取消");
                 co_return;
             }
             *previous = item;
@@ -1180,7 +1362,7 @@ struct Relay::Impl {
 
     bool reserveShare(const QString& path)
     {
-        // Reserve the path before queuing a disk copy. Notes without a path are new items.
+        // Reserve the path before queuing a disk scan. Notes without a path are new items.
         const auto key = path.isEmpty() ? QString{} : pathKey(path);
         if (!key.isEmpty() && (preparingPaths.contains(key) ||
             std::ranges::any_of(state.items,[&](const Item& item) {
@@ -1205,14 +1387,14 @@ struct Relay::Impl {
         QList<Job> jobs;
         for (const auto& file : files) {
             if (file.id.isEmpty() || file.path.isEmpty() || restoring.contains(file.id) ||
-                storage.contains(file.id) || !reserveShare(file.path)) continue;
+                local.contains(file.id) || storage.contains(file.id) || !reserveShare(file.path)) continue;
             auto cancelled = std::make_shared<std::atomic_bool>(false);
             restoring.emplace(file.id,cancelled);
             state.localShares.append(file);
             jobs.append({file,cancelled});
         }
         update(state,{},false);
-        // Stat and copy on the disk worker. Small files need not wait for a
+        // Stat and hash on the disk worker. Small files need not wait for a
         // large video, and the UI and manifest keep the original ordering.
         riwo::post(disk,[this,jobs=std::move(jobs)]() mutable {
             for (auto& job : jobs) {
@@ -1222,7 +1404,7 @@ struct Relay::Impl {
             std::ranges::stable_sort(jobs,{},&Job::bytes);
             for (const auto& job : std::as_const(jobs)) {
                 if (closing) return;
-                snapshot(job.file.path,{},{},job.file.id,job.cancelled);
+                prepareFile(job.file.path,{},{},job.file.id,job.cancelled);
             }
         });
     }
@@ -1231,69 +1413,135 @@ struct Relay::Impl {
     {
         if (!reserveShare(path)) return;
         update(state,{},false);
-        riwo::post(disk,[this,path,text,title] { snapshot(path,text,title); });
+        riwo::post(disk,[this,path,text,title] { prepareFile(path,text,title); });
     }
 
-    // Serialize snapshots on a separate worker, so hashing never runs on the GUI.
-    void snapshot(const QString& path, const QByteArray& text, const QString& title,
-                  const QString& id = {}, const std::shared_ptr<std::atomic_bool>& cancelled = {})
+    // Hash and identify the source without making a second copy.
+    void scan(Item& item, Stamp& observed, bool note, const std::shared_ptr<std::atomic_bool>& cancelled = {})
+    {
+        observed = stamp(item.path);
+        QFile input(item.path);
+        if (observed.bytes<0 || !input.open(QIODevice::ReadOnly))
+            throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","无法读取文件"));
+        QByteArray block(chunkSize,Qt::Uninitialized);
+        FileProbe probe;
+        riwo::crypto::sha256 hash;
+        while (!closing && !(cancelled && *cancelled)) {
+            const auto n = input.read(block.data(),block.size());
+            if (n<0) throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","读取中断"));
+            if (!n) break;
+            probe.append(QByteArrayView(block.constData(),n));
+            hash.append(block.constData(),size_t(n));
+            item.bytes += n;
+        }
+        if (closing || (cancelled && *cancelled)) return;
+        if (item.bytes!=observed.bytes || stamp(item.path)!=observed)
+            throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","源文件已更改"));
+        probe.classify(item,note);
+        item.sha = QString::fromStdString(hash.finalize().hex(false));
+    }
+
+    static std::filesystem::path watchPath(const QString& path)
+    {
+        return QFileInfo(path).filesystemFilePath().lexically_normal();
+    }
+
+    void watch()
+    {
+        if (closing) return;
+        watcher.wait([this](riwo::error_code error, Watcher::changes_t changes) {
+            if (closing) return;
+            if (error) {
+                riwo::post(io,std::chrono::seconds(1),[this] { watch(); });
+                return;
+            }
+            for (const auto& item : std::as_const(state.items)) {
+                if (item.path.isEmpty()) continue;
+                const auto path = watchPath(item.path);
+                if (std::ranges::any_of(changes,[&](const auto& c) {
+                    return path==c.path || path==c.old_path;
+                })) checkSource(item.id);
+            }
+            watch();
+        });
+    }
+
+    void checkSource(const QString& id, int attempt = 0)
+    {
+        if (closing || !local.contains(id)) return;
+        auto& pending = pendingChanges[id];
+        if (pending) pending();
+        pending = riwo::post(io,std::chrono::milliseconds(attempt ? 1500 : 350),[this,id,attempt] {
+            pendingChanges.erase(id);
+            const auto row = std::ranges::find(state.items,id,&Item::id);
+            if (closing || row==state.items.end() || !local.contains(id)) return;
+            if (saving.contains(id)) return checkSource(id);
+            const auto source = local.at(id);
+            const auto now = stamp(row->path);
+            if (!attempt && now==source->stamp) return;
+            riwo::post(disk,[this,old=*row,source,now,attempt] {
+                Item next{old.id,old.name,{},0,old.path};
+                Stamp observed = now;
+                bool failed = false;
+                try {
+                    if (now.bytes<0) {
+                        next = old;
+                        next.missing = true;
+                    } else {
+                        scan(next,observed,!old.note.isEmpty());
+                    }
+                } catch (const std::exception&) { failed = true; }
+                riwo::post(io,[this,id=old.id,next,source,observed,failed,attempt] {
+                    if (closing || !local.contains(id) || local.at(id)!=source) return;
+                    if (saving.contains(id)) return checkSource(id);
+                    if (failed || stamp(next.path)!=observed) {
+                        if (attempt<4) checkSource(id,attempt+1);
+                        return;
+                    }
+                    auto row = std::ranges::find(state.items,id,&Item::id);
+                    if (row==state.items.end()) return;
+                    local[id] = std::make_shared<Local>();
+                    local[id]->stamp = observed;
+                    if (*row==next) return;
+                    *row = next;
+                    publish({});
+                });
+            });
+        });
+    }
+
+    void prepareFile(const QString& path, const QByteArray& text, const QString& title,
+                     const QString& id = {}, const std::shared_ptr<std::atomic_bool>& cancelled = {})
     {
         if (closing || (cancelled && *cancelled)) return;
         const auto key = path.isEmpty() ? QString{} : pathKey(path);
-        File copy;
+        Stamp observed;
         Item item;
         QString error;
         bool missing = false;
         try {
-            QFile source(path);
-            QBuffer note;
-            note.setData(text);
-            QIODevice& input = path.isEmpty() ? static_cast<QIODevice&>(note) : source;
             item.name = path.isEmpty() ? title + QDateTime::currentDateTime().toString("-hhmmss") + ".txt"
                                        : QFileInfo(path).fileName();
             missing = !path.isEmpty() && !QFileInfo(path).isFile();
-            if (missing || !input.open(QIODevice::ReadOnly))
-                throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","无法读取文件"));
             item.id = id.isEmpty() ? newId() : id;
             item.path = path;
             const auto notes = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/notes";
             if (path.isEmpty()) {
-                item.note = noteExcerpt(text);
                 item.path = QDir(notes).filePath(item.id+"-"+item.name);
                 QFile file(item.path);
                 if (!QDir().mkpath(notes) || !file.open(QIODevice::NewOnly|QIODevice::WriteOnly) ||
                     file.write(text)!=text.size() || !file.flush())
                     throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","保存失败"));
-            } else if (!id.isEmpty() && item.name.startsWith(id+"-") &&
-                       QFileInfo(path).absolutePath()==notes && item.name.endsWith(".txt")) {
-                item.name.remove(0,id.size()+1);
-                item.note = noteExcerpt(source.peek(noteLimit));
             }
-            copy = scratch();
-            item.snapshot = QFileInfo(copy->path()).absoluteFilePath();
-            std::ofstream out(copy->path(), std::ios::binary);
-            QByteArray block(chunkSize, Qt::Uninitialized);
-            FileProbe probe;
-            riwo::crypto::sha256 hash;
-            while (out && !closing) {
-                if (cancelled && *cancelled) return;
-                auto n = input.read(block.data(), block.size());
-                if (n < 0) throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","读取中断"));
-                if (!n) break;
-                probe.append(QByteArrayView(block.constData(),n));
-                out.write(block.constData(), n);
-                item.bytes += n;
-                hash.append(block.constData(), size_t(n));
-            }
-            out.close();
-            if (closing) return;
-            if (!out) throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","临时磁盘空间不足或无法写入"));
-            probe.classify(item);
-            item.sha = QString::fromStdString(hash.finalize().hex(false));
+            const bool note = item.name.startsWith(id+"-") && !id.isEmpty() &&
+                              QFileInfo(path).absolutePath()==notes && item.name.endsWith(".txt");
+            if (note) item.name.remove(0,id.size()+1);
+            scan(item,observed,path.isEmpty() || note,cancelled);
+            if (closing || (cancelled && *cancelled)) return;
         } catch (const std::exception& ex) {
             error = QString::fromUtf8(ex.what());
         }
-        riwo::post(io, [this, item, copy, error, key, id, cancelled, missing] {
+        riwo::post(io, [this, item, observed, error, key, id, cancelled, missing] {
             if (cancelled && *cancelled) return;
             if (cancelled) restoring.erase(id);
             preparingPaths.erase(key);
@@ -1306,7 +1554,10 @@ struct Relay::Impl {
                 else update(state, error + " · " + item.name, true);
                 return;
             }
-            storage.emplace(item.id, copy);
+            local[item.id] = std::make_shared<Local>();
+            local[item.id]->stamp = observed;
+            (void)watcher.add_file(watchPath(item.path));
+            if (stamp(item.path)!=observed) checkSource(item.id);
             if (id.isEmpty()) {
                 state.localShares.prepend({item.id,item.path});
                 state.items.prepend(item);
@@ -1325,71 +1576,98 @@ struct Relay::Impl {
         });
     }
 
-    void saveNote(const QString& id, const QString& sha, const QString& text, const QString& destination,
-                  std::function<void(bool)> done)
+    void saveText(const TextEdit& edit, std::function<void(EditResult)> done)
     {
-        const auto current = std::ranges::find(state.items,id,&Item::id);
-        const bool exportFile = !destination.isEmpty();
-        const QFileInfo target(destination);
-        if (current==state.items.end() || current->note.isEmpty() || current->path.isEmpty() ||
-            current->sha!=sha || saving.contains(id) || (!exportFile && text.trimmed().isEmpty()) ||
-            (exportFile && (!target.isAbsolute() ||
+        const auto current = std::ranges::find(state.items,edit.id,&Item::id);
+        const bool exporting = !edit.destination.isEmpty();
+        const QFileInfo target(edit.destination);
+        if (current==state.items.end() || (!current->textFile && edit.prefix.isNull()) || current->path.isEmpty() ||
+            saving.contains(edit.id) ||
+            (edit.copyNote && (current->note.isEmpty() || !exporting)) ||
+            (!current->note.isEmpty() && !edit.reload && !edit.copyNote && edit.text.trimmed().isEmpty()) ||
+            (exporting && (edit.reload || !target.isAbsolute() ||
                 std::ranges::any_of(state.items,[&](const Item& entry) {
-                    // Two missing paths can both have an empty canonical path.
-                    return entry.path==destination ||
+                    return pathKey(entry.path)==pathKey(edit.destination) ||
                            (!entry.path.isEmpty() && target.exists() && QFileInfo(entry.path)==target);
                 })))) {
-            done(false);
+            done({});
             return;
         }
-        saving.insert(id);
+        if (!exporting && edit.expected.isEmpty() && (current->missing || current->sha!=edit.sha)) {
+            done({"conflict",current->missing ? QStringLiteral("missing") : current->sha});
+            return;
+        }
+        saving.insert(edit.id);
         ++state.preparing;
         update(state,{},false);
-        // Do not publish partially written edits, or change what a download in
-        // progress reads. Save As copies the published bytes without decoding.
-        riwo::post(disk,[this,item=*current,copy=storage.at(id),sha,text,destination,exportFile,done]() mutable {
-            bool ok = false;
-            try {
-                QSaveFile output(exportFile ? destination : item.path);
-                if (!output.open(QIODevice::WriteOnly)) throw std::runtime_error("open");
-                if (exportFile) {
-                    QFile source(item.snapshot);
-                    if (!source.open(QIODevice::ReadOnly)) throw std::runtime_error("read");
+        riwo::post(disk,[this,item=*current,source=local.at(edit.id),edit,exporting,done]() mutable {
+            const auto old = item;
+            Stamp observed;
+            auto write = [&]() -> EditResult {
+                if (edit.copyNote) {
+                    QFile source(item.path);
+                    QSaveFile output(edit.destination);
+                    if (!source.open(QIODevice::ReadOnly) || !output.open(QIODevice::WriteOnly)) return {};
                     while (!source.atEnd()) {
                         const auto bytes = source.read(chunkSize);
-                        if (bytes.isEmpty() || output.write(bytes)!=bytes.size()) throw std::runtime_error("copy");
+                        if (bytes.isEmpty() || output.write(bytes)!=bytes.size()) return {};
                     }
-                    if (output.pos()!=item.bytes) throw std::runtime_error("size");
-                } else {
-                    const auto bytes = text.toUtf8();
-                    copy = scratch();
-                    item.snapshot = QFileInfo(copy->path()).absoluteFilePath();
-                    QFile snapshot(item.snapshot);
-                    if (!snapshot.open(QIODevice::WriteOnly) || snapshot.write(bytes)!=bytes.size() ||
-                        !snapshot.flush() || output.write(bytes)!=bytes.size()) throw std::runtime_error("write");
-                    item.bytes = bytes.size();
-                    item.sha = QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
-                    item.note = noteExcerpt(bytes);
-                    item.textFile = true;
+                    if (output.pos()!=item.bytes || !output.commit()) return {};
+                    return {"exported"};
                 }
-                ok = output.commit();
-            } catch (const std::exception&) {}
-            riwo::post(io,[this,item,copy,sha,done,ok,exportFile] {
+                const auto expected = edit.expected.isEmpty() ? edit.sha : edit.expected;
+                QByteArray bytes;
+                const auto before = stamp(old.path);
+                if (edit.reload) {
+                    QFile source(item.path);
+                    if (!source.open(QIODevice::ReadOnly)) return {};
+                    bytes = source.readAll();
+                    if (source.error()!=QFile::NoError) return {};
+                    QStringDecoder decoder(QStringConverter::encodingForData(bytes).value_or(QStringConverter::Utf8),
+                                           QStringConverter::Flag::Stateless);
+                    const QString decoded = decoder(bytes);
+                    if (decoder.hasError() || decoded.contains(QChar::Null)) return {};
+                } else {
+                    bytes = editedBytes(item,edit);
+                }
+                QSaveFile output(exporting ? edit.destination : item.path);
+                if (!edit.reload && (!output.open(QIODevice::WriteOnly) || output.write(bytes)!=bytes.size())) return {};
+                if (exporting) return output.commit() ? EditResult{"exported"} : EditResult{};
+
+                item = Item{old.id,old.name,{},bytes.size(),old.path};
+                item.textFile = true;
+                item.sha = QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
+                if (!old.note.isEmpty()) item.note = noteExcerpt(bytes);
+                // A force-save only confirms the disk contents shown in the dialog.
+                // A second external edit must prompt again before replacing the file.
+                const auto actual = edit.reload ? item.sha : diskDigest(old.path);
+                if (actual!=expected) return {"conflict",actual};
+                std::lock_guard lock(source->gate);
+                if (stamp(old.path)!=before) return {"conflict",actual};
+                if (!edit.reload && !output.commit()) return {};
+                observed = stamp(old.path);
+                return {edit.reload ? "reloaded" : "saved",item.sha};
+            };
+            EditResult result;
+            try { result = write(); } catch (const std::exception&) {}
+            riwo::post(io,[this,item,source,observed,done,result]() mutable {
                 saving.erase(item.id);
                 --state.preparing;
-                if (exportFile) {
-                    update(state,{},false);
-                    done(ok);
-                    return;
+                if (result.status=="saved" || result.status=="reloaded") {
+                    auto row = std::ranges::find(state.items,item.id,&Item::id);
+                    if (row!=state.items.end() && local.at(item.id)==source) {
+                        *row = item;
+                        local[item.id] = std::make_shared<Local>();
+                        local[item.id]->stamp = observed;
+                        if (stamp(item.path)!=observed) checkSource(item.id);
+                        publish(QT_TRANSLATE_NOOP("Relay","已保存") " · " + item.name);
+                        done(result);
+                        return;
+                    }
+                    result = {};
                 }
-                auto row = std::ranges::find(state.items,item.id,&Item::id);
-                const bool publishEdit = ok && row!=state.items.end() && row->sha==sha;
-                if (publishEdit) {
-                    *row = item;
-                    storage[item.id] = copy;
-                    publish(QT_TRANSLATE_NOOP("Relay","已保存") " · " + item.name);
-                } else update(state,{},false);
-                done(publishEdit);
+                update(state,{},false);
+                done(result);
             });
         });
     }
@@ -1398,6 +1676,14 @@ struct Relay::Impl {
     {
         for (auto& [key,pending] : requests) if (pending->id==id) pending->timer.cancel();
         for (auto& [peer,ids] : serving) ids.erase(id);
+        if (local.erase(id)) {
+            const auto row = std::ranges::find(state.items,id,&Item::id);
+            if (row!=state.items.end()) (void)watcher.remove(watchPath(row->path));
+            if (auto it=pendingChanges.find(id); it!=pendingChanges.end()) {
+                it->second();
+                pendingChanges.erase(it);
+            }
+        }
         state.items.removeIf([&](const Item& item) { return item.id==id; });
         state.localShares.removeIf([&](const LocalShare& file) { return file.id==id; });
         owners.erase(id);
@@ -1538,8 +1824,15 @@ void Relay::note(QString text, QString title)
 
 void Relay::saveNote(QString id, QString sha, QString text, QString destination, std::function<void(bool)> done)
 {
-    riwo::post(impl->io,[p=impl.get(),id,sha,text,destination,done] {
-        p->saveNote(id,sha,text,destination,done);
+    saveText({id,sha,text,destination,{},false,!destination.isEmpty()},[done](const EditResult& result) {
+        done(result.status=="saved" || result.status=="exported");
+    });
+}
+
+void Relay::saveText(TextEdit edit, std::function<void(EditResult)> done)
+{
+    riwo::post(impl->io,[p=impl.get(),edit,done] {
+        p->saveText(edit,done);
     });
 }
 

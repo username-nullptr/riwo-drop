@@ -1,0 +1,21 @@
+# Standalone replacement for SDKs that still bundle libwebp before 1.3.2.
+cmake_minimum_required(VERSION 3.23)
+project(RiwoWebpPlugin LANGUAGES C CXX)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Gui)
+set(QT_IMAGEFORMATS_SOURCE "" CACHE PATH "Matching qtimageformats source tree")
+set(handler "${QT_IMAGEFORMATS_SOURCE}/src/plugins/imageformats/webp")
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+include(FetchContent)
+foreach(tool IN ITEMS ANIM_UTILS CWEBP DWEBP GIF2WEBP IMG2WEBP VWEBP WEBPINFO WEBPMUX EXTRAS)
+    set(WEBP_BUILD_${tool} OFF CACHE BOOL "")
+endforeach()
+FetchContent_Declare(libwebp
+    URL https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz
+    URL_HASH SHA256=e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564)
+FetchContent_MakeAvailable(libwebp)
+add_library(qwebp MODULE "${handler}/main.cpp" "${handler}/qwebphandler.cpp")
+set_target_properties(qwebp PROPERTIES AUTOMOC ON)
+target_link_libraries(qwebp PRIVATE Qt6::Gui webpdemux libwebpmux webp)

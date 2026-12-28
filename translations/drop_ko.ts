@@ -278,6 +278,10 @@
         <source>复制文本</source>
         <translation>텍스트 복사</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>원본 파일 없음</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -504,6 +508,14 @@
         <translation>일반 텍스트</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>표 보기</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>서식 보기</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>미리 보기</translation>
     </message>
@@ -560,8 +572,44 @@
         <translation>파일이 손상되었거나 지원되지 않는 형식입니다.</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>동영상 플레이어를 불러올 수 없습니다.</translation>
+        <source>无法加载播放器</source>
+        <translation>플레이어를 불러올 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>편집</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>다른 이름으로 저장</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>취소</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>원본 파일이 삭제되었습니다</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>다른 앱에서 파일을 수정했습니다</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>덮어쓰면 원본 파일을 다시 만듭니다.</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>다시 불러오면 편집 내용을 버리고 디스크에 있는 파일을 공유합니다. 덮어쓰면 디스크의 파일을 편집한 내용으로 바꿉니다.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>다시 불러오기</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>강제 저장</translation>
     </message>
 </context>
 <context>
@@ -645,6 +693,10 @@
     <message>
         <source>已保存</source>
         <translation>저장됨</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>원본 파일 변경됨</translation>
     </message>
 </context>
 <context>
@@ -1229,8 +1281,8 @@
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>동영상을 재생할 수 없습니다. 공유가 유효한지, 기기에서 이 형식을 지원하는지 확인하세요.</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>재생할 수 없습니다. 공유가 유효하고 기기에서 이 형식을 지원하는지 확인하세요.</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1337,6 +1389,14 @@
     <message>
         <source>已另存到 %1</source>
         <translation>%1에 저장됨</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>저장하지 못했습니다. 파일과 저장 경로를 확인하세요.</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>저장됨</translation>
     </message>
 </context>
 <context>

@@ -5,6 +5,8 @@
 #include <QBuffer>
 #include <QCryptographicHash>
 #include <QImageWriter>
+#include <QPdfWriter>
+#include <QPainter>
 #include <QApplication>
 #include <QClipboard>
 #include <QElapsedTimer>
@@ -1540,6 +1542,24 @@ void exercise()
     check(lanIcon()=="Network","neutral icon before selection");
     const auto status = [&] { return ui.item("networkStatus")->property("text").toString(); };
     const auto details = [&] { return ui.item("networkDetails")->property("text").toString(); };
+    const auto picture = ui.item("shareImage");
+    const auto checkShareMotion = [&](bool starting) {
+        const auto items = {ui.item("networkStatus"),ui.item("networkDetails"),ui.item("dropHint"),picture};
+        const auto fading = [&](bool qr) {
+            return picture->property("qr").toBool()==qr && picture->scale()<1 &&
+                   std::ranges::all_of(items,[](auto item) { return item->opacity()>0 && item->opacity()<1; });
+        };
+        check(QTest::qWaitFor([&] { return fading(!starting); },500),
+              "old sharing status, hint and artwork fade out together");
+        check(!picture->property("canZoom").toBool(),"outgoing QR cannot be opened");
+        check(QTest::qWaitFor([&] { return fading(starting) && picture->opacity()>.5; },500),
+              "new sharing status, hint and artwork fade in together");
+        ui.shot(starting ? "qml-sharing-start" : "qml-sharing-stop");
+        check(QTest::qWaitFor([&] {
+            return picture->scale()==1 && picture->property("canZoom").toBool()==starting &&
+                   std::ranges::all_of(items,[](auto item) { return item->opacity()==1; });
+        },500),"sharing transition settles");
+    };
     const auto controls = ui.item("sharingControls");
     check(status()=="分享已停止" && details().contains("3 个可用地址") &&
           ui.item("power")->parentItem()==controls && controls->isAncestorOf(ui.item("duration")),
@@ -1575,7 +1595,8 @@ void exercise()
     ui.click("address1");
     check(QTest::qWaitFor([&]{ return lanIcon()=="Wifi" && ui.link().startsWith("http://127.0.0.3:"); }),
           "wireless adapter icon");
-    ui.settle("qml-network-wifi");
+    checkShareMotion(true);
+    ui.shot("qml-network-wifi");
     check(!ui.find("scanAddress") && status().contains("App 分享中 · 3 个地址") && details().contains("Wi-Fi") && details().contains("127.0.0.3:") &&
           !details().contains("/s/") && ui.item("power")->property("text")=="停止分享",
           "show the bound Wi-Fi endpoint without the sharing token");
@@ -1705,6 +1726,7 @@ void exercise()
     check(qAbs(ui.item("tabMarker")->width()-ui.item("tab2")->width())<1,"animated underline");
     ui.click("power");
     check(QTest::qWaitFor([&] {return ui.link().isEmpty();}),"stopped");
+    checkShareMotion(false);
     check(!c.session()["uploads"].toBool(),"reset uploads");
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
     check(!prefs.contains("share/address"),"manual stop cancels startup sharing");
@@ -1718,6 +1740,9 @@ void exercise()
           !ui.item("renew")->isEnabled() && !ui.item("previewShare")->isEnabled() &&
           ui.item("power")->property("text")=="停止分享","lost LAN hides links but still allows stopping");
     ui.settle("qml-sharing-disconnected");
+    check(picture->opacity()==1 && !picture->property("qr").toBool() &&
+          ui.item("dropHint")->opacity()==1 && ui.item("dropHint")->property("text")=="其他 App 仍可下载文件",
+          "an interrupted start settles on the disconnected state");
     auto replacement = first;
     replacement.id = "different-ethernet";
     adapters.append(replacement);
@@ -1729,9 +1754,10 @@ void exercise()
     check(QTest::qWaitFor([&]{ return ui.link()==beforeUnplug; }) && ui.item("copyLink")->isEnabled(),
           "same interface restored in a different order");
     adapters[1].address.setIp(QHostAddress("127.0.0.5"));
-    check(QTest::qWaitFor([&]{ return QUrl(ui.link()).host()=="127.0.0.5"; }) &&
-          QUrl(ui.link()).path()==QUrl(beforeUnplug).path() &&
-          ui.item("shareImage")->property("source").toUrl().path(QUrl::FullyDecoded)=="/qr/"+ui.link(),
+    check(QTest::qWaitFor([&]{
+        return QUrl(ui.link()).host()=="127.0.0.5" &&
+               picture->property("source").toUrl().path(QUrl::FullyDecoded)=="/qr/"+ui.link();
+    }) && QUrl(ui.link()).path()==QUrl(beforeUnplug).path(),
           "same adapter with a new DHCP lease updates the QR");
     adapters[1] = first;
     check(QTest::qWaitFor([&]{ return ui.link()==beforeUnplug; }),"DHCP address restored");
@@ -2278,7 +2304,6 @@ void filePreview(const QString& folder)
     check(file.open(QIODevice::WriteOnly) && file.write(text.toUtf8())>0,"write preview text");
     file.close();
     share(file.fileName());
-    check(file.remove(),"remove original after sharing");
     ui.click("more0_0");
     ui.settle("qml-preview-menu");
     ui.click("previewFile");
@@ -2295,7 +2320,7 @@ void filePreview(const QString& folder)
     };
     auto formatted = ui.item("renderedText");
     check(body->isVisible() && body->property("readOnly").toBool() && body->property("text")==text,
-          "immutable snapshot displayed as selectable plain text");
+          "shared file displayed as selectable plain text");
     check(modes->isVisible() && modes->property("currentIndex")==0 && !formatted->isVisible(),
           "Markdown opens in source mode");
     ui.shot("qml-preview-text");
@@ -2314,7 +2339,7 @@ void filePreview(const QString& folder)
     check(rendered() && !body->isVisible() &&
           document->firstBlock().blockFormat().headingLevel()==1 &&
           document->find("纯文本").charFormat().fontWeight()==QFont::Bold &&
-          document->toPlainText().contains("<b>plain text</b>"),"render Markdown from the original snapshot");
+          document->toPlainText().contains("<b>plain text</b>"),"render Markdown from the original file");
     ui.shot("qml-preview-markdown");
     if (QGuiApplication::platformName()=="offscreen") {
         ui.click("copyPreview");
@@ -2840,6 +2865,146 @@ void filePreview(const QString& folder)
     check(!ui.warnings,"file preview QML warnings");
 }
 
+void previewFormats(const QString& folder)
+{
+    Desktop ui(simulatedLan());
+    auto& c = ui.controller;
+    auto sheet = ui.window->findChild<QObject*>("previewSheet");
+    auto open = [&](QString path, QString kind) {
+        const auto count = c.shared().size();
+        c.addFiles({QUrl::fromLocalFile(path)});
+        check(QTest::qWaitFor([&]{return c.shared().size()==count+1;}),"format share");
+        QTest::qWait(animationWait);
+        QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
+                           ui.item("fileRow0_0")->mapToScene({85,30}).toPoint());
+        if (!QTest::qWaitFor([&]{return sheet->property("opened").toBool() && sheet->property("kind")==kind;})) {
+            qWarning() << path << sheet->property("kind") << c.shared().first();
+            check(false,"preview kind");
+        }
+    };
+    auto close = [&] {
+        ui.click("closePreview");
+        check(QTest::qWaitFor([&]{return !sheet->property("visible").toBool();}),"format preview closed");
+    };
+    auto write = [&](QString name, const QByteArray& data) {
+        QFile file(folder+"/"+name);
+        check(file.open(QIODevice::WriteOnly) && file.write(data)==data.size(),"format fixture");
+        return file.fileName();
+    };
+    auto provider = static_cast<QQuickImageProvider*>(ui.engine.imageProvider("preview"));
+    auto pixels = [&] { return provider->requestImage({},nullptr,{}); };
+    for (const auto format : {"webp","tiff"}) {
+        const auto path = folder+"/image."+format;
+        QImage sample(80,60,QImage::Format_RGB32);
+        sample.fill(Qt::blue);
+        check(sample.save(path,format),"write image through plugin");
+        open(path,"image");
+        check(pixels().size()==sample.size() && pixels().pixelColor(20,20).blue()>230,"decoded image");
+        close();
+    }
+    const auto path = folder+"/pages.bin";
+    {
+        QPdfWriter doc(path);
+        QPainter painter(&doc);
+        painter.fillRect(painter.viewport(),Qt::red);
+        check(doc.newPage(),"new PDF page");
+        painter.fillRect(painter.viewport(),Qt::blue);
+    }
+    open(path,"pdf");
+    auto center = [&] { auto image=pixels(); return image.pixelColor(image.rect().center()); };
+    check(sheet->property("pageCount")==2 && center().red()>240,"first PDF page");
+    ui.click("previewNext");
+    check(QTest::qWaitFor([&]{return sheet->property("pageIndex")==1;}) && center().blue()>240,"next PDF page");
+    ui.click("zoomIn");
+    const auto zoom = ui.item("imageCanvas")->property("zoom").toReal();
+    check(zoom>0,"page zoom");
+    ui.click("pdfPageNumber");
+    QTest::keyClick(ui.window,Qt::Key_A,Qt::ControlModifier);
+    QTest::keyClick(ui.window,Qt::Key_1);
+    QTest::keyClick(ui.window,Qt::Key_Return);
+    check(QTest::qWaitFor([&]{return sheet->property("pageIndex")==0;}) && center().red()>240,"jump to PDF page");
+    close();
+    open(write("bad.pdf","%PDF-1.5\ninvalid"),"unsupported");
+    close();
+    auto structured = [&](QString name,QByteArray data,bool valid) {
+        open(write(name,data),"text");
+        check(ui.item("previewModes")->isVisible(),"data modes");
+        const auto raw = ui.item("previewText")->property("text");
+        ui.click("previewRenderedTab");
+        check(QTest::qWaitFor([&]{return sheet->property("renderStatus")==(valid ? "document" : "limited");}),
+              "structured preview or source fallback");
+        if (valid) {
+            check(!pixels().isNull() && !ui.item("previewNext")->isVisible(),"rendered pixels");
+            ui.settle("qml-formats-"+name);
+            ui.click("previewSourceTab");
+        }
+        check(ui.item("previewText")->isVisible() && ui.item("previewText")->property("text")==raw,
+              "structured preview keeps source");
+        if (valid && data.size()<1024) {
+            ui.click("editText");
+            auto body = ui.item("previewText");
+            check(QTest::qWaitFor([&] { return !body->property("readOnly").toBool(); }) &&
+                  body->property("text")==raw && !ui.item("previewModes")->isVisible(),"edit structured source");
+            const auto old = c.shared().first().toMap();
+            const auto title = ui.item("previewTitle");
+            check(title->property("text")==name,"clean file title");
+            body->setProperty("text",raw.toString()+" ");
+            check(title->property("text")==name+" *","dirty marker follows file name");
+            body->setProperty("text",raw);
+            check(title->property("text")==name,"undo clears marker");
+            body->setProperty("text",raw.toString()+" ");
+            if (name=="sample.json") {
+                write(name,"external change");
+                check(QTest::qWaitFor([&] { return ui.find("overwriteText") && ui.item("overwriteText")->isVisible(); }) &&
+                      ui.item("reloadText")->isVisible() && ui.item("overwriteText")->property("text")=="强制保存",
+                      "external edit prompts before saving");
+                QTest::qWait(animationWait);
+                ui.click("overwriteText");
+            } else QTest::keyClick(ui.window,Qt::Key_S,Qt::ControlModifier);
+            check(QTest::qWaitFor([&] { return !sheet->property("visible").toBool(); }),"save structured file");
+            QFile updated(folder+"/"+name);
+            const auto now = c.shared().first().toMap();
+            check(now["id"]==old["id"] && now["sha"]!=old["sha"] && updated.open(QIODevice::ReadOnly) &&
+                  updated.readAll()==data+" ","edited file preserves source bytes and updates the share");
+        } else close();
+    };
+    structured("sample.csv","name,value\r\n\"a,b\",\"one\n\"\"two\"\"\"\r\n<test>,3",true);
+    structured("sample.tsv","name\tvalue\nA\t42",true);
+    structured("sample.json","{\"id\":9007199254740993,\"data\":[false,true,null]}",true);
+    structured("records.jsonl","{\"first\":1}\n{\"last\":2}\n",true);
+    structured("sample.ndjson","{\"line\":1}\n",true);
+    const auto changed = write("reload.txt","first");
+    open(changed,"text");
+    ui.click("editText");
+    check(QTest::qWaitFor([&] {return !ui.item("previewText")->property("readOnly").toBool();}),"text editor");
+    ui.item("previewText")->setProperty("text","draft");
+    write("reload.txt","other");
+    check(QTest::qWaitFor([&] {return ui.find("reloadText") && ui.item("reloadText")->isVisible();}),"same-size conflict");
+    QTest::qWait(animationWait);
+    ui.click("reloadText");
+    check(QTest::qWaitFor([&] {return ui.item("previewText")->property("text")=="other";}) &&
+          ui.item("previewTitle")->property("text")=="reload.txt","reload discards draft and marker");
+    QTest::qWait(animationWait);
+    close();
+    structured("split.json",QByteArray(135000,' ')+"[1,2,3]",true);
+    structured("broken.json","{",false);
+    structured("broken.csv","a,b\n1,\"unterminated",false);
+    // Eight seconds of silence. Seeking must finish without any video frames.
+    auto wav = QByteArray::fromHex("5249464624f4010057415645666d74201000000001000100401f0000803e0000020010006461746100f40100");
+    wav += QByteArray(128000,'\0');
+    open(write("sound.wav",wav),"audio");
+    auto player = ui.engine.findChild<drop::VideoPlayback*>();
+    check(QTest::qWaitFor([&]{return player->hasAudio() && player->seekable() && player->playing();}),
+          "audio starts");
+    ui.settle("qml-formats-audio");
+    player->seek(4000);
+    check(QTest::qWaitFor([&]{return !player->seeking() && player->position()>=3900;},2500),"audio-only seek");
+    ui.click("videoToggle");
+    check(QTest::qWaitFor([&]{return player->paused();}),"pause audio");
+    close();
+    check(!player->videoSink() && !ui.warnings,"audio closes cleanly");
+}
+
 void videoPreview(const QString& folder, const QString& fixture)
 {
     Desktop ui(simulatedLan());
@@ -2853,11 +3018,11 @@ void videoPreview(const QString& folder, const QString& fixture)
           clip.resize(32*1024*1024+1024),"large video fixture");
     clip.close();
     c.addFiles({QUrl::fromLocalFile(path)});
-    check(QTest::qWaitFor([&]{return c.shared().size()==1;}),"video snapshot");
+    check(QTest::qWaitFor([&]{return c.shared().size()==1;}),"video prepared");
     const auto row = c.shared().first().toMap();
     check(row["videoType"]=="video/mp4" && !row["textFile"].toBool(),"video classification");
     const auto bytes = clip.size();
-    check(clip.remove(),"remove original video");
+    check(c.previewSource(row["id"].toString(),{}).file.path==path,"video uses the original file directly");
     QTest::qWait(animationWait);
     auto player = ui.engine.findChild<drop::VideoPlayback*>();
     check(player,"video controller");
@@ -2888,7 +3053,7 @@ void videoPreview(const QString& folder, const QString& fixture)
     };
     QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
                        ui.item("fileRow0_0")->mapToScene({85,30}).toPoint());
-    check(open().isLocalFile() && ui.link().isEmpty(),"play snapshot offline");
+    check(open().isLocalFile() && ui.link().isEmpty(),"play original offline");
     auto resume = ui.item("videoResume");
     auto screen = ui.item("videoOutput");
     auto showsBlue = [&] {
@@ -3000,7 +3165,9 @@ void videoPreview(const QString& folder, const QString& fixture)
     stalled.close();
     check(QTest::qWaitFor([&]{return !released.isEmpty();},6000),"stalled decoder released in background");
     c.downloads.setAvailable({remote});
-    c.downloads.setDefaultFolder(QUrl::fromLocalFile(folder));
+    const auto received = folder+"/received";
+    check(QDir().mkpath(received),"separate video download folder");
+    c.downloads.setDefaultFolder(QUrl::fromLocalFile(received));
     c.downloads.start(remote.key());
     check(QTest::qWaitFor([&]{return c.downloads.finished().size()==1;},8000),"download video");
     c.power();
@@ -3009,7 +3176,7 @@ void videoPreview(const QString& folder, const QString& fixture)
     QTest::qWait(animationWait);
     QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
                        ui.item("fileRow3_0")->mapToScene({85,30}).toPoint());
-    check(open().toLocalFile()==path && ui.link().isEmpty(),"play downloaded video offline");
+    check(open().toLocalFile()==received+"/colors.mp4" && ui.link().isEmpty(),"play downloaded video offline");
     close();
     check(!ui.warnings,"video QML warnings");
 }
@@ -3098,6 +3265,15 @@ void nearby(const QString& folder)
     const auto savedPath = QDir::toNativeSeparators(copy.fileName());
     check(ui.item("savedPath1_0")->isVisible() && ui.item("savedPath1_0")->property("text")==savedPath,
           "external share shows downloaded path");
+    ui.click("more1_0");
+    QTest::qWait(animationWait);
+    ui.click("previewFile");
+    check(QTest::qWaitFor([&] { return ui.item("previewText")->property("text")=="same machine"; }) &&
+          ui.item("previewText")->property("readOnly").toBool() && !ui.item("editText")->isVisible(),
+          "downloaded external text remains read-only");
+    QTest::qWait(animationWait);
+    ui.click("closePreview");
+    QTest::qWait(animationWait);
     auto decide = [&](const char* action,bool batch = false,bool apply = false) {
         auto dialog = ui.window->findChild<QObject*>("downloadConflict");
         check(dialog && QTest::qWaitFor([&]{ return dialog->property("opened").toBool(); }),
@@ -3238,6 +3414,10 @@ try {
     }
     if (app.arguments().contains("--preview")) {
         filePreview(config.path());
+        return 0;
+    }
+    if (app.arguments().contains("--formats")) {
+        previewFormats(config.path());
         return 0;
     }
     if (app.arguments().contains("--video")) {

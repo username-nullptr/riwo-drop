@@ -554,6 +554,10 @@ Downloads::Downloads()
         if (!record.contains("imageFile")) record["imageFile"] = hasImageSuffix(info.fileName());
         if (!record.contains("videoType") && !record["textFile"].toBool() && !record["imageFile"].toBool())
             record["videoType"] = videoTypeForName(info.fileName());
+        if (!record["textFile"].toBool() && !record["imageFile"].toBool() && record["videoType"].toString().isEmpty()) {
+            if (!record.contains("audioType")) record["audioType"] = audioTypeForName(info.fileName());
+            if (!record.contains("pdfFile")) record["pdfFile"] = info.suffix().toLower()=="pdf";
+        }
         record["recordId"] = QString::number(++lastRecordId);
         records.append(record);
     }
@@ -669,6 +673,8 @@ Remote Downloads::previewSource(const QString& key, const QString& savedPath) co
             file.textFile = row["textFile"].toBool();
             file.imageFile = row["imageFile"].toBool();
             file.videoType = row["videoType"].toString();
+            file.audioType = row["audioType"].toString();
+            file.pdfFile = row["pdfFile"].toBool();
             Remote source{file};
             if (row.contains("modified")) source.savedModified = row["modified"].toLongLong();
             return source;
@@ -694,7 +700,7 @@ QVariantMap Downloads::row(const Remote& remote) const
     const bool pending = task!=queue.end();
     return {{"key",key},{"name",file.name},{"bytes",file.bytes},{"sha",file.sha},{"size",formatSize(file.bytes)},
         {"note",file.note},{"completeNote",file.completeNote()},{"textFile",file.textFile},{"imageFile",file.imageFile},
-        {"videoType",file.videoType},
+        {"videoType",file.videoType},{"audioType",file.audioType},{"pdfFile",file.pdfFile},
         {"source",file.source},{"path",path},{"recordId",recordId},{"running",pending},{"failed",failures.contains(key)},
         {"waiting",pending && (task->offline || task->retryAt>Clock::now())},
         {"conflict",pending && task->conflictId!=0},{"position",pending ? task->position : 0},

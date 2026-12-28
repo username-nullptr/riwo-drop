@@ -45,7 +45,7 @@ Card {
     function canDownload(file, repeatNotes = true) {
         return !file.running && (!file.path || (repeatNotes && !!file.note))
     }
-    function canPreview(file) { return !!(file.note || file.textFile || file.imageFile || file.videoType) }
+    function canPreview(file) { return !file.missing && !!(file.note || file.textFile || file.imageFile || file.videoType || file.audioType || file.pdfFile) }
     // Qt 6.5 keeps one tooltip per window. Its anchor can disappear with its delegate.
     Component.onCompleted: {
         const tip = pane.ToolTip.toolTip
@@ -608,7 +608,7 @@ Card {
                                 UiText {
                                     Layout.fillWidth: true; elide: Text.ElideMiddle
                                     color: Theme.muted; font.pixelSize: 12
-                                    text: (row.restoring ? qsTr("正在处理文件…") : row.modelData.size)+"   ·   "+(page.index===0 ?
+                                    text: (row.restoring ? qsTr("正在处理文件…") : row.modelData.missing ? qsTr("找不到源文件") : row.modelData.size)+"   ·   "+(page.index===0 ?
                                         (row.note ? row.modelData.name : row.modelData.path) : row.modelData.source || "")
                                     HoverHandler { id: sourceHover }
                                     ToolTip.visible: sourceHover.hovered && truncated && !preview.visible && !actions.visible
@@ -663,7 +663,7 @@ Card {
                             }
                             AppButton {
                                 objectName: "noteAction"+page.index+"_"+row.index
-                                visible: !page.selecting && (row.note || !!row.modelData.textFile)
+                                visible: !page.selecting && !row.modelData.missing && (row.note || !!row.modelData.textFile)
                                 glyph: "Copy"
                                 tip: row.note ? qsTr("复制便签") : qsTr("复制文本")
                                 iconTint: Theme.activeIcon
@@ -729,6 +729,7 @@ Card {
             }
         }
     }
+    readonly property bool unsaved: preview.dirty
     PreviewSheet { id: preview }
     component FileOption: ListOption {
         // Popup children are effectively invisible before open(). Measure the
@@ -790,7 +791,7 @@ Card {
             }
             FileOption {
                 objectName: "saveCopy"
-                offered: actions.file.note ? actions.local : actions.completed
+                offered: actions.file.note ? actions.local && !actions.file.missing : actions.completed
                 text: qsTr("另存为")
                 onClicked: { actions.close(); pane.save(actions.file) }
             }

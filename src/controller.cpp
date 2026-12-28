@@ -745,6 +745,26 @@ void Controller::note(const QString& value)
     relay.note(value,tr("便签"));
 }
 
+void Controller::saveText(TextEdit edit, const QUrl& destination)
+{
+    const auto id = edit.id;
+    if (!destination.isEmpty() && !destination.isLocalFile()) {
+        Q_EMIT textSaved(id,"failed",{});
+        Q_EMIT notice(tr("保存失败，请检查文件和目标路径"),true);
+        return;
+    }
+    const auto path = destination.toLocalFile();
+    edit.destination = path;
+    relay.saveText(std::move(edit),[this,id,path](EditResult result) {
+        QMetaObject::invokeMethod(this,[this,id,path,result] {
+            Q_EMIT textSaved(id,result.status,result.sha);
+            if (result.status=="failed") Q_EMIT notice(tr("保存失败，请检查文件和目标路径"),true);
+            if (result.status=="exported") Q_EMIT notice(tr("已另存到 %1").arg(path),false);
+            if (result.status=="saved") Q_EMIT notice(tr("已保存"),false);
+        },Qt::QueuedConnection);
+    });
+}
+
 void Controller::saveNote(const QString& id, const QString& sha, const QString& text, const QUrl& destination)
 {
     const auto path = destination.toLocalFile();
@@ -774,14 +794,8 @@ void Controller::remove(const QString& id)
 
 Remote Controller::previewSource(const QString& key, const QString& savedPath) const
 {
-    // Local IDs have no '/' separator. Use the published snapshot even if the
-    // original has changed or sharing has since been switched off.
     for (const auto& item : state.items) {
-        if (item.id==key && !item.snapshot.isEmpty()) {
-            Remote source{item};
-            source.file.path = item.snapshot;
-            return source;
-        }
+        if (item.id==key && !item.path.isEmpty() && !item.missing) return Remote{item};
     }
     return downloads.previewSource(key,savedPath);
 }
@@ -827,9 +841,10 @@ void Controller::refreshShares()
     for (const auto& file : std::as_const(state.localShares)) {
         if (auto item = ready.value(file.id); item && !removing.contains(file.id)) {
             outgoing.append(QVariantMap{{"id",file.id},{"name",item->name},{"sha",item->sha},
-                {"size",formatSize(item->bytes)},{"path",file.path},{"restoring",false},
+                {"size",formatSize(item->bytes)},{"path",file.path},{"restoring",false},{"missing",item->missing},
                 {"note",item->note},{"completeNote",item->completeNote()},{"textFile",item->textFile},
-                {"imageFile",item->imageFile},{"videoType",item->videoType}});
+                {"imageFile",item->imageFile},{"videoType",item->videoType},
+                {"audioType",item->audioType},{"pdfFile",item->pdfFile}});
         } else {
             auto name = QFileInfo(file.path).fileName();
             if (name.startsWith(file.id+"-")) name.remove(0,file.id.size()+1);
@@ -885,6 +900,7 @@ void Controller::merge(CatalogChange change)
         external.append(QJsonObject{{"id",file.id},{"host",remote.host},{"source",file.source},
             {"name",file.name},{"size",file.bytes},{"sha256",file.sha},{"note",file.note},
             {"textFile",file.textFile},{"imageFile",file.imageFile},{"videoType",file.videoType},
+            {"audioType",file.audioType},{"pdfFile",file.pdfFile},
             {"onDemand",file.onDemand},{"url",remote.base.toString()+"/get/"+file.id}});
     }
     downloads.setAvailable(std::move(list),change);

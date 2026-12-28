@@ -26,7 +26,7 @@ ApplicationWindow {
     property bool trayAvailable: false
     readonly property real cornerRadius: visibility === Window.Maximized || visibility === Window.FullScreen
                                          ? Theme.windowRadius * resizeMotion.progress : Theme.windowRadius
-    readonly property bool needsConfirmation: session.confirmQuit || (downloads.progress.busy || downloads.progress.waiting)
+    readonly property bool needsConfirmation: filePane.unsaved || session.confirmQuit || (downloads.progress.busy || downloads.progress.waiting)
     property int tab: 0
     readonly property var session: bridge.session
 
@@ -255,6 +255,7 @@ ApplicationWindow {
         }
         restoreFromTray()
         confirm(qsTr("退出 Riwo Drop"),
+            (filePane.unsaved ? qsTranslate("PreviewSheet","放弃未保存的修改？")+"\n\n" : "") +
             ((downloads.progress.busy || downloads.progress.waiting) ? qsTr("未完成的下载将暂停。重新选择相同的文件和目录即可续传。")+"\n\n" : "")
             + (session.confirmQuit ? qsTr("仍有文件正在处理，退出会中断操作。确定退出吗？") : qsTr("确定退出吗？")),
             qsTr("退出"), root.exitNow)
@@ -351,6 +352,7 @@ ApplicationWindow {
                         onWriteNote: noteDialog.begin()
                     }
                     FilePane {
+                        id: filePane
                         Layout.fillWidth: true; Layout.fillHeight: true
                         tab: root.tab
                         shortcutsEnabled: !root.transitioning && !top.menuOpen && !conflictDialog.visible &&

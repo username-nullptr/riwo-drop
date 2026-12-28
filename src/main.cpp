@@ -4,6 +4,7 @@
 #include "traymenu.h"
 #include <QApplication>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QLibraryInfo>
 #include <QMediaPlayer>
 #include <QQmlApplicationEngine>
@@ -36,6 +37,13 @@ static int checkRuntime()
     if (!QSslSocket::supportsSsl()) return 5;
     QTranslator qt;
     if (!qt.load("qt_zh_CN",QLibraryInfo::path(QLibraryInfo::TranslationsPath))) return 6;
+    const auto formats = QImageReader::supportedImageFormats();
+    for (auto format : {"webp","tiff","pdf"}) {
+        if (!formats.contains(format)) {
+            qWarning() << "Missing preview format" << format;
+            return 7;
+        }
+    }
     return 0;
 }
 

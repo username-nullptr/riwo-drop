@@ -22,6 +22,7 @@ bool hasImageSuffix(const QString& name);
 bool hasTextSuffix(const QString& name);
 QString markupType(const QString& name);
 QString videoTypeForName(const QString& name);
+QString audioTypeForName(const QString& name);
 
 // Only notes carry a bounded UTF-8 excerpt in the file list.
 inline constexpr qsizetype noteLimit = 192;
@@ -32,12 +33,15 @@ struct Item {
     qint64 bytes = 0;
     QString path;    // Only set for desktop shares. Never serialized to the network.
     QString source;  // Public browser label, empty for desktop shares.
-    QString snapshot; // Private, immutable copy for local preview while shared.
     QString note;
     bool textFile = false;
     bool imageFile = false;
     QString videoType; // Empty for non-video files.
     bool onDemand = false; // Browser holds the file and serves requested ranges.
+    QString audioType;
+    bool pdfFile = false;
+    bool missing = false; // Local source was removed while shared.
+    QString playbackType() const { return audioType.isEmpty() ? videoType : audioType; }
     bool completeNote() const { return !note.isEmpty() && note.toUtf8().size()==bytes; }
     bool operator==(const Item&) const = default;
 };
@@ -83,6 +87,20 @@ struct State {
 // Updates originate on one I/O thread. Post a copy to the GUI event loop.
 using Observer = std::function<void(const State&, QString message, bool error)>;
 
+struct TextEdit {
+    QString id, sha, text, destination;
+    QString expected; // Disk digest confirmed in the conflict dialog, or "missing".
+    bool reload = false;
+    bool copyNote = false;
+    // The editor retains the original format even if another program replaces the file.
+    QString original;
+    QByteArray prefix;
+};
+struct EditResult {
+    QString status = "failed";
+    QString sha;
+};
+
 class Relay {
 public:
     explicit Relay(Observer observer);
@@ -103,6 +121,7 @@ public:
     void share(QString path);
     void note(QString text, QString title = "便签");
     void saveNote(QString id, QString sha, QString text, QString destination, std::function<void(bool)> done);
+    void saveText(TextEdit edit, std::function<void(EditResult)> done);
     void remove(QString id);
 private:
     struct Impl;

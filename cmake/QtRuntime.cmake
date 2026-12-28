@@ -3,11 +3,13 @@ if(POLICY CMP0177)
 endif()
 
 # Keep the deployed set explicit. Qt 6.5.2 prefers FFmpeg when available.
-set(qt_modules Core Gui Network OpenGL WebSockets Svg Widgets Multimedia MultimediaQuick
+set(qt_modules Core Gui Network OpenGL WebSockets Svg Pdf Widgets Multimedia MultimediaQuick
     Qml QmlModels QmlWorkerScript Quick QuickControls2 QuickControls2Impl QuickTemplates2
     QuickLayouts QuickDialogs2 QuickDialogs2QuickImpl QuickDialogs2Utils QuickShapes QuickEffects)
 set(qt_plugins platforms/qoffscreen imageformats/qgif imageformats/qico imageformats/qjpeg
-    imageformats/qsvg iconengines/qsvgicon tls/qcertonlybackend tls/qopensslbackend)
+    imageformats/qsvg imageformats/qtiff imageformats/qpdf
+    iconengines/qsvgicon tls/qcertonlybackend tls/qopensslbackend)
+set(RIWODROP_WEBP_PLUGIN "" CACHE FILEPATH "Replacement qwebp built with a patched libwebp (see cmake/webp)")
 set(qt_plugin_dir "plugins")
 set(qt_lib "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS}")
 set(qt_qml "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
@@ -52,6 +54,15 @@ else()
     endforeach()
 endif()
 
+if(RIWODROP_WEBP_PLUGIN)
+    install(FILES "${RIWODROP_WEBP_PLUGIN}" DESTINATION "${drop_dir}/${qt_plugin_dir}/imageformats"
+        RENAME "${CMAKE_SHARED_MODULE_PREFIX}qwebp${CMAKE_SHARED_MODULE_SUFFIX}")
+else()
+    if(Qt6_VERSION VERSION_LESS 6.5.3)
+        message(WARNING "Check the SDK qwebp for CVE-2023-4863 before deployment. See RIWODROP_WEBP_PLUGIN.")
+    endif()
+    list(APPEND qt_plugins imageformats/qwebp)
+endif()
 foreach(plugin IN LISTS qt_plugins)
     get_filename_component(group "${plugin}" DIRECTORY)
     get_filename_component(name "${plugin}" NAME)

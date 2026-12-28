@@ -22,12 +22,16 @@ public:
                const QColor& color, QRect view, qreal scale);
     void animate(std::shared_ptr<QFile> input, QSize size);
     void nextFrame();
+    void openPdf(std::shared_ptr<QFile> input);
+    void pdfPage(int index);
 Q_SIGNALS:
+    void pdfRendered(int index, int pages, QImage image);
     void gifFrame(int index, QImage image, int delay);
     void painted(QString status, QImage pixels = {}, QSize extent = {}, QRect area = {});
 private:
     std::unique_ptr<OfflineDocument> document;
-    std::shared_ptr<QFile> gif;
+    std::shared_ptr<QFile> inputFile;
+    int pageCount = 0;
     QSize gifSize;
     std::unique_ptr<QImageReader> reader;
     int loops = 0;

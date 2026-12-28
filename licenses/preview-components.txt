@@ -1,0 +1,23 @@
+Riwo Drop preview components
+
+PDF.js 5.4.624 (Apache-2.0, see pdfjs.txt)
+https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-5.4.624.tgz
+The web receiver uses pdf.min.mjs and pdf.worker.min.mjs from
+the legacy/build directory of the distribution.
+
+TIFF web decoder (MIT, see tiff-js.txt)
+https://github.com/image-js/tiff/tree/v7.1.3
+https://github.com/image-js/iobuffer
+https://github.com/101arrowz/fflate
+The tiff.min.mjs bundle contains tiff 7.1.3, iobuffer 6.0.1 and fflate
+0.8.2. To reproduce it with these versions installed, run esbuild
+0.25.12 on node_modules/tiff/lib/index.js with --bundle --format=esm
+--minify --outfile=tiff.min.mjs.
+
+Qt PDF uses PDFium (see PDFium.txt).
+The desktop image plugins use libtiff and libwebp (see libtiff.txt
+and libwebp.txt). The Qt 6.5.2 sources are available at
+https://download.qt.io/archive/qt/6.5/6.5.2/submodules/
+The optional replacement qwebp plugin builds the Qt handler from
+qtimageformats/src/plugins/imageformats/webp against libwebp 1.6.0.
+https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz

@@ -279,6 +279,10 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <source>复制文本</source>
         <translation>Metni kopyala</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>Kaynak dosya bulunamadı</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -505,6 +509,14 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Düz metin</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>Tablo</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>Biçimlendirilmiş</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>Önizleme</translation>
     </message>
@@ -561,8 +573,44 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Dosya bozuk veya biçim desteklenmiyor</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>Video oynatıcı yüklenemedi</translation>
+        <source>无法加载播放器</source>
+        <translation>Oynatıcı yüklenemedi.</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>Düzenle</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Farklı kaydet</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>Asıl dosya silindi</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>Başka bir uygulama dosyayı değiştirdi</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>Üzerine yazıldığında asıl dosya yeniden oluşturulur.</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>Yeniden yükleme, değişikliklerinizi siler ve diskteki dosyayı paylaşır. Üzerine yazma, düzenlemelerinizi diskteki dosyaya kaydeder.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>Yeniden yükle</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>Zorla kaydet</translation>
     </message>
 </context>
 <context>
@@ -646,6 +694,10 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>已保存</source>
         <translation>Kaydedildi</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>Kaynak dosya değişti</translation>
     </message>
 </context>
 <context>
@@ -1230,8 +1282,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>Video oynatılamadı. Paylaşımı ve cihazın biçimi desteklediğini kontrol edin.</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>Dosya oynatılamıyor. Paylaşımın hâlâ etkin olduğunu ve cihazınızın bu biçimi desteklediğini kontrol edin.</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1338,6 +1390,14 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>已另存到 %1</source>
         <translation>%1 konumuna kaydedildi</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>Kaydedilemedi. Dosyayı ve hedefi kontrol edin.</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Kaydedildi</translation>
     </message>
 </context>
 <context>

@@ -100,7 +100,7 @@ struct VideoPlayback::Worker final : QObject {
         seeking.invalidate();
     }
 
-    void start(const QUrl& source, quint64 id, const std::shared_ptr<QVideoSink>& decoder)
+    void start(const QUrl& source, quint64 id, const std::shared_ptr<QVideoSink>& decoder, bool audioOnly)
     {
         stop();
         if (id!=owner.revision) return;
@@ -108,12 +108,12 @@ struct VideoPlayback::Worker final : QObject {
         if (!initialized) initialized = SUCCEEDED(CoInitializeEx(nullptr,COINIT_MULTITHREADED));
 #endif
         revision = id;
-        sink = decoder ? decoder : std::make_shared<QVideoSink>();
+        if (!audioOnly) sink = decoder ? decoder : std::make_shared<QVideoSink>();
         audio = std::make_unique<QAudioOutput>();
         audio->setVolume(.8f);
         player = std::make_unique<QMediaPlayer>();
         auto p = player.get();
-        p->setVideoSink(sink.get());
+        if (sink) p->setVideoSink(sink.get());
         p->setAudioOutput(audio.get());
         auto changed = [this] { publish(); };
         connect(p,&QMediaPlayer::durationChanged,p,changed);
@@ -124,9 +124,11 @@ struct VideoPlayback::Worker final : QObject {
         connect(p,&QMediaPlayer::seekableChanged,p,changed);
         connect(p,&QMediaPlayer::hasAudioChanged,p,changed);
         connect(p,&QMediaPlayer::errorChanged,p,changed);
-        connect(sink.get(),&QVideoSink::videoFrameChanged,p,[this](const QVideoFrame& frame) {
-            present(frame);
-        });
+        if (sink) {
+            connect(sink.get(),&QVideoSink::videoFrameChanged,p,[this](const QVideoFrame& frame) {
+                present(frame);
+            });
+        }
         p->setSource(source);
         if (id==owner.revision) p->play();
         publish();
@@ -160,7 +162,8 @@ struct VideoPlayback::Worker final : QObject {
         if (seeking.isValid()) {
             const bool atTarget = std::abs(position-target)<=500+seeking.elapsed();
             const bool paused = !player->isPlaying() && !buffering && seeking.hasExpired(1400);
-            if (atTarget && (receivedFrame || paused)) seeking.invalidate();
+            // An audio-only session has no sink, so its playback clock is the acknowledgement.
+            if (atTarget && (!sink || receivedFrame || paused)) seeking.invalidate();
         }
         const State next{.playing = player->isPlaying(),
                          .paused = player->playbackState()==QMediaPlayer::PausedState,
@@ -212,7 +215,7 @@ VideoPlayback::~VideoPlayback()
     thread.wait();
 }
 
-void VideoPlayback::open(const QUrl& source, QVideoSink* output)
+void VideoPlayback::open(const QUrl& source, QVideoSink* output, bool audioOnly)
 {
     if (!output) return;
     if (!worker) {
@@ -224,8 +227,9 @@ void VideoPlayback::open(const QUrl& source, QVideoSink* output)
     screen = output;
     const auto id = ++revision;
     update({.buffering = true},0);
-    QMetaObject::invokeMethod(worker,[w=worker,source,id,sink=sharedTextureSink(output,&thread)] {
-        w->start(source,id,sink);
+    auto sink = audioOnly ? nullptr : sharedTextureSink(output,&thread);
+    QMetaObject::invokeMethod(worker,[w=worker,source,id,sink,audioOnly] {
+        w->start(source,id,sink,audioOnly);
     },Qt::QueuedConnection);
 }
 

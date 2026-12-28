@@ -22,18 +22,22 @@ public:
     ~Preview() override;
     QImage requestImage(const QString&, QSize* size, const QSize&) override;
     Q_INVOKABLE void open(const QString& key, const QString& savedPath);
+    Q_INVOKABLE void edit(const QString& id) { read(id,{},Action::Edit); }
+    Q_INVOKABLE void saveText(const QString& id, const QString& sha, const QString& value,
+                              const QUrl& destination, const QString& expected, bool reload);
     Q_INVOKABLE void copyFile(const QString& key, const QString& savedPath);
     int frame() const { return frameNumber; }
     bool readingSection() const { return active && stream; }
     bool rendering() const { return painting; }
     Q_INVOKABLE QString fullText() const;
     Q_INVOKABLE QString page(int index) const;
-    Q_INVOKABLE void editPage(int index, const QString& value);
+    Q_INVOKABLE bool editPage(int index, const QString& value);
     Q_INVOKABLE QString markupFor(const QString& name) const;
     Q_INVOKABLE void render(const QString& type, const QFont& font, QColor color, QRect view, qreal scale);
     Q_INVOKABLE void cancelRender();
     Q_INVOKABLE void cancelRead();
     Q_INVOKABLE void advance(int direction);
+    Q_INVOKABLE void showPdfPage(int index);
     Q_INVOKABLE bool singleEditor() const { return text.size()<=128*1024 && boundaries.size()<=6; }
     Q_INVOKABLE void copyAll();
     Q_INVOKABLE void clear();
@@ -44,11 +48,12 @@ Q_SIGNALS:
     void renderingChanged();
     void sectionReady(int pages, int offset, int section, bool more, bool backwards);
     void sectionFailed();
-    void videoReady(QUrl source);
+    void mediaReady(QUrl source, bool audio);
+    void pdfPageReady(int index, int pages);
     void frameChanged();
     void renderReady(QString status, QSize extent, QRect area, int serial);
 private:
-    enum class Action { View, Copy };
+    enum class Action { View, Edit, Copy };
     void read(const QString& key, const QString& savedPath, Action action);
     Controller& controller;
     QThread* active = nullptr;
@@ -57,6 +62,7 @@ private:
     void loadSection(int index);
     void displaySection(int index);
     QString text;
+    QByteArray editPrefix;
     QImage image;
     QList<int> boundaries;
     QHash<int,QString> edits;

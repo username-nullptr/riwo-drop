@@ -128,37 +128,49 @@ Rectangle {
                 (Theme.dark ? "#ffc777" : "#94520a") : bar.stateData.running ? Theme.accent : Theme.muted
             Rectangle {
                 implicitWidth: 36; implicitHeight: 36; radius: 11
-                color: bar.stateData.running ? Theme.tint : Theme.field
+                color: bar.stateData.running ? Theme.target.tint : Theme.target.field
+                Behavior on color { Theme.Blend {} }
                 Glyph {
                     anchors.centerIn: parent
                     name: bar.networkIcon; extent: 21; tint: network.indicator
+                    Theme.FadeThrough on source {}
                 }
                 Rectangle {
                     anchors { right: parent.right; bottom: parent.bottom; margins: -2 }
                     width: 12; height: 12; radius: 6
                     border.width: 2; border.color: Theme.panel; color: network.indicator
+                    Behavior on color { Theme.Blend {} }
                 }
             }
             ColumnLayout {
-                Layout.minimumWidth: 0
+                Layout.minimumWidth: 0; Layout.preferredWidth: implicitWidth
+                Behavior on Layout.preferredWidth {
+                    NumberAnimation { id: resizeLabels; duration: Theme.fadeInMs; easing.type: Easing.OutCubic }
+                }
+                // Reveal the text as the column grows without moving an ellipsis on every frame.
+                clip: resizeLabels.running
                 spacing: 3
                 UiText {
                     id: status
                     objectName: "networkStatus"
-                    Layout.fillWidth: true; elide: Text.ElideRight
+                    Layout.fillWidth: true; elide: resizeLabels.running ? Text.ElideNone : Text.ElideRight
                     text: bar.disconnected ? qsTr("分享网络已断开") :
                           !bar.stateData.running ? qsTr("分享已停止") :
                           bar.stateData.appCount ? qsTr("App 分享中 · %1 个地址").arg(bar.stateData.appCount) :
                           qsTr("自动发现不可用")
                     font.pixelSize: 14; font.weight: Font.DemiBold
                     color: bar.stateData.running ? network.indicator : Theme.text
+                    Behavior on color { Theme.Blend {} }
+                    Theme.FadeThrough on text {}
                 }
                 UiText {
                     id: details
                     objectName: "networkDetails"
-                    Layout.fillWidth: true; elide: Text.ElideRight
+                    Layout.fillWidth: true; elide: resizeLabels.running ? Text.ElideNone : Text.ElideRight
                     text: bar.networkDetails()
                     font.pixelSize: 12; color: Theme.muted
+                    Behavior on color { Theme.Blend {} }
+                    Theme.FadeThrough on text {}
                 }
             }
             HoverHandler { id: networkHover }

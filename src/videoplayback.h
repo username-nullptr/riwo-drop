@@ -25,7 +25,7 @@ class VideoPlayback final : public QObject {
 public:
     explicit VideoPlayback(QObject* parent);
     ~VideoPlayback() override;
-    Q_INVOKABLE void open(const QUrl& source, QVideoSink* output);
+    Q_INVOKABLE void open(const QUrl& source, QVideoSink* output, bool audioOnly = false);
     Q_INVOKABLE void close();
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void resume();

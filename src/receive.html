@@ -75,6 +75,8 @@ button:disabled{opacity:.5;cursor:default;transition:none}
 #note,.note-file{--tone:var(--brand)}
 .text-file{--tone:#388ec5}
 .video-file{--tone:#dc638b}
+.audio-file{--tone:#8764c8}
+.pdf-file{--tone:#d75854}
 @supports (color:color-mix(in srgb,red,blue)){
   #choices button svg{color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,var(--panel))}
   [data-dark=true] #choices svg{color:color-mix(in srgb,var(--tone) 62%,white);background:color-mix(in srgb,var(--tone) 20%,var(--panel))}
@@ -190,15 +192,17 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
 #preview[open]{display:flex;flex-direction:column}
 #preview>.row{flex:none}
 dialog::backdrop{background:#08081999}
-#nameConflict{width:min(94vw,500px);padding:20px;border:1px solid var(--border);border-radius:18px;
+#nameConflict,#editConflict{width:min(94vw,500px);padding:20px;border:1px solid var(--border);border-radius:18px;
   background:var(--panel);color:var(--ink);font:inherit}
 #conflictPath{margin:16px 0;overflow-wrap:anywhere}
 #applyConflict{display:flex;align-items:center;gap:8px;margin-bottom:18px;font-size:14px;cursor:pointer}
 #applyToBatch{flex:none;accent-color:var(--brand);width:18px;height:18px;margin:0}
-#nameConflict .row{justify-content:flex-end;gap:8px;flex-wrap:wrap}
-#nameConflict button{padding:0 12px}
-#nameConflict button:not(:last-child){color:var(--ink);border:1px solid var(--border);background:var(--field)}
-#previewTitle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+#nameConflict .row,#editConflict .row{justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#nameConflict button,#editConflict button{padding:0 12px}
+#nameConflict button:not(:last-child),#editConflict #forceEdit{color:var(--ink);border:1px solid var(--border);background:var(--field)}
+#fileHeading{min-width:0;display:flex;gap:5px;flex:1}
+#previewTitle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#editStar{color:var(--accent);font-weight:bold}
 #previewSave{background:var(--brand);color:white}
 #previewModes{position:relative;flex:none;display:flex;align-self:center;margin-top:12px;padding:3px;
   background:var(--field);border:1px solid var(--line);border-radius:12px}
@@ -247,6 +251,12 @@ dialog::backdrop{background:#08081999}
 #previewError{color:var(--accent);overflow-wrap:anywhere}
 #previewBody.image{display:flex;height:60vh;padding:0;overflow:auto;overflow-anchor:none}
 #previewBody.video{padding:0;background:black;overflow:hidden}
+#previewBody.audio{display:flex;flex-direction:column;align-items:center;gap:18px;padding:32px 12px 18px}
+#previewBody.audio strong{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#previewBody.audio .cover{background:var(--tint);color:var(--accent);font-size:62px;text-align:center;
+  width:116px;line-height:116px;border-radius:28px}
+#previewBody audio{width:min(100%,560px)}
+#pdfNumber{width:5em;text-align:center;background:var(--field);color:var(--text);padding:6px;border:1px solid var(--border);border-radius:6px}
 #previewBody video{display:block;width:100%;height:min(60vh,65vw);height:min(60dvh,65vw);object-fit:contain}
 #videoResume{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0;
   width:clamp(48px,16vw,76px);aspect-ratio:1;border-radius:50%;border:1px solid #ffffff38;
@@ -254,9 +264,9 @@ dialog::backdrop{background:#08081999}
 #videoResume svg{width:56%;height:56%;fill:currentColor;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
 #videoResume:hover{background:#080b10a6}
 #videoResume:active{background:#080b10c0}
-#previewBody img{flex:none;margin:auto;user-select:none}
-#previewBody img.pannable{cursor:grab}
-#previewBody img.pannable:active{cursor:grabbing}
+#previewBody :is(img,canvas){flex:none;margin:auto;user-select:none}
+#previewBody .pannable{cursor:grab}
+#previewBody .pannable:active{cursor:grabbing}
 #imageTools,#previewPager{justify-content:center;margin-top:12px;flex-wrap:wrap}
 #imageScale{font-variant-numeric:tabular-nums;text-align:center;min-width:54px}
 #zoomIn,#zoomOut{font-size:20px;padding:0}
@@ -297,7 +307,7 @@ dialog::backdrop{background:#08081999}
     font-size:12px;white-space:nowrap;background:var(--ink);color:var(--panel);z-index:2}
   #preview{padding:10px 12px 12px}
   #preview>.row:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  #previewTitle{grid-area:1/1/2/-1;margin-right:44px}
+  #fileHeading{grid-area:1/1/2/-1;margin-right:44px}
   #previewClose{grid-area:1/2;justify-self:end;margin-right:-6px}
   #previewCopy{grid-area:2/1/3/-1}
   #previewSave{grid-area:2/2}
@@ -446,9 +456,17 @@ Riwo Drop <span id="status" role="status">正在连接</span>
     <button id="numberConflict" autofocus>自动编号</button>
   </div>
 </dialog>
+<dialog id="editConflict" aria-labelledby="editConflictTitle">
+  <h1 id="editConflictTitle">分享内容已更改</h1>
+  <p>重新加载会放弃当前编辑并读取最新内容。强制保存会用当前编辑覆盖分享中的版本。</p>
+  <div class="row">
+    <button id="reloadEdit" autofocus>重新加载</button>
+    <button id="forceEdit">强制保存</button>
+  </div>
+</dialog>
 <dialog id="preview" aria-labelledby="previewTitle">
   <div class="row">
-    <strong id="previewTitle"></strong>
+    <div id="fileHeading"><strong id="previewTitle"></strong><span id="editStar" hidden>*</span></div>
     <button class="quick" id="previewSave" hidden>保存</button>
     <button class="quick" id="previewCopy" hidden>复制全文</button>
     <button class="quick" id="previewClose" aria-label="关闭">✕</button>
@@ -469,6 +487,7 @@ Riwo Drop <span id="status" role="status">正在连接</span>
     <div id="previewPager" class="row" hidden>
       <span id="previewHint" role="status"></span>
       <button class="quick" id="previewPrevious">上一页</button>
+      <input type="number" min="1" id="pdfNumber" aria-label="页码" hidden>
       <span id="previewPage"></span>
       <button class="quick" id="previewNext">下一页</button>
     </div>
@@ -485,6 +504,7 @@ Riwo Drop <span id="status" role="status">正在连接</span>
 <script>/*marked*/</script>
 <script>
 const markedSource = document.currentScript?.previousElementSibling?.textContent || '';
+/*structured-preview*/
 const $ = id => document.getElementById(id);
 const base = location.pathname.replace(/\/$/, '');
 const size = n => n < 1024 ? n+' B' : n < 1048576 ? (n/1024).toFixed(1)+' KiB' : (n/1048576).toFixed(1)+' MiB';
@@ -690,7 +710,7 @@ document.addEventListener('wheel',event => {
   if (dy) view.scrollTop += dy*(mode===2 ? view.clientHeight : unit);
 },{passive:false});
 
-let previewRequest, previewRender, imageURL, activeImage, activeVideo, dirty = false, saving = false;
+let previewRequest, previewRender, imageURL, activeImage, activeVideo, checkEditConflict, dirty = false, saving = false;
 function mediaStatus(text = '') {
   const status = $('previewMediaStatus');
   status.textContent = text;
@@ -729,6 +749,10 @@ function clearPreview() {
   $('previewRendered').textContent = '';
   $('previewSourceTab').onclick = $('previewRenderedTab').onclick = null;
   dirty = false;
+  checkEditConflict = null;
+  $('editStar').hidden = true;
+  if ($('editConflict').open) $('editConflict').close();
+  $('reloadEdit').onclick = $('forceEdit').onclick = null;
   $('previewSave').hidden = true;
   $('previewSave').onclick = null;
   $('previewError').textContent = '';
@@ -736,10 +760,18 @@ function clearPreview() {
   $('previewCopy').disabled = false;
   $('previewCopy').onclick = null;
   $('previewPager').hidden = true;
+  $('pdfNumber').hidden = true;
+  $('pdfNumber').onchange = $('pdfNumber').onkeydown = null;
   $('previewPrevious').onclick = $('previewNext').onclick = null;
   if (imageURL) URL.revokeObjectURL(imageURL);
   imageURL = null;
 }
+window.addEventListener('beforeunload',event => {
+  if (dirty || saving) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
 function canClose() { return !saving && (!dirty || confirm('放弃未保存的修改？')); }
 $('previewClose').onclick = () => { if (canClose()) previewDialog.close(); };
 previewDialog.oncancel = event => { if (!canClose()) event.preventDefault(); };
@@ -798,7 +830,7 @@ function previewImage(picture,signal) {
   const view = previewBody;
   view.className = 'image';
   $('imageTools').hidden = false;
-  const width = picture.naturalWidth, height = picture.naturalHeight;
+  const width = picture.naturalWidth || picture.width, height = picture.naturalHeight || picture.height;
   let scale, drag, pannable;
   function resize(next) {
     scale = next;
@@ -854,17 +886,146 @@ function previewImage(picture,signal) {
   fit();
 }
 
+// The receiver loads decoders only from its own host, never from a peer's file URL.
+async function previewPdf(data,signal) {
+  const pdf = await import(base+'/preview/pdf.min.mjs');
+  if (signal.aborted) return;
+  pdf.GlobalWorkerOptions.workerSrc = base+'/preview/pdf.worker.min.mjs';
+  const task = pdf.getDocument({data,isEvalSupported:false,useWasm:false,useWorkerFetch:false,
+    maxImageSize:32*1024*1024,stopAtErrors:false});
+  let rendering, pageEvents;
+  signal.addEventListener('abort',() => {
+    rendering?.cancel();
+    pageEvents?.abort();
+    task.destroy().catch(() => {});
+  },{once:true});
+  const doc = await task.promise;
+  if (!signal.aborted) await pdfPages(doc,signal,task => { rendering = task; },
+    events => { pageEvents?.abort(); pageEvents = events; });
+}
+
+async function pdfPages(doc,signal,setRender,setEvents) {
+  const previous = $('previewPrevious'), next = $('previewNext'), number = $('pdfNumber');
+  let current = 0, busy = false;
+  async function show(index) {
+    if (busy || signal.aborted || index<1 || index>doc.numPages || index===current) return;
+    busy = number.disabled = previous.disabled = next.disabled = true;
+    $('previewError').textContent = '';
+    mediaStatus('正在渲染…');
+    let page;
+    try {
+      page = await doc.getPage(index);
+      if (signal.aborted) return;
+      const unit = page.getViewport({scale:1});
+      const viewport = page.getViewport({scale:2560/Math.max(unit.width,unit.height)});
+      const canvas = node('canvas');
+      canvas.width = Math.max(1,Math.round(viewport.width));
+      canvas.height = Math.max(1,Math.round(viewport.height));
+      const task = page.render({canvas,canvasContext:canvas.getContext('2d'),viewport});
+      setRender(task);
+      await task.promise;
+      if (signal.aborted) return;
+      current = index;
+      const events = new AbortController();
+      setEvents(events);
+      previewBody.textContent = '';
+      previewBody.append(canvas);
+      $('previewPager').hidden = number.hidden = doc.numPages<=1;
+      $('previewPage').textContent = '/ '+doc.numPages;
+      previewImage(canvas,events.signal);
+    } catch {
+      if (!current) throw Error();
+      if (!signal.aborted) $('previewError').textContent = '页面读取失败，可再次翻页重试';
+    } finally {
+      setRender(null);
+      page?.cleanup();
+      busy = false;
+      if (!signal.aborted) {
+        mediaStatus();
+        number.value = current;
+        number.disabled = false;
+        previous.disabled = current<=1;
+        next.disabled = current>=doc.numPages;
+      }
+    }
+  }
+  previous.onclick = () => show(current-1);
+  next.onclick = () => show(current+1);
+  number.max = doc.numPages;
+  number.onchange = () => {
+    const index = Number(number.value);
+    number.value = current;
+    if (Number.isInteger(index)) return show(index);
+  };
+  number.onkeydown = event => { if (event.key==='Enter') number.blur(); };
+  await show(1);
+}
+
+// Decode only the first TIFF image. Keep expensive decompression off the UI thread.
+function tiffPixels(decode,bytes) {
+  const [meta] = decode(bytes,{pages:[0],ignoreImageData:true});
+  const {width,height,components,bitsPerSample:bits,type} = meta;
+  if (!(width>0 && height>0 && width<=16384 && height<=16384 && width*height<=16*1024*1024) ||
+      ![1,8,16,32].includes(bits) || !(type===2 ? [3,4] : [1,2]).includes(components) ||
+      ![0,1,2].includes(type)) throw RangeError();
+  const [{data}] = decode(bytes,{pages:[0]});
+  const rgba = new Uint8ClampedArray(width*height*4);
+  const factor = bits===32 ? 255 : 255/(2**bits-1);
+  for (let i=0,p=0; i<rgba.length; i+=4,p+=components) {
+    rgba[i] = data[p]*factor;
+    rgba[i+1] = type===2 ? data[p+1]*factor : rgba[i];
+    rgba[i+2] = type===2 ? data[p+2]*factor : rgba[i];
+    rgba[i+3] = components%2 ? 255 : data[p+components-1]*factor;
+  }
+  return {width,height,rgba};
+}
+
+async function previewTiff(bytes,signal) {
+  const module = new URL(base+'/preview/tiff.min.mjs',location.href).href;
+  const code = 'import {decode} from '+JSON.stringify(module)+';\n'+tiffPixels.toString()+
+    '\nself.onmessage=({data})=>{const result=tiffPixels(decode,data);postMessage(result,[result.rgba.buffer]);};';
+  const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+  let worker, timer, stop;
+  try {
+    worker = new Worker(url,{type:'module'});
+    const {width,height,rgba} = await new Promise((resolve,reject) => {
+      stop = () => reject(Error());
+      signal.addEventListener('abort',stop,{once:true});
+      timer = setTimeout(stop,30000);
+      worker.onmessage = event => resolve(event.data);
+      worker.onerror = stop;
+      worker.postMessage(bytes,[bytes.buffer]);
+    });
+    if (signal.aborted) return;
+    const canvas = node('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').putImageData(new ImageData(rgba,width,height),0,0);
+    previewBody.append(canvas);
+    previewImage(canvas,signal);
+  } finally {
+    clearTimeout(timer);
+    if (stop) signal.removeEventListener('abort',stop);
+    worker?.terminate();
+    URL.revokeObjectURL(url);
+  }
+}
+
 function markupType(name) {
   if (/\.(md|markdown|mdown|mkd)$/i.test(name)) return 'markdown';
   if (/\.(html?|xhtml)$/i.test(name)) return 'html';
   if (/\.svg$/i.test(name)) return 'svg';
+  const data = /\.(csv|tsv|json|jsonl|ndjson)$/i.exec(name);
+  if (data) return data[1].toLowerCase();
   return '';
 }
 
 // This code also runs in a dedicated worker. Shared file content only travels
 // through postMessage, never through the worker's script source.
-function preparePreview({type,data,text,encoding,partial,continuation}) {
+function preparePreview({type,data,text,encoding,partial,continuation,dark}) {
   if (type==='copy') return decodeText(data);
+  if (['csv','tsv','json','jsonl','ndjson'].includes(type))
+    return structuredPreview(data ? decodeText(data) : text,type,dark);
   if (type==='svg' && data) text = decodeText(data);
   if (type==='text') {
     encoding ||= data[0]===255 && data[1]===254 ? 'utf-16le' :
@@ -923,7 +1084,7 @@ function previewJob(job,signal) {
   if (signal.aborted) throw Error();
   if (!window.Worker) return preparePreview(job);
   const code = [job.type==='markdown' ? markedSource : '', '\n', decodeText.toString(), '\n',
-    preparePreview.toString(), '\nonmessage = ({data}) => postMessage(preparePreview(data));'];
+    structuredPreview.toString(), '\n',preparePreview.toString(), '\nonmessage = ({data}) => postMessage(preparePreview(data));'];
   const url = URL.createObjectURL(new Blob(code,{type:'text/javascript'}));
   return new Promise((resolve,reject) => {
     let worker;
@@ -961,7 +1122,7 @@ function renderMarkup(text,type) {
   frame.setAttribute('sandbox','');
   frame.referrerPolicy = 'no-referrer';
   frame.title = '渲染预览';
-  const markdown = type==='markdown';
+  const markdown = type!=='html';
   const theme = document.documentElement?.style;
   const color = markdown && theme?.getPropertyValue('--text') || '#202124';
   const background = markdown && theme?.getPropertyValue('--field') || '#fff';
@@ -991,7 +1152,7 @@ function previewPager(pages,display,stream) {
   function update(mode = rendered) {
     rendered = mode;
     const index = stream?.index || 0, offset = stream?.offset || 0;
-    $('previewPager').hidden = stream ? rendered && stream.svg : rendered || pages<=1;
+    $('previewPager').hidden = stream ? rendered && stream.whole : rendered || pages<=1;
     $('previewPage').textContent = (rendered ? index+1 : offset+page+1)+' / '+
       (stream?.more ? '…' : rendered ? index+1 : offset+pages);
     const more = stream?.more || (!rendered && page+1<pages);
@@ -1110,8 +1271,11 @@ function previewText(text,file,offsets,stream) {
   },stream);
   const type = !file.note && markupType(file.name);
   if (!type) return;
-  if (stream) stream.svg = type==='svg';
+  const whole = type!=='markdown' && type!=='html';
+  if (stream) stream.whole = whole;
   const source = $('previewSourceTab'), rendered = $('previewRenderedTab'), panel = $('previewRendered');
+  rendered.textContent = type==='csv' || type==='tsv' ? '表格预览' :
+    whole && type!=='svg' ? '格式化预览' : '渲染预览';
   const modes = $('previewModes'), frame = $('previewFrame');
   modes.hidden = false;
   function switchMode(showRendered) {
@@ -1155,10 +1319,12 @@ function previewText(text,file,offsets,stream) {
       source.focus();
     }
     try {
-      const result = stream && type==='svg' ? readFile(file,task).then(data => {
+      if (whole && type!=='svg' && file.size>2*1024*1024) throw RangeError();
+      const dark = document.documentElement?.dataset?.dark==='true';
+      const result = stream && whole ? readFile(file,task).then(data => {
         if (task.signal.aborted) throw Error();
-        return previewJob({type,data},task.signal);
-      }) : previewJob({type,text},task.signal);
+        return previewJob({type,data,dark},task.signal);
+      }) : previewJob({type,text,dark},task.signal);
       if (typeof result==='string') display(result);
       else {
         panel.append(node('p','正在渲染…'));
@@ -1271,7 +1437,21 @@ async function saveNoteAs(file) {
   } catch { notice('另存失败，请刷新后重试。'); }
 }
 
-function editNote(file,text,offsets) {
+function encodeEdit(value,original,prefix) {
+  const lines = original.matchAll(/\r\n?|\n/g);
+  let last = '\n';
+  value = value.replace(/\r\n?|\n/g,() => last = lines.next().value?.[0] ?? last);
+  const le = prefix[0]===255 && prefix[1]===254;
+  if (le || (prefix[0]===254 && prefix[1]===255)) {
+    const bytes = new DataView(new ArrayBuffer(2+value.length*2));
+    bytes.setUint16(0,0xfeff,le);
+    for (let i=0;i<value.length;i++) bytes.setUint16(2+i*2,value.charCodeAt(i),le);
+    return bytes;
+  }
+  return prefix[0]===239 && prefix[1]===187 && prefix[2]===191 ? '\ufeff'+value : value;
+}
+
+function editText(file,text,offsets,prefix) {
   const editor = node('textarea');
   editor.id = 'noteEditor';
   editor.wrap = 'off';
@@ -1291,34 +1471,63 @@ function editNote(file,text,offsets) {
     if (!paged) return editor.value;
     return offsets.slice(0,-1).map((_,i) => edits.get(i) ?? original(i)).join('');
   }
-  editor.setAttribute('aria-label','编辑便签');
+  editor.setAttribute('aria-label',file.note ? '编辑便签' : '编辑文本');
   previewBody.append(editor);
   const save = $('previewSave'), copy = $('previewCopy');
   copy.hidden = save.hidden = false;
   copy.textContent = copy.title = '复制全文';
   copy.onclick = () => copyText(copy,value());
   const localOnly = !enabled;
-  save.textContent = localOnly ? '另存为' : '保存';
+  save.textContent = localOnly ? '另存为' : file.note ? '保存' : '保存到分享';
+  if (!file.note && !localOnly) $('previewError').textContent = '仅更新网页中的分享副本，设备上的原文件保持不变。';
   save.disabled = true;
-  editor.oninput = () => {
-    dirty = true;
-    if (paged) edits.set(page,editor.value);
-    save.disabled = !paged && !editor.value.trim();
+  const initial = editor.value;
+  const dialog = $('editConflict');
+  checkEditConflict = () => {
+    if (!dirty || saving || localOnly || !previewDialog.open) return false;
+    const latest = files.find(f => f.mine && f.host===file.host && f.id===file.id);
+    if (!latest || latest.sha256===file.sha256) return false;
+    if (dialog.open) return true;
+    $('reloadEdit').onclick = () => {
+      dialog.close();
+      return showPreview(latest,true);
+    };
+    $('forceEdit').onclick = () => {
+      dialog.close();
+      return saveVersion(latest);
+    };
+    dialog.showModal();
+    return true;
   };
-  save.onclick = async () => {
+  editor.oninput = () => {
+    if (paged) {
+      const source = original(page);
+      if (editor.value===source || editor.value===source.replace(/\r\n?/g,'\n')) edits.delete(page);
+      else edits.set(page,editor.value);
+    }
+    dirty = paged ? edits.size>0 : editor.value!==initial;
+    $('editStar').hidden = !dirty;
+    save.disabled = !dirty || (!!file.note && !paged && !editor.value.trim());
+    checkEditConflict();
+  };
+  save.onclick = () => { if (!checkEditConflict()) return saveVersion(file); };
+  async function saveVersion(version) {
     if (saving || save.disabled) return;
     saving = save.disabled = editor.readOnly = true;
     try {
       const contents = value();
-      if (!contents.trim()) return;
-      const updated = new File([contents],file.name,{type:'text/plain'});
+      if (file.note && !contents.trim()) return;
+      const updated = new File([encodeEdit(contents,text,prefix)],file.name,{type:'text/plain'});
       if (localOnly) downloadFile(updated);
-      else if (!await upload({files:[updated],note:true,replace:file})) throw Error();
+      else if (!await upload({files:[updated],note:!!file.note,replace:version})) throw Error();
       dirty = false;
       previewDialog.close();
     } catch { $('previewError').textContent = '未能保存，请复制内容后刷新重试。'; }
-    finally { saving = save.disabled = editor.readOnly = false; }
-  };
+    finally {
+      saving = save.disabled = editor.readOnly = false;
+      checkEditConflict?.();
+    }
+  }
   editor.onkeydown = event => {
     if ((event.ctrlKey || event.metaKey) && event.key==='s') {
       event.preventDefault();
@@ -1332,8 +1541,18 @@ function isVideo(file) {
     (file.videoType ?? /\.(mp4|m4v|mov|3gp|webm|mkv|avi|wmv|flv|ogv|mpg|mpeg|ts|mts|m2ts)$/i.test(file.name));
 }
 
-function previewVideo(file) {
-  const video = activeVideo = node('video');
+function isAudio(file) {
+  return !file.note && !file.textFile && !file.imageFile && !file.pdfFile && !file.videoType &&
+    (file.audioType ?? /\.(mp3|wav|flac|m4[ab]|aac|ogg|oga|opus)$/i.test(file.name));
+}
+
+function isPdf(file) {
+  return !file.note && !file.textFile && !file.imageFile && !file.videoType && !file.audioType &&
+    (file.pdfFile ?? /\.pdf$/i.test(file.name));
+}
+
+function previewVideo(file,audio = false) {
+  const video = activeVideo = node(audio ? 'audio' : 'video');
   const resume = $('videoResume');
   video.controls = video.playsInline = true;
   video.preload = 'metadata';
@@ -1345,7 +1564,7 @@ function previewVideo(file) {
   const ready = () => {
     if (activeVideo!==video) return;
     mediaStatus();
-    resume.hidden = !video.paused || video.ended || video.seeking || video.error || video.readyState<2;
+    resume.hidden = audio || !video.paused || video.ended || video.seeking || video.error || video.readyState<2;
   };
   video.onplay = () => { if (activeVideo===video) resume.hidden = true; };
   video.onwaiting = video.onseeking = buffering;
@@ -1363,10 +1582,11 @@ function previewVideo(file) {
     if (activeVideo!==video) return;
     mediaStatus();
     resume.hidden = true;
-    $('previewError').textContent = '无法播放视频，请检查分享是否有效或浏览器是否支持该格式。';
+    $('previewError').textContent = '无法播放，请检查分享是否有效或浏览器是否支持该格式。';
   };
   // Let the browser stream and seek with Range requests, including large files.
-  previewBody.className = 'video';
+  previewBody.className = audio ? 'audio' : 'video';
+  if (audio) previewBody.append(node('div','♫','cover'),node('strong',file.name.replace(/\.[^.]+$/,'')));
   previewBody.append(video);
   const local = localBlob(file);
   video.src = local ? (imageURL = URL.createObjectURL(local)) : (file.url || base+'/get/'+file.id)+'?play=1';
@@ -1378,6 +1598,7 @@ function previewVideo(file) {
       $('previewError').textContent = '请点击播放按钮开始播放。';
     } else video.onerror();
   });
+  if (audio) return play();
   resume.onclick = play;
   video.onclick = event => event.preventDefault();
   video.ondblclick = event => {
@@ -1389,10 +1610,11 @@ function previewVideo(file) {
   return play();
 }
 
-async function showPreview(file) {
+async function showPreview(file,editing = false) {
   clearPreview();
   $('previewTitle').textContent = file.name;
   if (!previewDialog.open) previewDialog.showModal();
+  if (isAudio(file)) return previewVideo(file,true);
   if (isVideo(file)) return previewVideo(file);
   const message = (text,busy = false) => {
     previewBody.textContent = text;
@@ -1405,14 +1627,39 @@ async function showPreview(file) {
   },1500);
   try {
     if (!Number.isSafeInteger(file.size) || file.size<0) throw Error();
+    const pdf = isPdf(file);
+    const editable = file.mine && file.textFile && !file.note;
+    if (editable && !editing) {
+      const edit = $('previewSave');
+      edit.hidden = edit.disabled = false;
+      edit.textContent = '编辑';
+      edit.onclick = () => showPreview(file,true);
+    }
     const large = file.size>131072 || (file.size>16384 && file.textFile && !localBlob(file));
-    const streamImage = large && (file.imageFile ?? /\.(png|jpe?g|gif|bmp|webp|ico|tiff?)$/i.test(file.name));
-    if (large && !streamImage && !(file.note && file.mine))
+    const tiff = file.imageFile!==false && /\.tiff?$/i.test(file.name) && !file.textFile;
+    const streamImage = large && !tiff && !pdf && (file.imageFile ?? /\.(png|jpe?g|gif|bmp|webp|ico)$/i.test(file.name));
+    if (large && !streamImage && !pdf && !tiff && !(file.note && file.mine) && !editing)
       return await previewStream(file,request,() => { clearTimeout(slow); message(''); });
     const data = streamImage ? null : await readFile(file,request);
     if (previewRequest!==request || request.signal.aborted) return;
     clearTimeout(slow);
     const type = data && imageType(data);
+    if (pdf || type==='image/tiff') {
+      message('');
+      mediaStatus('正在渲染…');
+      try {
+        if (pdf) await previewPdf(data,request.signal);
+        else await previewTiff(data,request.signal);
+      } catch {
+        if (previewRequest===request) {
+          request.abort();
+          message('文件损坏、已加密或格式不受支持');
+        }
+      } finally {
+        if (previewRequest===request) mediaStatus();
+      }
+      return;
+    }
     if (type || streamImage) {
       message('');
       previewBody.className = 'image-pending';
@@ -1440,6 +1687,7 @@ async function showPreview(file) {
       return;
     }
     let text, offsets;
+    const prefix = data.slice(0,3);
     try {
       const job = {type:'text',data};
       ({text,offsets} = data.length>65536 ? await previewJob(job,request.signal) : preparePreview(job));
@@ -1449,7 +1697,7 @@ async function showPreview(file) {
     }
     if (previewRequest!==request || request.signal.aborted) return;
     message('');
-    if (file.note && file.mine) return editNote(file,text,offsets);
+    if (file.mine && (file.note || (editing && editable))) return editText(file,text,offsets,prefix);
     if (!text) return message('空文件');
     previewText(text,file,offsets);
   } catch (error) {
@@ -1519,6 +1767,8 @@ function icon(d) {
 }
 
 const symbols = {
+  audio:'M9 17V6l11-2v11M9 17a3 3 0 1 1-3-3h3M20 15a3 3 0 1 1-3-3h3',
+  pdf:'M5 6h14M5 12h14M5 18h7',
   image:'M4 17l6-6 5 5 2-2 3 3M16 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   video:'M8 5l11 7-11 7Z',
   text:'M5 6h14M5 12h14M5 18h9',
@@ -2304,7 +2554,8 @@ function render() {
     title.title = f.note || f.name;
     const text = f.note || (f.textFile ?? (markupType(f.name) || /\.(txt|log|csv|json|xml|ini)$/i.test(f.name)));
     const image = f.imageFile ?? /\.(png|jpe?g|gif|bmp|webp|ico|tiff?)$/i.test(f.name);
-    const type = f.note ? 'note' : text ? 'text' : isVideo(f) ? 'video' : image ? 'image' : 'other';
+    const type = f.note ? 'note' : text ? 'text' : isPdf(f) ? 'pdf' : isAudio(f) ? 'audio' :
+      isVideo(f) ? 'video' : image ? 'image' : 'other';
     detail.append(title,node('p',size(f.size)+(f.mine ? '' : ' · '+f.source)),fileMark(type));
     const previewable = type!=='other';
     const key = downloadKey(f);
@@ -2361,6 +2612,7 @@ async function removeShare(f,refreshAfter) {
 function updateFiles(next) {
   if (JSON.stringify(files)===JSON.stringify(next) && $('tabs').children.length) return;
   files = next;
+  checkEditConflict?.();
   render();
 }
 
@@ -2631,7 +2883,7 @@ async function upload(input, restoring = false) {
       try {
         const previous = input.replace && [...shares.values()].find(row =>
           row.host===host && row.id===input.replace.id);
-        if (input.replace && !previous) throw Error('找不到本机便签，请刷新后重试。');
+        if (input.replace && !previous) throw Error('找不到本机分享，请刷新后重试。');
         const localId = restoring ? entry.localId : previous?.localId || randomId();
         const note = restoring ? entry.note : input.note;
         const pending = {key:host+'/'+localId, host, localId, blob:file, note};

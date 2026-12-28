@@ -112,7 +112,7 @@ void browserDownload(BrowserRoute route, bool secure)
     check(QTest::qWaitFor([&] { return reply->isFinished() && state.items.size()==1; }) &&
           reply->attribute(QNetworkRequest::HttpStatusCodeAttribute)==201,"metadata-only publication");
     const auto item = state.items.first();
-    check(item.onDemand && item.snapshot.isEmpty() && item.id==reply->readAll(),"no server snapshot");
+    check(item.onDemand && item.path.isEmpty() && item.id==reply->readAll(),"browser serves the file");
     browser.sendTextMessage("[\""+item.id+"\"]");
     QWebSocket direct;
     direct.setProxy(QNetworkProxy::NoProxy);

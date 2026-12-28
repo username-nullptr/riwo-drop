@@ -278,6 +278,10 @@
         <source>复制文本</source>
         <translation>Copy text</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>Source file missing</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -504,6 +508,14 @@
         <translation>Plain text</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>Table</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>Formatted</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>Rendered</translation>
     </message>
@@ -560,8 +572,44 @@
         <translation>The file is damaged or its format is unsupported.</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>Could not load the video player.</translation>
+        <source>无法加载播放器</source>
+        <translation>Could not load the player.</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Save as</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>Original file deleted</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>Another app changed this file</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>Force save will recreate the original file.</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>Reload discards your edits and shares the file on disk. Force save replaces the file on disk with your edits.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>Reload</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>Force save</translation>
     </message>
 </context>
 <context>
@@ -645,6 +693,10 @@
     <message>
         <source>已保存</source>
         <translation>Saved</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>Source file changed</translation>
     </message>
 </context>
 <context>
@@ -1229,8 +1281,8 @@
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>Cannot play this video. Check that the share is still available and your device supports the format.</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>Cannot play this file. Check that the share is still available and your device supports the format.</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1337,6 +1389,14 @@
     <message>
         <source>已另存到 %1</source>
         <translation>Saved to %1</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>Could not save. Check the file and destination.</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Saved</translation>
     </message>
 </context>
 <context>

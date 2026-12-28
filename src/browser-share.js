@@ -20,18 +20,37 @@ async function fileDigest(blob,signal,preparing = false) {
   return hash.digest();
 }
 
+// Report a format hint only. Never send the sampled bytes in a manifest.
+function audioFormat(bytes,name) {
+  const header = String.fromCharCode(...bytes.subarray(0,192));
+  if (header.startsWith('RIFF') && header.slice(8,12)==='WAVE') return 'wav';
+  if (header.startsWith('fLaC')) return 'flac';
+  if (header.startsWith('OggS') && (/OpusHead|vorbis/.test(header) || /\.(ogg|oga|opus)$/i.test(name))) return 'ogg';
+  if (header.slice(4,8)==='ftyp' && (/^M4[AB]/.test(header.slice(8)) || /\.m4[ab]$/i.test(name))) return 'm4a';
+  if (bytes.length>=10 && /^ID3[\x02-\x04]/.test(header)) return /\.aac$/i.test(name) ? 'aac' : 'mp3';
+  if (bytes.length>=4 && bytes[0]===255 && (bytes[1]&224)===224) {
+    if ((bytes[1]&246)===240) return 'aac';
+    if ((bytes[1]&6)===2 && (bytes[1]&24)!==8 && (bytes[2]&240)!==240 && (bytes[2]&12)!==12) return 'mp3';
+  }
+  return '';
+}
+
 async function publishFile(row,replace,signal) {
   const {blob,sha256,localId} = row;
   const prefix = new Uint8Array(await blob.slice(0,4096).arrayBuffer());
   let text = false;
   try {
-    const sample = new TextDecoder('utf-8',{fatal:true}).decode(prefix,{stream:prefix.length<blob.size});
-    text = !/[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]/.test(sample) && !sample.startsWith('%PDF-');
+    const encoding = prefix[0]===255 && prefix[1]===254 ? 'utf-16le' :
+                     prefix[0]===254 && prefix[1]===255 ? 'utf-16be' : 'utf-8';
+    const sample = new TextDecoder(encoding,{fatal:true}).decode(prefix,{stream:prefix.length<blob.size});
+    text = !/[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]/.test(sample);
   } catch {}
   const note = row.note ? new TextDecoder().decode(prefix.slice(0,192),{stream:true}) : '';
   const image = !!imageType(prefix,blob.size);
-  const body = JSON.stringify({name:blob.name,size:blob.size,sha256,note,text:text && !image,
-    image,replace:replace?.sha256});
+  const pdf = !row.note && /^\n?%PDF-/.test(String.fromCharCode(...prefix.subarray(0,6)));
+  const audio = row.note || image || pdf ? '' : audioFormat(prefix,blob.name);
+  const body = JSON.stringify({name:blob.name,size:blob.size,sha256,note,text:text && !image && !pdf && !audio,
+    image,pdf,audio,replace:replace?.sha256});
   for (let attempt=0; !signal.aborted; ++attempt) {
     if (resumeUpload) await pausePromise;
     if (signal.aborted) break;

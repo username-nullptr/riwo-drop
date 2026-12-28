@@ -88,6 +88,18 @@ lib/riwodrop/
 
 此前 1.0 的 DEB 在 Ubuntu 26.04.1 构建，依赖包括 `libc6 (>= 2.42)` 和 `libstdc++6 (>= 16)`。TGZ 同样受构建环境影响。若要支持更早的发行版，请在计划支持的最旧系统上构建，并到目标系统复测。
 
+## WebP 插件
+
+Windows 和 Linux 安装目录包含 Qt PDF、`qpdf`、`qtiff` 和 `qwebp`。请确认 SDK 的 WebP 插件已包含 [CVE-2023-4863 修复](https://www.qt.io/blog/two-qt-security-advisorys-gdi-font-engine-webp-image-format)。使用未修补的 Qt 6.5.2 SDK 时，可用匹配版本的 qtimageformats 源码和 libwebp 1.6.0 单独构建插件，无需修改 SDK。以下示例沿用开发环境中的 Qt 安装路径，使用 Ninja。
+
+```powershell
+cmake -S cmake/webp -B build-webp -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$qt" "-DQT_IMAGEFORMATS_SOURCE=$qt/../Src/qtimageformats"
+cmake --build build-webp --target qwebp --parallel 4
+cmake -S . -B build "-DRIWODROP_WEBP_PLUGIN=$PWD/build-webp/qwebp.dll"
+```
+
+插件工程首次配置会下载并校验 libwebp 源码。离线构建可传入 `-DFETCHCONTENT_SOURCE_DIR_LIBWEBP=/path/to/libwebp-1.6.0`。Linux 传入重建的 `libqwebp.so`。应用的 `RIWODROP_WEBP_PLUGIN` 只覆盖安装和打包阶段使用的文件。按实际分发版本核对 [依赖声明](../licenses) 和源码归档。
+
 ## 运行时自检
 
 Windows 和 Linux 原生构建会在每个格式封包前执行 [CheckRuntime.cmake](../cmake/CheckRuntime.cmake)。它仅在自检子进程中清除 Qt、QML 和动态库搜索路径的环境覆盖，启用软件渲染，Windows 还会把 PATH 限定为系统目录。超时 30 秒或返回非零值会中止打包。交叉编译和 macOS 未启用此步骤。
@@ -103,6 +115,7 @@ Windows 和 Linux 原生构建会在每个格式封包前执行 [CheckRuntime.cm
 | 4 | 媒体播放器不可用 | 多媒体插件及其系统依赖 |
 | 5 | Qt 无法提供 TLS | TLS 插件和对应运行库 |
 | 6 | 无法加载 `qt_zh_CN` | `translations/qt_zh_CN.qm`、`qt.conf` 和 SDK 翻译源文件 |
+| 7 | 图片或 PDF 插件缺失 | `imageformats` 下的 `qwebp`、`qtiff`、`qpdf` 及其依赖，包括 Qt PDF |
 
 若系统加载器或 Qt 平台插件在启动阶段失败，进程可能在进入自检逻辑前就退出。此时请先看[启动问题](troubleshooting.md#程序无法启动)。
 
@@ -148,6 +161,6 @@ if ($check.ExitCode -ne 0) { throw "Riwo Drop runtime check failed ($($check.Exi
 
 > Riwo Drop 使用 [Qt 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/)。Windows 和 Linux 版使用 [FFmpeg 6.0](https://github.com/FFmpeg/FFmpeg/tree/n6.0)。Linux 版还使用 [Qt Wayland 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/qtwayland-everywhere-src-6.5.2.tar.xz) 和 [ICU4C 56.1](https://github.com/unicode-org/icu/releases/tag/release-56-1)。在「关于」中选择组件可以查看许可并访问上游源码。
 
-Qt 的通用模块包括 Qt Base、Declarative、Multimedia、SVG、Translations 和 WebSockets。Windows 和 Linux 的 Qt 6.5.2 多媒体插件静态链接 FFmpeg。对应的配置参数、上游归档地址和校验值见 [Windows 插件重建说明](windows-sources.md)和 [Linux 插件重建说明](linux-sources.md)，随各自平台的应用安装到 `licenses/`。
+Qt 的通用模块包括 Qt Base、Declarative、Multimedia、Image Formats、PDF、SVG、Translations 和 WebSockets。Windows 和 Linux 的 Qt 6.5.2 多媒体插件静态链接 FFmpeg。对应的配置参数、上游归档地址和校验值见 [Windows 插件重建说明](windows-sources.md)和 [Linux 插件重建说明](linux-sources.md)，随各自平台的应用安装到 `licenses/`。
 
 更换 SDK、组件或编译选项时，核对实际分发内容，更新[Windows 说明](../licenses/Qt.txt)、[Linux 说明](../cmake/Qt-Linux.txt)、[Linux 组件声明](../licenses/linux/) 和[关于页](../src/qml/AboutSheet.qml)。上游链接便于查阅源码。分发前仍需核对所用许可对源码可用性和重新链接的要求，参见 [Qt 许可 FAQ](https://www.qt.io/faq/qt-open-source-licensing) 和 [FFmpeg 许可说明](https://ffmpeg.org/legal.html)。

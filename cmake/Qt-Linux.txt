@@ -7,7 +7,7 @@ the GNU Lesser General Public License version 3 (LGPLv3).
 Upstream sources
 
 Qt 6.5.2 (Base, Declarative, Multimedia, SVG, Translations,
-WebSockets and Wayland)
+WebSockets, Image Formats, PDF and Wayland)
 https://download.qt.io/archive/qt/6.5/6.5.2/submodules/
 
 FFmpeg 6.0
@@ -22,7 +22,8 @@ ICU.txt includes the ICU permission notice and third-party data licenses.
 Riwo Drop loads Qt libraries at runtime from lib/riwodrop/lib.
 The plugins, qml and translations directories are next to lib.
 See LGPL-3.0-only.txt, GPL-3.0-only.txt and Qt-ThirdParty.txt for
-the license texts and notices.
+the license texts and notices. For preview components see PDFium.txt,
+libtiff.txt, libwebp.txt and preview-components.txt.
 
 To use a modified, ABI-compatible Qt build, stop Riwo Drop. Replace
 the shared objects and plugins in a copy of the extracted tree.

@@ -278,6 +278,10 @@
         <source>复制文本</source>
         <translation>Копировать текст</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>Исходный файл не найден</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -504,6 +508,14 @@
         <translation>Текст</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>Таблица</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>С форматированием</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>Просмотр</translation>
     </message>
@@ -560,8 +572,44 @@
         <translation>Файл повреждён или формат не поддерживается.</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>Не удалось загрузить видеоплеер.</translation>
+        <source>无法加载播放器</source>
+        <translation>Не удалось загрузить проигрыватель.</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>Изменить</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Сохранить как</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>Исходный файл удалён</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>Файл изменён другим приложением</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>При перезаписи исходный файл будет создан заново.</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>При перезагрузке правки будут потеряны, а файл с диска станет доступен другим. При перезаписи правки заменят содержимое файла на диске.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>Перезагрузить</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>Сохранить принудительно</translation>
     </message>
 </context>
 <context>
@@ -645,6 +693,10 @@
     <message>
         <source>已保存</source>
         <translation>Сохранено</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>Исходный файл изменён</translation>
     </message>
 </context>
 <context>
@@ -1229,8 +1281,8 @@
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>Не удалось воспроизвести видео. Проверьте доступ к файлу и поддержку формата на устройстве.</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>Не удаётся воспроизвести файл. Проверьте, доступен ли он и поддерживает ли устройство этот формат.</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1337,6 +1389,14 @@
     <message>
         <source>已另存到 %1</source>
         <translation>Сохранено в %1</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>Не удалось сохранить. Проверьте файл и путь сохранения.</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Сохранено</translation>
     </message>
 </context>
 <context>

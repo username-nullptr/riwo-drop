@@ -279,6 +279,10 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <source>复制文本</source>
         <translation>Copiar texto</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>Arquivo de origem ausente</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -505,6 +509,14 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Texto simples</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>Tabela</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>Formatado</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>Prévia</translation>
     </message>
@@ -561,8 +573,44 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Arquivo corrompido ou formato incompatível</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>Não foi possível carregar o player de vídeo</translation>
+        <source>无法加载播放器</source>
+        <translation>Não foi possível carregar o reprodutor.</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Salvar como</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>Arquivo original excluído</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>Outro aplicativo alterou o arquivo</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>Substituir recriará o arquivo original.</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>Recarregar descarta as edições e compartilha o arquivo em disco. Substituir grava as edições no lugar desse arquivo.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>Recarregar</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>Forçar salvamento</translation>
     </message>
 </context>
 <context>
@@ -646,6 +694,10 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>已保存</source>
         <translation>Salvo</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>Arquivo de origem alterado</translation>
     </message>
 </context>
 <context>
@@ -1230,8 +1282,8 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>Não foi possível reproduzir o vídeo. Verifique o link e se o formato é compatível.</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>Não foi possível reproduzir o arquivo. Verifique se o compartilhamento ainda está ativo e se o dispositivo aceita o formato.</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1338,6 +1390,14 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>已另存到 %1</source>
         <translation>Salvo em %1</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>Não foi possível salvar. Verifique o arquivo e o destino.</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Salvo</translation>
     </message>
 </context>
 <context>

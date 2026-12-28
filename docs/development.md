@@ -17,7 +17,7 @@
 | --- | --- |
 | CMake 3.23 及以上、C++20 编译器 | 示例使用 Ninja。Windows 使用 VS 2022 x64，Linux 使用 GCC |
 | Qt 6.5 及以上桌面 SDK | 1.0 已用 Qt **6.5.2** 验证。需要 Quick、Quick Controls 2、Network、WebSockets、Widgets、Linguist Tools、Multimedia，运行测试还需要 Qt Test |
-| Qt 运行组件 | 需要 Qt Quick Basic、Layouts、Dialogs、Effects、Shapes、Qt Multimedia、SVG、平台插件和翻译。打包使用 [Qt 运行库清单](../cmake/QtRuntime.cmake) |
+| Qt 运行组件 | 需要 Qt Quick Basic、Layouts、Dialogs、Effects、Shapes、Qt Multimedia、SVG、Qt PDF、Qt Image Formats（WebP、TIFF）、平台插件和翻译。打包使用 [Qt 运行库清单](../cmake/QtRuntime.cmake)，旧版 SDK 请查看 [WebP 插件重建说明](packaging.md#webp-插件) |
 | OpenSSL 3 和 nghttp2 | 需要开发头文件和链接库。Riwo 构建启用 TLS 和 HTTP/2 |
 | Node.js 18.1 及以上 | 用于网页测试。在首次配置之前加入 PATH，否则 CTest 会少一项 |
 | Riwo | 需要 Core、System、Crypto、HTTP 和 WebSocket 动态库，包含 `filesystem_watcher`，启用 OpenSSL 与 HTTP/2 |

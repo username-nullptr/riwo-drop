@@ -279,6 +279,10 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <source>复制文本</source>
         <translation>Copia testo</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>File di origine mancante</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -505,6 +509,14 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>Testo semplice</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>Tabella</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>Formattato</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>Anteprima</translation>
     </message>
@@ -561,8 +573,44 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>File danneggiato o formato non supportato</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>Impossibile caricare il lettore video</translation>
+        <source>无法加载播放器</source>
+        <translation>Impossibile caricare il lettore.</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>Modifica</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Salva con nome</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>File originale eliminato</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>Un’altra app ha modificato il file</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>La sovrascrittura ricreerà il file originale.</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>Ricarica annulla le modifiche e condivide il file sul disco. Sovrascrivi sostituisce quel file con la tua versione.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>Ricarica</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>Forza salvataggio</translation>
     </message>
 </context>
 <context>
@@ -646,6 +694,10 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
     <message>
         <source>已保存</source>
         <translation>Salvato</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>File di origine modificato</translation>
     </message>
 </context>
 <context>
@@ -1230,8 +1282,8 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>Riproduzione impossibile. Verifica la condivisione e il supporto del formato video.</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>Riproduzione non riuscita. Verifica che la condivisione sia ancora attiva e che il dispositivo supporti il formato.</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1338,6 +1390,14 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
     <message>
         <source>已另存到 %1</source>
         <translation>Salvato in %1</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>Salvataggio non riuscito. Controlla il file e la destinazione.</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Salvato</translation>
     </message>
 </context>
 <context>

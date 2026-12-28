@@ -6,6 +6,7 @@ import { File } from 'node:buffer';
 import { test } from 'node:test';
 
 const html = readFileSync(new URL('../src/receive.html', import.meta.url), 'utf8')
+  .replace('/*structured-preview*/',() => readFileSync(new URL('../src/structured-preview.js',import.meta.url),'utf8'))
   .replace('/*browser-share*/',() => readFileSync(new URL('../src/browser-share.js',import.meta.url),'utf8'))
   .replace('/*marked*/',() => readFileSync(new URL('../vendor/marked.umd.js',import.meta.url),'utf8'))
   .replace('/*sha256*/',() => readFileSync(new URL('../vendor/sha256.umd.min.js',import.meta.url),'utf8'));
@@ -36,6 +37,8 @@ function receiver(readyState, navigator = {}, screen = {}, protocol = 'http:') {
   elements.preview.close = function() { this.open = false; this.onclose(); };
   elements.qrDialog.showModal = function() { this.open = true; };
   elements.qrDialog.close = function() { this.open = false; };
+  elements.editConflict.showModal = function() { assert.ok(!this.open); this.open = true; };
+  elements.editConflict.close = function() { this.open = false; };
   elements.nameConflict.showModal = function() { assert.ok(!this.open); this.open = true; };
   elements.nameConflict.close = function(value) { this.open = false; this.returnValue = value; this.onclose(); };
   const pickers = Array.from(html.matchAll(/<button data-picker="([^"]+)"([^>]*)>/g),
@@ -424,6 +427,81 @@ test('copy text from a list with one click and never open a preview',async () =>
   assert.ok(!page.elements.preview.open);
 });
 
+test('audio uses seekable media playback without the video overlay', async () => {
+  const page = receiver(1);
+  page.files = [{...file,name:'recording.bin',audioType:'audio/mp4',size:2**32}];
+  await settle();
+  const {files,previewBody,videoResume,previewClose} = page.elements;
+  const create = page.document.createElement;
+  page.document.createElement = tag => {
+    const element = create(tag);
+    if (tag==='audio') Object.assign(element,{
+      async play() { this.started = true; this.onplaying(); },
+      pause() { this.paused = true; }, load() { this.stopped = true; }
+    });
+    return element;
+  };
+  await files.children[0].ondblclick({target:{closest:()=>false}});
+  const audio = previewBody.children.at(-1);
+  assert.equal(audio.tag,'audio');
+  assert.ok(audio.started && audio.controls);
+  assert.equal(audio.src,'/s/key/get/abc?play=1');
+  audio.paused = true;
+  audio.onpause();
+  assert.ok(videoResume.hidden);
+  previewClose.onclick();
+  assert.ok(audio.stopped);
+  for (const name of ['a.MP3','a.ogg','a.wav','a.flac','test.m4a','voice.aac','clip.opus'])
+    assert.ok(page.isAudio({name}));
+  assert.ok(!page.isAudio({name:'a.mp3',audioType:''}));
+  for (const [header,expected] of [['RIFF....WAVE','wav'],['....ftypM4A ','m4a'],['OggS..OpusHead','ogg'],
+    ['fLaC','flac'],['ID3\x04......','mp3'],['\xff\xf1\x50\x80','aac'],['#EXTM3U','']])
+    assert.equal(page.audioFormat(Buffer.from(header,'latin1'),'file.bin'),expected);
+});
+
+test('PDF renders one page at a time, supports jumping and ignores late pages', async () => {
+  const page = receiver(1);
+  await settle();
+  const {previewBody,previewNext,pdfNumber,previewPage} = page.elements;
+  assert.ok(page.isPdf({name:'a.PDF'}) && page.isPdf({name:'a.bin',pdfFile:true}));
+  assert.ok(!page.isPdf({name:'a.pdf',pdfFile:false}));
+  const create = page.document.createElement;
+  page.document.createElement = tag => Object.assign(create(tag),{getContext(){return {};}});
+  previewBody.offsetWidth = previewBody.offsetHeight = 400;
+  const pages = [], events = new AbortController();
+  const doc = {numPages:3,async getPage(index) {
+    pages.push(index);
+    return {getViewport({scale}) {return {width:100*scale,height:200*scale};},
+      render() {return {promise:Promise.resolve()};},cleanup(){}};
+  }};
+  let watcher;
+  await page.pdfPages(doc,events.signal,()=>{},value=>{watcher?.abort();watcher=value;});
+  assert.equal(previewBody.children[0].height,2560);
+  assert.equal(previewPage.textContent,'/ 3');
+  await previewNext.onclick();
+  pdfNumber.value='1';
+  await pdfNumber.onchange();
+  assert.deepEqual(pages,[1,2,1]);
+  const last = previewBody.children[0];
+  const pending = previewNext.onclick();
+  events.abort();
+  await pending;
+  assert.equal(previewBody.children[0],last);
+});
+
+test('TIFF decoder renders the first grayscale page without trusting huge dimensions', async () => {
+  const page = receiver(1);
+  const {decode} = await import('../vendor/tiff.min.mjs');
+  const bytes = Buffer.from('49492a00080000000900'+
+    '000103000100000002000000010103000100000001000000020103000100000008000000'+
+    '03010300010000000100000006010300010000000100000011010400010000007a000000'+
+    '150103000100000001000000160104000100000001000000170104000100000002000000'+
+    '000000000aff','hex');
+  const image = page.tiffPixels(decode,new Uint8Array(bytes));
+  assert.deepEqual([...image.rgba],[10,10,10,255,255,255,255,255]);
+  assert.throws(()=>page.tiffPixels(()=>[{width:65535,height:65535}],bytes));
+});
+
 test('large video previews stream directly, autoplay and stop on close',async () => {
   const page = receiver(1);
   const url = 'http://192.168.1.6:9876/lan/source/get/clip';
@@ -660,6 +738,37 @@ test('markup opens as source and renders offline without replacing the source or
   assert.equal(requests,4);
 });
 
+test('tables and formatted JSON escape file data, preserve tokens and fall back to source',async () => {
+  const page = receiver(1);
+  await settle();
+  const {previewRenderedTab,previewRendered,previewBody,previewError,previewFrame} = page.elements;
+  async function render(name,text) {
+    const data = Buffer.from(text);
+    page.fetch = async () => new Response(data,{headers:{'Content-Length':data.length}});
+    await page.showPreview({...file,name,size:data.length,textFile:true});
+    assert.equal(previewBody.children[0].textContent,text);
+    previewRenderedTab.onclick();
+    return previewRendered.children[0]?.srcdoc;
+  }
+  const csv = await render('sample.CSV','name,value\r\n"a,b","one\n""two"""\r\n<b>,=1+1\r\n');
+  assert.match(csv,/a,b<\/td>/);
+  assert.match(csv,/one<br>"two"/);
+  assert.match(csv,/&lt;b&gt;/);
+  assert.match(csv,/=1\+1/);
+  assert.equal((csv.match(/<tr>/g)||[]).length,3);
+  assert.match(await render('data.tsv','A\tB\n1\t2'),/<th[^>]*>B<\/th>/);
+  const json = await render('file.json','{"id":9007199254740993,"id":1e-4,"tag":"<script>"}');
+  assert.match(json,/9007199254740993/);
+  assert.match(json,/1e-4/);
+  assert.equal((json.match(/"id"/g)||[]).length,2);
+  assert.match(json,/&lt;script&gt;/);
+  assert.match(await render('records.jsonl','{"x":1}\n{"y":2}'),/"y"/);
+  for (const [name,text] of [['bad.csv','a,"open'],['bad.json','{'],['wide.tsv','a\t'.repeat(130)]]) {
+    assert.equal(await render(name,text),undefined);
+    assert.ok(!previewFrame.hidden && previewError.textContent.includes('纯文本'));
+  }
+});
+
 test('long preview preserves characters across pages and UTF-16 BOMs',async () => {
   const page = receiver(1);
   await settle();
@@ -808,6 +917,31 @@ test('large preview displays the first range, tolerates a stall and retries only
   rejectRange(Error('closed'));
   await settle();
   assert.equal(previewBody.children.length,0);
+});
+
+test('structured previews join a split quoted record and avoid full reads for oversized input',async () => {
+  const page = receiver(1);
+  await settle();
+  const {previewPager,previewRenderedTab,previewSourceTab,previewRendered,previewBody,previewError} = page.elements;
+  let whole = 0;
+  const open = async (name,text) => {
+    const data = Buffer.from(text);
+    page.fetch = (_,options) => {
+      if (!options.headers) ++whole;
+      return servePreview(data,options);
+    };
+    await page.showPreview({...file,name,textFile:true,size:data.length});
+    previewRenderedTab.onclick();
+    await settle();
+  };
+  await open('split.csv','title,body\r\n1,"'+'a'.repeat(17000)+'\nlast line"');
+  assert.ok(previewPager.hidden);
+  assert.match(previewRendered.children[0].srcdoc,/a<br>last line/);
+  previewSourceTab.onclick();
+  assert.ok(!previewPager.hidden && previewBody.children[0].textContent.startsWith('title,body'));
+  await open('large.json',' '.repeat(2*1024*1024)+'[]');
+  assert.equal(whole,1);
+  assert.ok(!previewPager.hidden && previewError.textContent.includes('纯文本'));
 });
 
 test('finishing source prefetch never puts a partial-content hint on a complete SVG',async () => {
@@ -1324,6 +1458,83 @@ test('upload speed spans parts, excludes the restored prefix and resets after pa
   stop.onclick();
   assert.equal(await pending,false);
   assert.equal(page.interval,null);
+});
+
+test('an externally changed shared draft offers reload or force save and marks only actual edits',async () => {
+  const page = receiver(1);
+  const {previewBody,previewSave,editStar,editConflict,reloadEdit,forceEdit} = page.elements;
+  let disk = 'first';
+  const row = () => ({...file,host:'pc',name:'a.json',mine:true,textFile:true,sha256:disk,size:disk.length});
+  page.fetch = async url => url.endsWith('/files') ?
+    {ok:true,json:async()=>({host:'pc',uploads:true,files:[row()]})} :
+    new Response(disk,{headers:{'Content-Length':disk.length}});
+  await page.refresh();
+  await page.showPreview(row(),true);
+  const change = text => {
+    const editor = previewBody.children[0];
+    editor.value = text;
+    editor.oninput();
+  };
+  change('draft');
+  assert.equal(editStar.hidden,false);
+  change('first');
+  assert.equal(editStar.hidden,true);
+  assert.equal(previewSave.disabled,true);
+  change('draft');
+  disk = 'other';
+  page.updateFiles([row()]);
+  assert.ok(editConflict.open);
+  await reloadEdit.onclick();
+  assert.equal(previewBody.children[0].value,disk);
+  assert.equal(editStar.hidden,true);
+  change('keep this');
+  disk = 'newer';
+  page.updateFiles([row()]);
+  assert.ok(editConflict.open);
+  let sent;
+  page.upload = async input => { sent = input; return true; };
+  await forceEdit.onclick();
+  assert.equal(sent.replace.sha256,'newer');
+  assert.equal(await sent.files[0].text(),'keep this');
+});
+
+test('owned CSV edits preserve source formatting and serve only the current content',async () => {
+  const page = receiver(1);
+  const sent = [], posts = [];
+  page.socket.send = message => sent.push(message);
+  const id = 'w'.repeat(24), request = 'r'.repeat(24);
+  page.fetch = async (url,options) => {
+    if (url.endsWith('/files'))
+      return {ok:true,json:async () => ({host:'pc',onDemand:true,uploads:true,files:page.files})};
+    assert.equal(url,'/s/key/publish');
+    const meta = JSON.parse(options.body);
+    posts.push(meta);
+    page.files = [{...meta,id,host:'pc',mine:true,onDemand:true,textFile:meta.text}];
+    return {status:201,text:async () => id};
+  };
+  await page.refresh();
+  const first = '\ufeffA,B\r\n1,2\r\n';
+  assert.equal(await page.upload({files:[new File([first],'table.csv')]}),true);
+  await settle();
+  await page.showPreview(page.files[0]);
+  const {previewBody,previewSave} = page.elements;
+  assert.equal(previewSave.textContent,'编辑');
+  await previewSave.onclick();
+  const editor = previewBody.children[0];
+  assert.equal(editor.tag,'textarea');
+  editor.value = 'A,B\n3,4\n';
+  editor.oninput();
+  await previewSave.onclick();
+  await settle();
+  assert.equal(posts.length,2);
+  assert.equal(posts[1].replace,posts[0].sha256);
+  assert.equal(posts[1].note,'');
+  const read = async ({sha256,size}) => {
+    await page.socket.onmessage({data:JSON.stringify({type:'read',request,id,sha256,start:0,length:size})});
+    return Buffer.from(await sent.at(-1).arrayBuffer()).subarray(24).toString();
+  };
+  assert.equal(await read(posts[0]),'');
+  assert.equal(await read(posts[1]),'\ufeffA,B\r\n3,4\r\n');
 });
 
 test('a browser node only publishes metadata, then serves requested slices and reports upload speed',async () => {

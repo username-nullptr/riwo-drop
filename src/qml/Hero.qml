@@ -27,6 +27,8 @@ Item {
         anchors { left: parent.left; leftMargin: hero.compact ? 16 : 22; verticalCenter: parent.verticalCenter }
         // Leave the right end of the banner clear for the illustration.
         width: Math.max(150,Math.min(218,hero.width-controls.implicitWidth-(hero.compact ? 146 : 184)))
+        height: implicitHeight
+        Behavior on height { NumberAnimation { duration: Theme.fadeInMs; easing.type: Easing.OutCubic } }
         spacing: 4
         UiText {
             width: parent.width
@@ -35,6 +37,7 @@ Item {
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14
             font.bold: true
             color: Theme.ink
+            Behavior on color { Theme.Blend {} }
         }
         UiText {
             objectName: "dropHint"
@@ -45,6 +48,8 @@ Item {
             font.pixelSize: hero.compact ? 12 : 13
             color: Theme.text
             wrapMode: Text.Wrap
+            Behavior on color { Theme.Blend {} }
+            Theme.FadeThrough on text {}
         }
     }
     Row {

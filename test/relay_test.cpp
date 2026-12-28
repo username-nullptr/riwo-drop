@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <condition_variable>
 #include <iostream>
+#include <future>
 
 using namespace std::chrono_literals;
 namespace http = riwo::http;
@@ -66,7 +67,15 @@ try {
     auto get = [&](std::string path) {
         return client.fetch(http::request(http::method::get, base + path));
     };
-    check(body(get("")).contains("Riwo Drop"), "receiver resource");
+    const auto receiver = body(get(""));
+    check(receiver.contains("Riwo Drop") && receiver.contains("function structuredPreview"), "receiver resource");
+    for (const auto name : {"pdf.min.mjs","pdf.worker.min.mjs","tiff.min.mjs"}) {
+        const auto module = get(std::string("/preview/")+name);
+        check(module.status().code()==200 && module.headers().find_first("Content-Type")=="text/javascript; charset=utf-8" &&
+              body(module).size()>10000,"offline preview decoder");
+    }
+    check(get("/preview/unknown.mjs").status().code()==404 && get("wrong/preview/pdf.min.mjs").status().code()==404,
+          "preview modules require a valid session and a known name");
     check(get("wrong/files").status().code() == 404, "invalid key");
     ws::client_config liveConfig;
     liveConfig.http = config;
@@ -79,9 +88,9 @@ try {
     barrier(1);
     {
         std::lock_guard lock(mutex);
-        check(preparations==1,"one disk snapshot for repeated pending and published paths");
+        check(preparations==1,"one disk scan for repeated pending and published paths");
     }
-    check(source.remove(), "remove fixture after snapshot");
+    check(item.path==source.fileName(),"the original binary is shared directly");
     check(live.read<std::string>().body == "refresh", "WebSocket notification");
     check(item.sha.toLatin1() == sha && body(get("/files")).contains(sha), "hash");
     check(!item.textFile && !item.imageFile && body(get("/files")).contains("\"imageFile\":false"),
@@ -155,6 +164,88 @@ try {
     relay.remove(item.id);
     wait([](auto& s) { return s.items.size() == 1; });
     check(get(path).status().code() == 404, "revoked");
+    // A new range reads the saved file, even if a download started before the edit.
+    QFile csv(dir.filePath("report.csv"));
+    const auto v1 = QByteArray::fromHex("efbbbf")+"a,b\r\n1,2\r\n";
+    check(csv.open(QIODevice::WriteOnly) && csv.write(v1)==v1.size(),"local CSV");
+    csv.close();
+    relay.share(csv.fileName());
+    const auto report = wait([](auto& s) { return s.items.size()==2; }).items.first();
+    const auto url = "/get/"+report.id.toStdString();
+    auto rangeRead = [&](const std::string& range) {
+        http::request request(http::method::get,base+url);
+        request.headers().add("Range",range);
+        return body(client.fetch(std::move(request)));
+    };
+    check(report.textFile && rangeRead("bytes=0-4")==v1.left(5) &&
+          !body(get("/files")).contains("versioned"),"read CSV without a version lease");
+    auto save = [&](drop::TextEdit edit) {
+        std::promise<drop::EditResult> promise;
+        relay.saveText(edit,[&](auto result) { promise.set_value(result); });
+        return promise.get_future().get();
+    };
+    auto result = save({report.id,report.sha,"a,b\n3,4\n"});
+    const auto v2 = QByteArray::fromHex("efbbbf")+"a,b\r\n3,4\r\n";
+    check(result.status=="saved" && body(get(url))==v2 && rangeRead("bytes=5-")==v2.mid(5),
+          "ranges follow the new CSV and preserve BOM and newlines");
+    check(csv.open(QIODevice::ReadOnly) && csv.readAll()==v2,"CSV source updated");
+    csv.close();
+    const auto disk = QByteArray::fromHex("fffe61000d000a00");
+    check(csv.open(QIODevice::WriteOnly) && csv.write(disk)==disk.size(),"external edit");
+    csv.close();
+    wait([&](auto& s) { return s.items.first().sha!=result.sha; });
+    drop::TextEdit draft{report.id,result.sha,"draft",{}, {},false,false,"a,b\r\n3,4\r\n",v2.left(4)};
+    auto collision = save(draft);
+    check(collision.status=="conflict" && body(get(url))==disk,"external changes prompt without retaining stale content");
+    draft.destination = dir.filePath("draft.csv");
+    QFile exported(draft.destination);
+    check(save(draft).status=="exported" && exported.open(QIODevice::ReadOnly) &&
+          exported.readAll()==QByteArray::fromHex("efbbbf")+"draft","save edited draft separately");
+    draft.destination.clear();
+    draft.expected = collision.sha;
+    const auto newer = QByteArray::fromHex("fffe63000d000a00");
+    check(csv.open(QIODevice::WriteOnly) && csv.write(newer)==newer.size(),"edit while dialog is open");
+    csv.close();
+    const auto second = save(draft);
+    check(second.status=="conflict" && second.sha!=collision.sha && csv.open(QIODevice::ReadOnly) &&
+          csv.readAll()==newer,"a stale force-save cannot overwrite a second edit");
+    csv.close();
+    draft.expected = second.sha;
+    draft.reload = true;
+    auto reloaded = save(draft);
+    check(reloaded.status=="reloaded" && body(get(url))==newer,"reload from disk explicitly");
+    check(save({report.id,reloaded.sha,"b\n"}).status=="saved" &&
+          body(get(url))==QByteArray::fromHex("fffe62000d000a00"),"preserve UTF-16LE");
+    relay.remove(report.id);
+    wait([](auto& s) { return s.items.size()==1; });
+    check(get(url).status().code()==404,"unshare edited file");
+
+    QFile large(dir.filePath("large.log"));
+    const auto big = QByteArray(16*1024*1024,'a')+"old";
+    check(large.open(QIODevice::WriteOnly) && large.write(big)==big.size(),"large text source");
+    large.close();
+    relay.share(large.fileName());
+    const auto log = wait([](auto& s){return s.items.size()==2;}).items.first();
+    const auto directURL = "/get/"+log.id.toStdString();
+    auto tail = [&] {
+        http::request request(http::method::get,base+directURL);
+        request.headers().add("Range","bytes=-3");
+        return body(client.fetch(std::move(request)));
+    };
+    check(log.textFile && tail()=="old","read large text range");
+    auto next = save({log.id,log.sha,"new"});
+    check(next.status=="saved" && tail()=="new","read updated content after saving large text");
+    check(large.remove(),"remove shared text");
+    wait([](auto& s){return s.items.first().missing;});
+    check(get(directURL).status().code()==404,"deleted file has no cached copy");
+    drop::TextEdit restore{log.id,next.sha,"restored",{}, {},false,false,"new","new"};
+    const auto deleted = save(restore);
+    check(deleted.status=="conflict" && deleted.sha=="missing","deleted source prompts before saving");
+    restore.expected = deleted.sha;
+    check(save(restore).status=="saved" && body(get(directURL))=="restored","force save recreates deleted source");
+    relay.remove(log.id);
+    wait([](auto& s){return s.items.size()==1;});
+
     relay.note("中文便签");
     auto note = wait([](auto& s) { return s.items.size() == 2; }).items.first();
     check(body(get("/get/" + note.id.toStdString())) == "中文便签", "UTF-8 note");
@@ -212,6 +303,25 @@ try {
     check(segment.status().code()==206 && body(segment)=="ftypisom" &&
           segment.headers().find_first("Content-Type")=="video/mp4" &&
           inlineHeader && inlineHeader->starts_with("inline;"),"inline video seek request");
+    auto shareBytes = [&](const std::string& name,const QByteArray& bytes) {
+        http::request request(http::method::post,base+"/upload?name="+name);
+        request.headers().add("X-Riwo-Client",std::string(32,'a'));
+        request.set_body(riwo::buffer(bytes.constData(),bytes.size()));
+        return "/get/"+body(client.fetch(std::move(request))).toStdString();
+    };
+    const auto sound = shareBytes("recording.bin",QByteArray("RIFF\x10\0\0\0WAVEfmt ",16));
+    http::request audio(http::method::get,base+sound+"?play=1");
+    audio.headers().add("Range","bytes=8-11");
+    const auto wave = client.fetch(std::move(audio));
+    check(wave.status().code()==206 && body(wave)=="WAVE" && wave.headers().find_first("Content-Type")=="audio/wav" &&
+          get(sound).headers().find_first("Content-Type")=="application/octet-stream" &&
+          body(get("/files")).contains("\"audioType\":\"audio/wav\""),"audio range playback and attachment");
+    const auto pdf = shareBytes("page.bin","%PDF-1.5\n");
+    check(body(get("/files")).contains("\"pdfFile\":true") &&
+          get(pdf+"?play=1").headers().find_first("Content-Type")=="application/octet-stream","PDF is never served inline");
+    const auto playlist = shareBytes("track.mp3","#EXTM3U\nhttps://example.invalid/file.mp3");
+    check(get(playlist+"?play=1").headers().find_first("Content-Type")=="application/octet-stream",
+          "audio suffix alone does not make a playlist playable");
     auto chunk = [&](std::string range, char owner = 'c') {
         http::request req(range.empty() ? http::method::get : http::method::post,base+"/upload?name=parts.bin");
         req.headers().add("X-Riwo-Client",std::string(32,owner));

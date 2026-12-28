@@ -21,9 +21,10 @@ struct Result {
     QString kind;
     QString text;
     QImage image;
-    std::shared_ptr<QFile> gif;
-    QUrl video;
+    std::shared_ptr<QFile> input;
+    QUrl media;
     QList<int> boundaries;
+    QByteArray prefix = "";
 };
 
 // Bound glyph shaping on long lines and the number of QTextBlocks on dense pages.
@@ -176,19 +177,20 @@ QImage firstScan(QByteArray& prefix, QByteArrayView part)
 Result readPreview(const Remote& source, bool view, const Progress& progress = {})
 {
     const auto& file = source.file;
-    if (view && !file.videoType.isEmpty()) {
+    if (view && !file.playbackType().isEmpty()) {
+        const auto kind = file.audioType.isEmpty() ? "video" : "audio";
         // File metadata can block on removable media and network paths.
         if (!file.path.isEmpty()) {
             const QFileInfo local(file.path);
             if (!local.isFile() || local.size()!=file.bytes || (source.savedModified>=0 &&
                 local.lastModified().toMSecsSinceEpoch()!=source.savedModified)) return {"failed"};
-            return {"video",{},{},{},QUrl::fromLocalFile(file.path)};
+            return {kind,{},{},{},QUrl::fromLocalFile(file.path)};
         }
         if ((source.base.scheme()!="http" && source.base.scheme()!="https") || file.id.isEmpty()) return {"failed"};
         auto url = source.base;
         url.setPath(url.path()+"/get/"+file.id);
         url.setQuery("play=1");
-        return {"video",{},{},{},url};
+        return {kind,{},{},{},url};
     }
     if (file.bytes<0 || file.sha.isEmpty()) return {"failed"};
     // Only image codecs need a seekable file. Text is decoded in the same pass
@@ -196,7 +198,7 @@ Result readPreview(const Remote& source, bool view, const Progress& progress = {
     const bool plain = file.textFile || !file.note.isEmpty();
     std::shared_ptr<QFile> input;
     std::optional<QStringDecoder> decoder;
-    QByteArray terminator;
+    QByteArray terminator, formatPrefix = "";
     QString text;
     QByteArray prefix;
     QCryptographicHash hash(QCryptographicHash::Sha256);
@@ -213,6 +215,7 @@ Result readPreview(const Remote& source, bool view, const Progress& progress = {
             if (!decoder) {
                 prefix.append(part);
                 if (prefix.size()<4 && received<file.bytes) return true;
+                formatPrefix = prefix.left(4);
                 const auto encoding = QStringConverter::encodingForData(prefix).value_or(QStringConverter::Utf8);
                 decoder.emplace(encoding);
                 QStringEncoder encoder(encoding);
@@ -271,9 +274,15 @@ Result readPreview(const Remote& source, bool view, const Progress& progress = {
             if (!validText(text)) return {"unsupported"};
         }
         auto offsets = view ? pageBoundaries(text) : QList<int>{};
-        return {"text",std::move(text),{},{},{},std::move(offsets)};
+        return {"text",std::move(text),{},{},{},std::move(offsets),formatPrefix};
     }
     if (!input->seek(0)) return {"failed"};
+    if (file.pdfFile) {
+        const auto header = input->peek(6);
+        if (!header.startsWith("%PDF-") && !header.startsWith("\n%PDF-")) return {"unsupported"};
+        input->moveToThread(nullptr);
+        return {"pdf",{},{},input};
+    }
 
     // Detect by content. Markup stays plain text until the user selects the rendered tab.
     QImageReader reader(input.get());
@@ -420,6 +429,12 @@ void Preview::open(const QString& key, const QString& savedPath)
     read(key,savedPath,Action::View);
 }
 
+void Preview::saveText(const QString& id, const QString& sha, const QString& value,
+                       const QUrl& destination, const QString& expected, bool reload)
+{
+    controller.saveText({id,sha,value,{},expected,reload,false,text,editPrefix},destination);
+}
+
 void Preview::copyFile(const QString& key, const QString& savedPath)
 {
     read(key,savedPath,Action::Copy);
@@ -439,7 +454,7 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
     if (findChildren<QThread*>().size()>=4) return failed("failed");
     const auto& file = source.file;
     const auto block = file.path.isEmpty() ? networkFirst : sectionSize;
-    const bool editing = !file.note.isEmpty() && !file.snapshot.isEmpty();
+    const bool editing = !file.note.isEmpty() && !file.id.isEmpty() && !file.path.isEmpty();
     if (action==Action::View && file.bytes>block && !file.sha.isEmpty() &&
         (file.textFile || !file.note.isEmpty()) && !editing) {
         stream = std::make_unique<PreviewStream>();
@@ -459,7 +474,7 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
                     Q_EMIT readProgress(percent);
                 },Qt::QueuedConnection);
             };
-            *result = readPreview(source,action==Action::View,action==Action::View ? Progress(report) : Progress{});
+            *result = readPreview(source,action!=Action::Copy,action!=Action::Copy ? Progress(report) : Progress{});
         } catch (const std::exception&) {
             result->kind = "failed";
         }
@@ -475,7 +490,8 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
             else Q_EMIT controller.notice(tr("无法读取或复制文本"),true);
             return;
         }
-        if (result->kind=="video") return Q_EMIT videoReady(result->video);
+        if (result->kind=="video" || result->kind=="audio")
+            return Q_EMIT mediaReady(result->media,result->kind=="audio");
         const bool refining = !image.isNull();
         image = std::move(result->image);
         if (refining && !image.isNull()) {
@@ -484,9 +500,17 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
         }
         Q_EMIT readProgress(-1);
         text = std::move(result->text);
+        editPrefix = result->prefix;
         boundaries = std::move(result->boundaries);
-        if (result->gif && startRenderer()) {
-            QMetaObject::invokeMethod(renderer,[worker=renderer,input=result->gif,size=image.size()] {
+        if (result->kind=="pdf") {
+            if (!startRenderer()) return Q_EMIT ready("failed",0);
+            QMetaObject::invokeMethod(renderer,[worker=renderer,input=result->input] {
+                worker->openPdf(input);
+            },Qt::QueuedConnection);
+            return;
+        }
+        if (result->input && startRenderer()) {
+            QMetaObject::invokeMethod(renderer,[worker=renderer,input=result->input,size=image.size()] {
                 worker->animate(input,size);
             },Qt::QueuedConnection);
         }
@@ -512,6 +536,14 @@ QString Preview::markupFor(const QString& name) const
     return text.isEmpty() ? QString{} : markupType(name);
 }
 
+void Preview::showPdfPage(int index)
+{
+    if (!renderer) return;
+    QMetaObject::invokeMethod(renderer,[worker=renderer,index] {
+        worker->pdfPage(index);
+    },Qt::QueuedConnection);
+}
+
 bool Preview::startRenderer()
 {
     if (findChildren<QThread*>().size()>=4) return false;
@@ -520,6 +552,18 @@ bool Preview::startRenderer()
     renderer->moveToThread(thread);
     connect(thread,&QThread::finished,renderer,&QObject::deleteLater);
     connect(thread,&QThread::finished,thread,&QObject::deleteLater);
+    connect(renderer,&PreviewRenderer::pdfRendered,this,[this,token=generation](int index,int pages,QImage pixels) {
+        if (token!=generation) return;
+        if (pixels.isNull()) {
+            if (!image.isNull()) return Q_EMIT sectionFailed();
+            cancelRender();
+            return Q_EMIT ready("unsupported",0);
+        }
+        image = std::move(pixels);
+        ++frameNumber;
+        Q_EMIT frameChanged();
+        Q_EMIT pdfPageReady(index,pages);
+    });
     connect(renderer,&PreviewRenderer::gifFrame,this,[this,token=generation](int index,QImage frame,int delay) {
         if (token!=generation) return;
         frameNumber = index;
@@ -553,12 +597,15 @@ void Preview::render(const QString& type, const QFont& font, QColor color, QRect
     lastView = view;
     painting = true;
     Q_EMIT renderingChanged();
-    // An SVG drawing, unlike a text page, needs definitions from the entire file.
-    const auto svg = stream && type=="svg" ? std::make_shared<Remote>(stream->source) : nullptr;
-    QMetaObject::invokeMethod(renderer,[worker=renderer,source=text,type,font,color,view,scale,svg] {
-        if (svg) {
-            const auto result = readPreview(*svg,false);
-            if (result.kind!="text") return Q_EMIT worker->painted("unsupported");
+    // Section boundaries can fall inside a quoted field or a JSON token.
+    const bool structured = type!="markdown" && type!="html" && type!="svg";
+    const auto whole = stream && extent.isEmpty() && (type=="svg" || structured)
+        ? std::make_shared<Remote>(stream->source) : nullptr;
+    QMetaObject::invokeMethod(renderer,[worker=renderer,source=text,type,font,color,view,scale,whole,structured] {
+        if (whole) {
+            if (structured && whole->file.bytes>2*1024*1024) return Q_EMIT worker->painted("limited");
+            const auto result = readPreview(*whole,false);
+            if (result.kind!="text") return Q_EMIT worker->painted(structured ? "limited" : "unsupported");
             return worker->paint(result.text,type,font,color,view,scale);
         }
         worker->paint(source,type,font,color,view,scale);
@@ -593,9 +640,14 @@ QString Preview::page(int index) const
     return text.mid(boundaries[index],boundaries[index+1]-boundaries[index]);
 }
 
-void Preview::editPage(int index, const QString& value)
+bool Preview::editPage(int index, const QString& value)
 {
-    if (index>=0 && index<boundaries.size()-1) edits.insert(index,value);
+    if (index>=0 && index<boundaries.size()-1) {
+        auto original = text.mid(boundaries[index],boundaries[index+1]-boundaries[index]);
+        if (original==value || original.replace("\r\n","\n").replace('\r','\n')==value) edits.remove(index);
+        else edits.insert(index,value);
+    }
+    return !edits.isEmpty();
 }
 
 QString Preview::fullText() const

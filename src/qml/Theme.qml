@@ -3,6 +3,7 @@ import QtQuick
 
 QtObject {
     readonly property int ms: 300
+    readonly property int fadeInMs: ms * .6
     readonly property int windowRadius: 16
     function minimumThumb(bar) {
         const track = bar.horizontal ? bar.availableWidth : bar.availableHeight
@@ -36,6 +37,21 @@ QtObject {
     readonly property color icon: muted
     readonly property color activeIcon: accent
     component Blend: ColorAnimation { duration: Theme.ms; easing.type: Easing.OutCubic }
+    component FadeThrough: Behavior {
+        id: change
+        readonly property Item item: targetProperty.object
+        SequentialAnimation {
+            NumberAnimation {
+                target: change.item; property: "opacity"; to: 0
+                duration: Theme.ms - Theme.fadeInMs; easing.type: Easing.InQuad
+            }
+            PropertyAction {}
+            NumberAnimation {
+                target: change.item; property: "opacity"; to: 1
+                duration: Theme.fadeInMs; easing.type: Easing.OutQuad
+            }
+        }
+    }
     Behavior on base { Blend {} }
     Behavior on panel { Blend {} }
     Behavior on field { Blend {} }

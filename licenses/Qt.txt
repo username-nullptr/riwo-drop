@@ -5,12 +5,14 @@ License, version 3 (LGPLv3). Copyright (C) 2023 The Qt Company Ltd and
 other contributors. Qt is a trademark of The Qt Company Ltd.
 
 The Qt modules used by this release come from qtbase, qtdeclarative,
-qtwebsockets, qtsvg, qttranslations and qtmultimedia. Qt Multimedia
+qtwebsockets, qtsvg, qttranslations, qtimageformats, qtwebengine
+(Qt PDF only) and qtmultimedia. Qt Multimedia
 uses the FFmpeg plugin by default. The Windows multimedia plugin and
 system codecs remain available as an alternative.
 See LGPL-3.0-only.txt and
 GPL-3.0-only.txt for the license texts and Qt-ThirdParty.txt for notices.
-These terms apply to their respective components.
+See PDFium.txt, libtiff.txt, libwebp.txt and preview-components.txt
+for the preview components. These terms apply to their respective components.
 
 Source and replacement
 

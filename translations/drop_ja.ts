@@ -278,6 +278,10 @@
         <source>复制文本</source>
         <translation>テキストをコピー</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>元のファイルが見つかりません</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -504,6 +508,14 @@
         <translation>プレーンテキスト</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>表形式</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>整形表示</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>プレビュー</translation>
     </message>
@@ -560,8 +572,44 @@
         <translation>ファイルが破損しているか、形式がサポートされていません</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>動画プレーヤーを読み込めません</translation>
+        <source>无法加载播放器</source>
+        <translation>プレーヤーを読み込めません</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>編集</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>名前を付けて保存</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>元のファイルが削除されました</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>別のアプリでファイルが変更されました</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>上書きすると元のファイルが再作成されます。</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>再読み込みすると編集中の内容を破棄し、ディスク上のファイルを共有します。上書きするとディスク上のファイルを編集中の内容で置き換えます。</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>再読み込み</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>強制保存</translation>
     </message>
 </context>
 <context>
@@ -645,6 +693,10 @@
     <message>
         <source>已保存</source>
         <translation>保存しました</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>元のファイルが変更されました</translation>
     </message>
 </context>
 <context>
@@ -1229,8 +1281,8 @@
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>動画を再生できません。共有が有効か、デバイスがこの形式に対応しているか確認してください。</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>再生できません。共有が有効で、端末がこの形式に対応しているか確認してください。</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1337,6 +1389,14 @@
     <message>
         <source>已另存到 %1</source>
         <translation>%1 に保存しました</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>保存できません。ファイルと保存先を確認してください。</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>保存しました</translation>
     </message>
 </context>
 <context>

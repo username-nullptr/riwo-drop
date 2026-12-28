@@ -279,6 +279,10 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <source>复制文本</source>
         <translation>Text kopieren</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>Quelldatei fehlt</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -505,6 +509,14 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Klartext</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>Tabelle</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>Formatiert</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>Vorschau</translation>
     </message>
@@ -561,8 +573,44 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Datei beschädigt oder Format nicht unterstützt</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>Videoplayer konnte nicht geladen werden</translation>
+        <source>无法加载播放器</source>
+        <translation>Der Player konnte nicht geladen werden.</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Speichern unter</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>Originaldatei gelöscht</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>Eine andere App hat die Datei geändert</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>Überschreiben erstellt die Originaldatei erneut.</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>Neu laden verwirft Ihre Änderungen und gibt die Datei auf dem Datenträger frei. Überschreiben ersetzt diese Datei durch Ihre Änderungen.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>Neu laden</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>Speichern erzwingen</translation>
     </message>
 </context>
 <context>
@@ -646,6 +694,10 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>已保存</source>
         <translation>Gespeichert</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>Quelldatei geändert</translation>
     </message>
 </context>
 <context>
@@ -1230,8 +1282,8 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>Video nicht abspielbar. Freigabe und Formatunterstützung prüfen.</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>Wiedergabe nicht möglich. Prüfe, ob die Freigabe noch verfügbar ist und das Gerät das Format unterstützt.</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1338,6 +1390,14 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>已另存到 %1</source>
         <translation>Gespeichert unter %1</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>Speichern fehlgeschlagen. Prüfen Sie die Datei und das Ziel.</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Gespeichert</translation>
     </message>
 </context>
 <context>

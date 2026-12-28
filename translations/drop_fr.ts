@@ -279,6 +279,10 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <source>复制文本</source>
         <translation>Copier le texte</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>Fichier source introuvable</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -505,6 +509,14 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Texte brut</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>Tableau</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>Avec mise en forme</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>Aperçu</translation>
     </message>
@@ -561,8 +573,44 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Fichier endommagé ou format non pris en charge</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>Impossible de charger le lecteur vidéo</translation>
+        <source>无法加载播放器</source>
+        <translation>Impossible de charger le lecteur.</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>Modifier</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Enregistrer sous</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>Fichier original supprimé</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>Une autre application a modifié le fichier</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>Écraser recréera le fichier original.</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>Recharger abandonne vos modifications et partage le fichier sur le disque. Écraser remplace ce fichier par votre version.</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>Recharger</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>Forcer l’enregistrement</translation>
     </message>
 </context>
 <context>
@@ -646,6 +694,10 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>已保存</source>
         <translation>Enregistré</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>Fichier source modifié</translation>
     </message>
 </context>
 <context>
@@ -1230,8 +1282,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>Lecture impossible. Vérifiez le partage et la prise en charge du format vidéo.</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>Lecture impossible. Vérifiez que le partage est toujours actif et que votre appareil prend en charge ce format.</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1338,6 +1390,14 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>已另存到 %1</source>
         <translation>Enregistré dans %1</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>Échec de l’enregistrement. Vérifiez le fichier et la destination.</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>Enregistré</translation>
     </message>
 </context>
 <context>

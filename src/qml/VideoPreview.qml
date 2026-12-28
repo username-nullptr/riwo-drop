@@ -7,6 +7,8 @@ ColumnLayout {
     id: video
     objectName: "videoPreview"
     required property url mediaUrl
+    property bool audioOnly: false
+    property string fileName: ""
     spacing: 8
     readonly property var player: videoPlayback
     readonly property bool playing: player.playing
@@ -47,14 +49,37 @@ ColumnLayout {
         interval: 300
         running: video.buffering
     }
-    Component.onCompleted: player.open(mediaUrl,screen.videoSink)
+    Component.onCompleted: player.open(mediaUrl,screen.videoSink,audioOnly)
     Component.onDestruction: shutdown()
     Shortcut { sequence: "Space"; enabled: video.visible && !video.failed && !video.closing; onActivated: video.player.toggle() }
     Rectangle {
         Layout.fillWidth: true; Layout.fillHeight: true
-        color: "#0b0c10"
+        color: video.audioOnly ? Theme.field : "#0b0c10"
+        Column {
+            anchors.centerIn: parent
+            width: parent.width-48
+            spacing: 18
+            visible: video.audioOnly && !video.failed
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(148,Math.max(56,video.height*.3)); height: width
+                radius: width*.25; color: Theme.tint
+                UiText {
+                    anchors.centerIn: parent
+                    text: "♫"; font.pixelSize: parent.width*.5; color: Theme.accent
+                }
+            }
+            UiText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: video.fileName.replace(/\.[^.]+$/, "")
+                font.pixelSize: 18; font.weight: Font.DemiBold
+                elide: Text.ElideMiddle
+            }
+        }
         VideoOutput {
             id: screen
+            visible: !video.audioOnly
             objectName: "videoOutput"
             anchors.fill: parent
             fillMode: VideoOutput.PreserveAspectFit
@@ -67,7 +92,7 @@ ColumnLayout {
             id: resume
             objectName: "videoResume"
             anchors.centerIn: parent
-            visible: video.player.paused && !video.failed && !video.buffering && !video.closing
+            visible: !video.audioOnly && video.player.paused && !video.failed && !video.buffering && !video.closing
             Accessible.name: qsTr("播放")
             focusPolicy: Qt.NoFocus
             hoverEnabled: true
@@ -115,8 +140,8 @@ ColumnLayout {
             anchors.centerIn: parent
             width: parent.width-40
             horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-            color: "white"
-            text: video.failed ? qsTr("无法播放视频，请检查分享是否有效或设备是否支持该格式") : ""
+            color: video.audioOnly ? Theme.muted : "white"
+            text: video.failed ? qsTr("无法播放，请检查分享是否有效或设备是否支持该格式") : ""
         }
     }
     component VideoSlider: Slider {
@@ -139,10 +164,22 @@ ColumnLayout {
         spacing: 10
         enabled: !video.failed
         AppButton {
+            visible: video.audioOnly
+            enabled: player.seekable
+            text: "−10s"
+            onClicked: player.seek(player.position-10000)
+        }
+        AppButton {
             objectName: "videoToggle"
             kind: "pale"; glyph: video.playing ? "Pause" : "Start"
             tip: video.playing ? qsTranslate("FilePane","暂停") : qsTr("播放")
             onClicked: video.player.toggle()
+        }
+        AppButton {
+            visible: video.audioOnly
+            enabled: player.seekable
+            text: "+10s"
+            onClicked: player.seek(player.position+10000)
         }
         UiText {
             text: video.time(seek.pressed ? seek.position*player.duration : player.position)+" / "+video.time(player.duration)

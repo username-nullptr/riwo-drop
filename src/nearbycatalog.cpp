@@ -48,8 +48,11 @@ std::optional<QList<Remote>> parseManifest(const QByteArray& data, const nearby:
         const auto excerpt = row["note"].toString().toUtf8();
         file.textFile = row["textFile"].toBool(hasTextSuffix(file.name));
         file.imageFile = row["imageFile"].toBool(hasImageSuffix(file.name));
-        if (!file.textFile && !file.imageFile && excerpt.isEmpty())
+        if (!file.textFile && !file.imageFile && excerpt.isEmpty()) {
             file.videoType = row["videoType"].toString(videoTypeForName(file.name));
+            file.audioType = row["audioType"].toString(audioTypeForName(file.name));
+            file.pdfFile = row["pdfFile"].toBool(file.name.endsWith(".pdf",Qt::CaseInsensitive));
+        }
         if (excerpt.size()<=file.bytes && excerpt.size()<=noteLimit)
             file.note = noteExcerpt(excerpt);
         ids.insert(file.id);

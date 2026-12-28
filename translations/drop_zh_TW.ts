@@ -279,6 +279,10 @@
         <source>复制文本</source>
         <translation>複製文字</translation>
     </message>
+    <message>
+        <source>找不到源文件</source>
+        <translation>找不到來源檔案</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
@@ -505,6 +509,14 @@
         <translation>純文字</translation>
     </message>
     <message>
+        <source>表格预览</source>
+        <translation>表格預覽</translation>
+    </message>
+    <message>
+        <source>格式化预览</source>
+        <translation>格式化預覽</translation>
+    </message>
+    <message>
         <source>渲染预览</source>
         <translation>渲染預覽</translation>
     </message>
@@ -561,8 +573,44 @@
         <translation>檔案損毀或格式不受支援</translation>
     </message>
     <message>
-        <source>无法加载视频播放器</source>
-        <translation>無法載入影片播放器</translation>
+        <source>无法加载播放器</source>
+        <translation>無法載入播放器</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>編輯</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>另存新檔</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>原文件已被删除</source>
+        <translation>原始檔案已刪除</translation>
+    </message>
+    <message>
+        <source>原文件已被其他程序修改</source>
+        <translation>其他程式已修改原始檔案</translation>
+    </message>
+    <message>
+        <source>强制保存将重新创建原文件。</source>
+        <translation>覆寫會重新建立原始檔案。</translation>
+    </message>
+    <message>
+        <source>重新加载会放弃当前编辑并分享磁盘上的内容。强制保存会用当前编辑覆盖磁盘上的文件。</source>
+        <translation>重新載入會捨棄本次編輯，並將磁碟上的內容更新到分享中。覆寫會取代磁碟上的檔案。</translation>
+    </message>
+    <message>
+        <source>重新加载</source>
+        <translation>重新載入</translation>
+    </message>
+    <message>
+        <source>强制保存</source>
+        <translation>強制儲存</translation>
     </message>
 </context>
 <context>
@@ -646,6 +694,10 @@
     <message>
         <source>已保存</source>
         <translation>已儲存</translation>
+    </message>
+    <message>
+        <source>源文件已更改</source>
+        <translation>來源檔案已變更</translation>
     </message>
 </context>
 <context>
@@ -1230,8 +1282,8 @@
 <context>
     <name>VideoPreview</name>
     <message>
-        <source>无法播放视频，请检查分享是否有效或设备是否支持该格式</source>
-        <translation>無法播放影片，請確認分享仍然有效且裝置支援此格式</translation>
+        <source>无法播放，请检查分享是否有效或设备是否支持该格式</source>
+        <translation>無法播放，請檢查分享是否有效或裝置是否支援此格式</translation>
     </message>
     <message>
         <source>正在缓冲…</source>
@@ -1338,6 +1390,14 @@
     <message>
         <source>已另存到 %1</source>
         <translation>已另存至 %1</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查文件和目标路径</source>
+        <translation>儲存失敗，請檢查檔案和目標路徑</translation>
+    </message>
+    <message>
+        <source>已保存</source>
+        <translation>已儲存</translation>
     </message>
 </context>
 <context>

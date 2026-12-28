@@ -91,6 +91,7 @@ public:
     Q_INVOKABLE void allowUploads(bool enabled);
     Q_INVOKABLE void addFiles(const QList<QUrl>& urls);
     Q_INVOKABLE void note(const QString& value);
+    void saveText(TextEdit edit, const QUrl& destination);
     Q_INVOKABLE void saveNote(const QString& id, const QString& sha, const QString& text, const QUrl& destination = {});
     Q_INVOKABLE void remove(const QString& id);
     Q_INVOKABLE void show(const QString& id);
@@ -114,6 +115,7 @@ Q_SIGNALS:
     void notice(QString text, bool error);
     void installFailed(QString reason, QString detail);
     void updateAvailable(QString message);
+    void textSaved(QString id, QString status, QString sha);
     void noteSaved(QString id, bool ok, bool exported);
     void tabRequested(int index);
     void networkRequested();
