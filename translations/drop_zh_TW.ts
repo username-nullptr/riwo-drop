@@ -280,8 +280,104 @@
         <translation>複製文字</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>找不到來源檔案</translation>
+        <source>源文件已删除</source>
+        <translation>來源檔案已刪除</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>檔案已替換，等待確認</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>%1 個讀取端</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>查看讀取此檔案的 IP 和連線資訊</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>確認分享</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>本機已修改</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>本機無法使用</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>正在核對</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>有新版本</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>重新下載並保留本機檔案</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>正在讀取 · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>目前沒有讀取端</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>桌面版</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>網頁版</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>預覽</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>%1 個連線</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>剛剛讀取</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>%1 開始</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>相同 IP 合併顯示，分段請求結束後短暫保留。</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>分享此路徑下的新檔案？</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>確認後，接收端可以讀取新內容。</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>檔案已更新，原下載已停止</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>下載最新版本</translation>
     </message>
 </context>
 <context>
@@ -612,6 +708,50 @@
         <source>强制保存</source>
         <translation>強制儲存</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>目前有 %1 個讀取端，儲存會中斷讀取。繼續儲存？</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>繼續儲存</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>%1 個讀取端</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>查看讀取端詳細資訊</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>檔案已更新，已停止播放</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>來源檔案已刪除</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>來源檔案已替換</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>連線中斷，等待重新連線…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>分享已到期</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>已取消分享</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>開啟最新版本</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -654,10 +794,6 @@
     <message>
         <source>读取中断</source>
         <translation>讀取中斷</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>暫存磁碟空間不足或無法寫入</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1425,6 +1561,18 @@
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>檔案已變更或無法移至資源回收筒</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>下載已停止，檔案已更新</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>下載已停止，分享已到期</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>下載已停止，來源檔案已刪除或替換</translation>
     </message>
 </context>
 <context>

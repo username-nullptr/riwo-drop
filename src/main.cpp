@@ -13,6 +13,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QQuickStyle>
+#include <QScreen>
 #include <QSystemTrayIcon>
 #include <QWindow>
 
@@ -78,6 +79,14 @@ int main(int argc, char** argv)
     controller.load(engine);
     if (engine.rootObjects().isEmpty()) return 1;
     auto window = qobject_cast<QWindow*>(engine.rootObjects().first());
+    if (auto screen = window->screen()) {
+        const auto area = screen->availableGeometry();
+        const auto size = window->size().boundedTo(area.size()).expandedTo(window->minimumSize());
+        if (window->size()!=size) {
+            window->resize(size);
+            window->setPosition(area.topLeft()+QPoint((area.width()-size.width())/2,(area.height()-size.height())/2));
+        }
+    }
     auto restore = [window] {
         QMetaObject::invokeMethod(window,"restoreFromTray");
     };

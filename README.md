@@ -22,7 +22,7 @@ Riwo Drop 是一款局域网文件和文字分享应用。电脑之间可以自�
 | --- | --- |
 | [使用手册](docs/usage.md) | 安装、分享范围、有效期、便签、在线预览、断点续传、快捷键和设置 |
 | [常见问题与排查](docs/troubleshooting.md) | 无法启动、扫码失败、设备发现、网页文件恢复与下载问题 |
-| [开发环境与构建](docs/development.md) | Windows、Linux 和 WSL 的依赖、Qt 路径、Riwo 配置和翻译更新 |
+| [开发环境与构建](docs/development.md) | Windows、Linux 和 WSL 的依赖、Qt 路径、Riwo 配置、[界面交互规则](docs/development.md#界面交互规则)和翻译更新 |
 | [架构与数据流](docs/architecture.md) | 模块关系图、代码入口、设备发现、HTTP 接口和文件生命周期 |
 | [测试与验证](docs/testing.md) | 测试清单、环境设置、回归命令、版本验证记录和跨设备验收 |
 | [跨平台打包与发布](docs/packaging.md) | CMake 安装、CPack 生成器、运行时自检、依赖及发布清单 |

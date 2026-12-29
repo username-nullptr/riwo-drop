@@ -175,7 +175,7 @@ Sheet {
                                     hoverEnabled: enabled
                                     Accessible.name: modelData.name+" "+modelData.version+" "+modelData.license
                                     onClicked: sheet.openEntry(index)
-                                    HoverHandler { enabled: row.enabled; cursorShape: Qt.PointingHandCursor }
+                                    Theme.ButtonCursor {}
                                     background: Rectangle {
                                         radius: 9; color: "transparent"
                                         border.color: row.visualFocus ? Theme.focus : "transparent"

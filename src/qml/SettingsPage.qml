@@ -57,7 +57,7 @@ Rectangle {
         Accessible.role: Accessible.RadioButton
         Accessible.checked: selected
         onVisualFocusChanged: if (visualFocus) scroll.reveal(option)
-        HoverHandler { enabled: option.enabled; cursorShape: Qt.PointingHandCursor }
+        Theme.ButtonCursor {}
         background: Rectangle {
             radius: 12
             color: option.selected ? Theme.target.tint : option.enabled && option.hovered ? Theme.target.hover : option.surface
@@ -374,6 +374,8 @@ Rectangle {
     TabBar {
         id: tabs
         objectName: "settingsTabs"
+        Binding { target: tabs.contentItem; property: "interactive"; value: false }
+        Binding { target: tabs.contentItem; property: "keyNavigationEnabled"; value: true }
         anchors.centerIn: header
         width: Math.min(448, header.width - 390); height: 42
         padding: 4; spacing: 0
@@ -390,7 +392,7 @@ Rectangle {
         component SettingsTab: TabButton {
             id: tab
             hoverEnabled: enabled
-            HoverHandler { enabled: tab.enabled; cursorShape: Qt.PointingHandCursor }
+            Theme.ButtonCursor {}
             background: Rectangle {
                 radius: 9; color: "transparent"
                 border.color: tab.visualFocus ? Theme.focus : "transparent"
@@ -479,7 +481,7 @@ Rectangle {
                         onActivated: bridge.language = currentValue
                         onVisualFocusChanged: if (visualFocus) scroll.reveal(language)
                         hoverEnabled: true
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        Theme.ButtonCursor {}
                         background: Rectangle {
                             radius: 10; color: Theme.field
                             border.color: language.visualFocus || language.down ? Theme.focus :
@@ -535,7 +537,7 @@ Rectangle {
                             readonly property bool selected: language.currentIndex===index
                             Accessible.role: Accessible.RadioButton
                             Accessible.checked: selected
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            Theme.ButtonCursor {}
                             background: Rectangle {
                                 radius: 9
                                 color: lang.selected ? Theme.tint : lang.highlighted ? Theme.hover : "transparent"

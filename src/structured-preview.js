@@ -1,109 +1,159 @@
-// Shared by the desktop render thread and the receiver's worker. Only this
-// bundled code is evaluated. File contents enter as data and leave as escaped HTML.
-function structuredPreview(text,type,dark) {
-  const escape = value => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  const output = [];
-  let length = 0;
-  function emit(value) {
-    length += value.length;
-    if (length>4*1024*1024) throw RangeError();
-    output.push(value);
-  }
+// Used by QML and the receiver. Keep source offsets so that changing a cell
+// does not reformat numbers, formulas, whitespace or quoting elsewhere.
+function parseTable(text,type) {
   if (text.length>2*1024*1024) throw RangeError();
-  if (type==='csv' || type==='tsv') {
-    const separator = type==='csv' ? ',' : '\t';
-    let row = 0, column = 0, width = 0, start = 0, quoted = false, closing = false;
-    emit('<table border="1" cellspacing="0" cellpadding="5" style="border-color:#888888">');
-    for (let i=0; i<=text.length; ++i) {
-      const c = text[i];
-      if (quoted) {
-        if (c==='"') {
-          if (text[i+1]==='"') ++i;
-          else { quoted = false; closing = true; }
-        }
-        continue;
+  const separator = type==='csv' ? ',' : '\t';
+  const rows = [];
+  let row = [], width = 0, start = 0, quoted = false, closing = false;
+  for (let i=0; i<=text.length; ++i) {
+    const c = text[i];
+    if (quoted) {
+      if (c==='"') {
+        if (text[i+1]==='"') ++i;
+        else { quoted = false; closing = true; }
       }
-      if (c==='"' && i===start) { quoted = true; continue; }
-      if (c!==separator && c!=='\r' && c!=='\n' && c!==undefined) {
-        if (closing || c==='"') throw SyntaxError();
-        continue;
-      }
-      if (c===undefined && start===i && !column) break;
-      if (column===0) emit('<tr>');
-      width = Math.max(width,++column);
-      // Also bound the rectangular layout of ragged tables in QTextDocument.
-      if (width>128 || width*(row+1)>16000 || i-start>32768) throw RangeError();
-      const field = closing ? text.slice(start+1,i-1).replace(/""/g,'"') : text.slice(start,i);
-      const tag = row ? 'td' : 'th';
-      emit('<'+tag+' style="white-space:pre">'+escape(field).replace(/\r\n?|\n/g,'<br>')+'</'+tag+'>');
-      closing = false;
-      if (c!==separator) {
-        emit('</tr>');
-        ++row;
-        column = 0;
-        if (c==='\r' && text[i+1]==='\n') ++i;
-      }
-      start = i+1;
+      continue;
     }
-    if (quoted || !row) throw SyntaxError();
-    emit('</table>');
-  } else {
-    const key = dark ? '#93c5fd' : '#1d4ed8', str = dark ? '#86efac' : '#116343';
-    const literal = dark ? '#fdba74' : '#9a3412';
-    let lines = 0;
-    function newline(depth) {
-      if (++lines>24000) throw RangeError();
-      emit('\n'+'  '.repeat(depth));
+    if (c==='"' && i===start) { quoted = true; continue; }
+    if (c!==separator && c!=='\r' && c!=='\n' && c!==undefined) {
+      if (closing || c==='"') throw SyntaxError();
+      continue;
     }
-    // Validate, then format the original tokens. Re-serializing the parsed
-    // values would round large integers and discard duplicate object keys.
-    function format(source) {
-      JSON.parse(source);
-      let depth = 0, previous = '';
-      for (let i=0; i<source.length; ++i) {
-        const c = source[i];
-        if (/\s/.test(c)) continue;
-        const open = previous==='[' || previous==='{';
-        if (c===']' || c==='}') {
-          --depth;
-          if (!open) newline(depth);
-          emit(c);
-        } else {
-          if (open || previous===',') newline(depth);
-          if (c==='[' || c==='{') {
-            if (++depth>96) throw RangeError();
-            emit(c);
-          } else if (c===':' || c===',') emit(c===':' ? ': ' : ',');
-          else {
-            const begin = i;
-            let color = literal;
-            if (c==='"') {
-              while (++i<source.length && source[i]!=='"') if (source[i]==='\\') ++i;
-              let next = i+1;
-              while (next<source.length && /\s/.test(source[next])) ++next;
-              color = source[next]===':' ? key : str;
-            } else {
-              while (i+1<source.length && /[a-z0-9+.\-E]/.test(source[i+1])) ++i;
-            }
-            if (i-begin>65536) throw RangeError();
-            emit('<span style="color:'+color+'">'+escape(source.slice(begin,i+1))+'</span>');
-          }
-        }
-        previous = c;
-      }
+    if (c===undefined && start===i && !row.length) break;
+    width = Math.max(width,row.length+1);
+    if (width>128 || width*(rows.length+1)>16000 || i-start>32768) throw RangeError();
+    const raw = closing ? text.slice(start+1,i-1).replace(/""/g,'"') : text.slice(start,i);
+    const value = raw.replace(/\r\n?/g,'\n');
+    row.push({start,end:i,quoted:closing,initial:value,value});
+    closing = false;
+    if (c!==separator) {
+      rows.push(row);
+      row = [];
+      if (c==='\r' && text[i+1]==='\n') ++i;
     }
-    emit('<pre>');
-    if (type==='json') format(text);
-    else {
-      let count = 0;
-      for (const line of text.split(/\r\n?|\n/)) {
-        if (!line.trim()) continue;
-        if (count++) newline(0);
-        format(line);
-      }
-      if (!count) throw SyntaxError();
-    }
-    emit('</pre>');
+    start = i+1;
   }
+  if (quoted || !rows.length) throw SyntaxError();
+  return {text,rows,width,separator,changes:0};
+}
+
+function editCell(table,r,c,value) {
+  const row = table.rows[r];
+  const end = row[row.length-1].end;
+  while (row.length<=c) row.push({extra:true,start:end,end,initial:'',value:''});
+  const cell = row[c];
+  if (cell.value!==cell.initial) --table.changes;
+  cell.value = value;
+  if (cell.value!==cell.initial) ++table.changes;
+}
+
+function withEndings(value,template,fallback) {
+  if (!/[\r\n]/.test(value)) return value;
+  const endings = /\r\n?|\n/g;
+  let last = fallback || '\n', done = false;
+  return value.replace(/\r\n?|\n/g,() => {
+    if (!done) {
+      const next = endings.exec(template);
+      if (next) last = next[0];
+      else done = true;
+    }
+    return last;
+  });
+}
+
+function tableText(table) {
+  if (!table.changes) return table.text;
+  const output = [];
+  const ending = (table.text.match(/\r\n?|\n/) || ['\n'])[0];
+  let pos = 0;
+  for (const row of table.rows) {
+    let missing = 0;
+    for (const cell of row) {
+      if (cell.extra) ++missing;
+      if (cell.value===cell.initial) continue;
+      const start = cell.start;
+      output.push(table.text.slice(pos,start),table.separator.repeat(missing));
+      missing = 0;
+      const value = withEndings(cell.value,table.text.slice(start,cell.end),ending);
+      output.push(cell.quoted || value.includes(table.separator) || /["\r\n]/.test(value)
+        ? '"'+value.replace(/"/g,'""')+'"' : value);
+      pos = cell.end;
+    }
+  }
+  output.push(table.text.slice(pos));
   return output.join('');
+}
+
+// Read-only tables are rendered off the UI thread as escaped markup.
+function structuredPreview(text,type) {
+  const table = parseTable(text,type);
+  const output = ['<table border="1" cellspacing="0" cellpadding="5" style="border-color:#888888">'];
+  let length = 0;
+  for (let i=0; i<table.rows.length; ++i) {
+    const tag = i ? 'td' : 'th';
+    output.push('<tr>');
+    for (const cell of table.rows[i]) {
+      const value = cell.value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+      const html = '<'+tag+' style="white-space:pre">'+value+'</'+tag+'>';
+      length += html.length;
+      if (length>4*1024*1024) throw RangeError();
+      output.push(html);
+    }
+    output.push('</tr>');
+  }
+  output.push('</table>');
+  return output.join('');
+}
+
+function codeType(name) {
+  const dot = name.lastIndexOf('.');
+  if (dot<0) return '';
+  const ext = name.slice(dot+1).toLowerCase();
+  if (/^(json|jsonl|ndjson)$/.test(ext)) return 'json';
+  if (/^(xml|xsd|xsl|html?|xhtml|svg|vue|svelte)$/.test(ext)) return 'xml';
+  if (/^(yaml|yml|toml|ini|conf|cfg|properties|env)$/.test(ext)) return 'config';
+  if (/^(py|pyw|rb|sh|bash|zsh|ps1|r|pl|cmake)$/.test(ext)) return 'script';
+  if (/^(sql|lua)$/.test(ext)) return 'sql';
+  if (/^(js|mjs|cjs|jsx|ts|tsx|jsonc|json5|css|scss|less|c|cc|cpp|cxx|h|hh|hpp|hxx|cs|java|go|rs|php|swift|kt|kts|scala|dart|qml|gradle|proto)$/.test(ext)) return 'code';
+  return '';
+}
+
+// Lex the original UTF-16 characters, including incomplete code while typing.
+// Output is [continuation state, start, length, palette index, ...].
+function codeSpans(line,type,previous) {
+  const tokens = [0];
+  const pattern = /"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|`(?:\\.|[^`\\])*`?|<!--|<\/?[\w:.-]+|\/\*|\/\/|--|#|[a-zA-Z_$][\w$]*|-?\b(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+  function block(start,offset,state) {
+    const end = state===1 ? '*/' : '-->';
+    const at = line.indexOf(end,offset);
+    if (at<0) tokens[0] = state;
+    pattern.lastIndex = at<0 ? line.length : at+end.length;
+    tokens.push(start,pattern.lastIndex-start,3);
+  }
+  if (previous>0) block(0,0,previous);
+  let m;
+  while ((m=pattern.exec(line))) {
+    const word = m[0], first = word[0];
+    if ((word==='/*' && (type==='code' || type==='sql')) || (word==='<!--' && type==='xml')) {
+      block(m.index,pattern.lastIndex,word==='/*' ? 1 : 2);
+      continue;
+    }
+    if ((word==='//' && type==='code') || (word==='--' && type==='sql') ||
+        (word==='#' && (type==='script' || type==='config'))) {
+      tokens.push(m.index,line.length-m.index,3);
+      break;
+    }
+    let k = pattern.lastIndex;
+    while (k<line.length && (line[k]===' ' || line[k]==='\t')) ++k;
+    const key = line[k]===':' || ((type==='xml' || type==='config') && line[k]==='=');
+    let style;
+    if (first==='"' || first==="'" || first==='`') style = key ? 0 : 1;
+    else if (/^-?\d/.test(word) || /^(true|false|null|undefined|none|nil|yes|no)$/i.test(word)) style = 2;
+    else if (type==='json') continue;
+    else if (key || (first==='<' && type==='xml') || line[k]==='(') style = 0;
+    else if (/^(as|async|await|break|case|catch|class|const|continue|def|default|delete|do|else|enum|export|extends|finally|fn|for|from|func|function|if|import|in|include|interface|lambda|let|namespace|new|of|package|pass|private|protected|public|raise|return|static|struct|switch|throw|try|type|using|var|void|while|yield|int|bool|char|string|double|select|where|and|or|not|join|insert|into|update|create|table|values|order|by|group|limit)$/i.test(word)) style = 4;
+    else continue;
+    tokens.push(m.index,word.length,style);
+  }
+  return tokens;
 }

@@ -279,8 +279,104 @@
         <translation>テキストをコピー</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>元のファイルが見つかりません</translation>
+        <source>源文件已删除</source>
+        <translation>元のファイルが削除されました</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>ファイルの置換を確認してください</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>読取中 %1 件</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>読み取り中の IP と接続情報を表示</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>共有を許可</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>ローカルで変更済み</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>ローカルで利用不可</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>確認中</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>新版あり</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>ローカルファイルを残して再ダウンロード</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>読み取り中 · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>読み取り中の端末はありません</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>デスクトップ</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>ブラウザー</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>再生</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>プレビュー</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>接続数 %1</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>直前に読取</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>%1 開始</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>同じ IP の接続はまとめて表示され、範囲リクエストの終了後もしばらく残ります。</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>同じパスの新しいファイルを共有しますか？</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>許可すると受信側が新しい内容を読み取れます。</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>ファイルが更新されたためダウンロードを停止しました</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>最新版をダウンロード</translation>
     </message>
 </context>
 <context>
@@ -611,6 +707,50 @@
         <source>强制保存</source>
         <translation>強制保存</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>保存すると %1 件の読み取りが中断されます。保存しますか？</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>保存する</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>読取中 %1 件</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>読み取り端末の詳細</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>ファイルが更新されたため再生を停止しました</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>元のファイルが削除されました</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>元のファイルが置換されました</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>接続が切れました。再接続を待っています…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>共有期限が切れました</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>共有が解除されました</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>最新版を開く</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -653,10 +793,6 @@
     <message>
         <source>读取中断</source>
         <translation>読み取りが中断されました</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>空き容量不足または一時ファイルの書き込みエラー</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1424,6 +1560,18 @@
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>ファイルが変更されたかゴミ箱に移動できません</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>ファイルが更新されたためダウンロードを停止しました</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>共有期限が切れたためダウンロードを停止しました</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>元のファイルが削除または置換されたためダウンロードを停止しました</translation>
     </message>
 </context>
 <context>

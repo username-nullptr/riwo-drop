@@ -159,7 +159,7 @@ try {
             if (!script.open(QIODevice::ReadOnly)) return Q_EMIT painted("limited");
             QJSEngine engine;
             const auto formatter = engine.evaluate(QString::fromUtf8(script.readAll())+"\nstructuredPreview");
-            const auto html = formatter.call({source,type,color.lightness()>128});
+            const auto html = formatter.call({source,type});
             if (!html.isString() || cancelled()) return Q_EMIT painted("limited");
             document->load(html.toString(),"html",font);
         }

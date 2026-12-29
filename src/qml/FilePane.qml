@@ -45,7 +45,7 @@ Card {
     function canDownload(file, repeatNotes = true) {
         return !file.running && (!file.path || (repeatNotes && !!file.note))
     }
-    function canPreview(file) { return !file.missing && !!(file.note || file.textFile || file.imageFile || file.videoType || file.audioType || file.pdfFile) }
+    function canPreview(file) { return !file.missing && !file.review && !(file.path && file.localState) && !!(file.note || file.textFile || file.imageFile || file.videoType || file.audioType || file.pdfFile) }
     // Qt 6.5 keeps one tooltip per window. Its anchor can disappear with its delegate.
     Component.onCompleted: {
         const tip = pane.ToolTip.toolTip
@@ -128,7 +128,7 @@ Card {
                     }
                     Glyph { visible: tabButton.index===4; name: "Clock"; tint: tabText.color; anchors.centerIn: parent }
                 }
-                HoverHandler { enabled: tabButton.enabled; cursorShape: Qt.PointingHandCursor }
+                Theme.ButtonCursor {}
             }
         }
     }
@@ -566,6 +566,7 @@ Card {
                         HoverHandler { id: fileHover }
                         HoverFill { active: fileHover.hovered || row.marked; anchors.topMargin: 3; anchors.bottomMargin: 3 }
                         RowLayout {
+                            id: fileLayout
                             anchors.fill: parent; anchors.rightMargin: page.selecting ? 10 : 0
                             spacing: 10
                             SelectionBox {
@@ -593,10 +594,12 @@ Card {
                                 }
                             }
                             ColumnLayout {
-                                Layout.fillWidth: true; spacing: row.savedPath ? 3 : 6
+                                Layout.fillWidth: true; Layout.minimumWidth: 0
+                                spacing: row.savedPath ? 3 : 6
+                                clip: true
                                 UiText {
                                     objectName: "fileTitle"+page.index+"_"+row.index
-                                    Layout.fillWidth: true
+                                    Layout.fillWidth: true; Layout.minimumWidth: 0
                                     elide: row.note ? Text.ElideRight : Text.ElideMiddle
                                     text: row.note ? row.modelData.note.replace(/\s+/g," ").trim()+
                                         (row.modelData.completeNote ? "" : "…") : row.modelData.name
@@ -606,9 +609,11 @@ Card {
                                     ToolTip.text: "<pre>"+text.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</pre>"
                                 }
                                 UiText {
-                                    Layout.fillWidth: true; elide: Text.ElideMiddle
+                                    objectName: "fileSource"+page.index+"_"+row.index
+                                    Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideMiddle
                                     color: Theme.muted; font.pixelSize: 12
-                                    text: (row.restoring ? qsTr("正在处理文件…") : row.modelData.missing ? qsTr("找不到源文件") : row.modelData.size)+"   ·   "+(page.index===0 ?
+                                    text: (row.restoring ? qsTr("正在处理文件…") : row.modelData.missing ? qsTr("源文件已删除") :
+                                        row.modelData.review ? qsTr("文件已替换，等待确认") : row.modelData.size)+"   ·   "+(page.index===0 ?
                                         (row.note ? row.modelData.name : row.modelData.path) : row.modelData.source || "")
                                     HoverHandler { id: sourceHover }
                                     ToolTip.visible: sourceHover.hovered && truncated && !preview.visible && !actions.visible
@@ -633,7 +638,8 @@ Card {
                                 }
                             }
                             ColumnLayout {
-                                visible: (page.index===1 || page.index===2) && stateLabel.text.length>0
+                                visible: (page.index===1 || page.index===2 ||
+                                          (page.index===3 && !!row.modelData.localState)) && stateLabel.text.length>0
                                 Layout.fillWidth: false
                                 Layout.maximumWidth: row.width*.34
                                 spacing: 4
@@ -650,6 +656,10 @@ Card {
                                         row.modelData.conflict ? qsTr("等待确认") :
                                         !row.transfer ? qsTr("排队中 · %1").arg(row.modelData.position) :
                                         row.transfer.checking ? qsTr("校验中") : qsTr("正在下载"))+"  "+row.percent :
+                                        row.modelData.localState==="modified" ? qsTr("本地已修改") :
+                                        row.modelData.localState==="unavailable" ? qsTr("本地不可用") :
+                                        row.modelData.localState==="checking" ? qsTr("正在核对") :
+                                        row.modelData.newVersion ? qsTr("有新版本") :
                                         row.modelData.failed ? qsTr("下载失败") : row.note ? "" :
                                         row.modelData.path ? qsTr("已下载") : qsTr("未下载")
                                 }
@@ -661,16 +671,50 @@ Card {
                                     font.pixelSize: 12; font.weight: Font.Medium; color: Theme.text
                                 }
                             }
-                            AppButton {
-                                objectName: "noteAction"+page.index+"_"+row.index
-                                visible: !page.selecting && !row.modelData.missing && (row.note || !!row.modelData.textFile)
-                                glyph: "Copy"
-                                tip: row.note ? qsTr("复制便签") : qsTr("复制文本")
-                                iconTint: Theme.activeIcon
-                                onClicked: {
-                                    const file = row.modelData
-                                    if (file.completeNote) bridge.copy(file.note)
-                                    else filePreview.copyFile(file.id || file.key,file.id ? "" : row.savedPath)
+                            Item {
+                                id: actionsColumn
+                                objectName: "fileActions"+page.index+"_"+row.index
+                                readonly property bool local: page.index===0
+                                readonly property bool canCopy: !page.selecting && !row.modelData.missing &&
+                                    !row.modelData.review && !(row.modelData.path && row.modelData.localState) &&
+                                    (row.note || !!row.modelData.textFile)
+                                // The local list owns both slots even when neither button is displayed.
+                                visible: local || canCopy
+                                implicitWidth: local ? Math.max(readers.implicitWidth+fileLayout.spacing+copyAction.implicitWidth,
+                                                                approve.visible ? approve.implicitWidth : 0) : copyAction.implicitWidth
+                                implicitHeight: Math.max(copyAction.implicitHeight,approve.visible ? approve.implicitHeight : 0)
+                                Layout.minimumWidth: implicitWidth
+                                Layout.leftMargin: local ? 4 : 0
+                                ReaderButton {
+                                    id: readers
+                                    objectName: actionsColumn.local ? "readerCount"+row.index : ""
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    enabled: !page.selecting
+                                    count: actionsColumn.local && !row.restoring && !row.modelData.review && !row.modelData.missing ?
+                                           (bridge.readers[row.modelData.id] || []).length : 0
+                                    onClicked: readerDetails.show(row.modelData)
+                                }
+                                AppButton {
+                                    id: approve
+                                    objectName: actionsColumn.local ? "approveShare"+row.index : ""
+                                    anchors { verticalCenter: parent.verticalCenter; right: parent.right }
+                                    visible: actionsColumn.local && !!row.modelData.review && !page.selecting
+                                    text: qsTr("确认分享"); kind: "pale"
+                                    onClicked: { approval.file = row.modelData; approval.open() }
+                                }
+                                AppButton {
+                                    id: copyAction
+                                    objectName: "noteAction"+page.index+"_"+row.index
+                                    anchors { verticalCenter: parent.verticalCenter; right: parent.right }
+                                    visible: actionsColumn.canCopy
+                                    glyph: "Copy"
+                                    tip: row.note ? qsTr("复制便签") : qsTr("复制文本")
+                                    iconTint: Theme.activeIcon
+                                    onClicked: {
+                                        const file = row.modelData
+                                        if (file.completeNote) bridge.copy(file.note)
+                                        else filePreview.copyFile(file.id || file.key,file.id ? "" : row.savedPath)
+                                    }
                                 }
                             }
                             AppButton {
@@ -684,7 +728,7 @@ Card {
                             AppButton {
                                 objectName: page.index===1 ? "quickDownload"+row.index : ""
                                 visible: !page.selecting && page.index===1 && pane.canDownload(row.modelData)
-                                glyph: "Download"; tip: qsTr("下载"); iconTint: Theme.activeIcon
+                                glyph: "Download"; tip: row.modelData.localState ? qsTr("重新下载，保留本地文件") : qsTr("下载"); iconTint: Theme.activeIcon
                                 onClicked: downloads.start(row.modelData.key)
                             }
                             AppButton {
@@ -730,7 +774,117 @@ Card {
         }
     }
     readonly property bool unsaved: preview.dirty
-    PreviewSheet { id: preview }
+    PreviewSheet {
+        id: preview
+        onInspectReaders: file => readerDetails.show(file)
+    }
+    Sheet {
+        id: readerDetails
+        objectName: "readerDetails"
+        width: Math.min(480,Overlay.overlay.width-40)
+        property string fileId: ""
+        property string fileName: ""
+        readonly property var rows: bridge.readers[fileId] || []
+        function show(file) {
+            fileId = file.id
+            fileName = file.name
+            open()
+        }
+        ColumnLayout {
+            anchors.fill: parent; spacing: 12
+            UiText {
+                text: qsTr("正在读取 · %1").arg(readerDetails.rows.length)
+                font.pixelSize: 18; font.weight: Font.DemiBold
+            }
+            UiText { text: readerDetails.fileName; Layout.fillWidth: true; elide: Text.ElideMiddle; color: Theme.muted }
+            UiText { visible: !readerDetails.rows.length; text: qsTr("当前没有读取端"); Layout.topMargin: 12 }
+            DesktopList {
+                objectName: "readerList"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(5,count)*64
+                clip: true
+                model: readerDetails.rows
+                delegate: Column {
+                    required property var modelData
+                    width: ListView.view.width; height: 64; spacing: 5
+                    Rectangle { height: 1; width: parent.width; color: Theme.line }
+                    UiText { text: modelData.ip; font.weight: Font.DemiBold; color: Theme.accent }
+                    UiText {
+                        font.pixelSize: 12; color: Theme.muted
+                        text: [modelData.client==="app" ? qsTr("桌面端") : qsTr("网页端"),
+                               modelData.mode==="play" ? qsTr("播放") : modelData.mode==="preview" ? qsTr("预览") : qsTr("下载"),
+                               modelData.connections ? qsTr("%1 个连接").arg(modelData.connections) : qsTr("刚刚读取"),
+                               qsTr("%1 开始").arg(Qt.formatTime(new Date(modelData.since),"hh:mm:ss"))].join("  ·  ")
+                    }
+                }
+            }
+            UiText {
+                text: qsTr("同一 IP 合并显示，分片请求结束后短暂保留。")
+                font.pixelSize: 12; color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true
+            }
+            AppButton { objectName: "closeReaders"; text: qsTr("关闭"); kind: "border"; Layout.alignment: Qt.AlignRight; onClicked: readerDetails.close() }
+        }
+    }
+    Sheet {
+        id: approval
+        width: Math.min(480,Overlay.overlay.width-40)
+        property var file: ({})
+        ColumnLayout {
+            anchors.fill: parent; spacing: 16
+            UiText { text: qsTr("分享此路径下的新文件？"); font.pixelSize: 17 }
+            UiText {
+                Layout.fillWidth: true; wrapMode: Text.WrapAnywhere
+                text: (approval.file.path || "")+"\n"+(approval.file.size || "")
+            }
+            UiText { text: qsTr("确认后，接收端可以读取新内容。") }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                AppButton { text: qsTr("取消"); onClicked: approval.close() }
+                AppButton {
+                    text: qsTr("确认分享"); kind: "primary"
+                    onClicked: { bridge.approve(approval.file.id,approval.file.sha); approval.close() }
+                }
+            }
+        }
+    }
+    Connections {
+        target: downloads
+        function onUpdated(name,key,folder) {
+            newer.jobs = newer.jobs.concat([{name,key,folder}])
+            newer.refresh()
+        }
+        function onSourcesChanged() { newer.refresh() }
+    }
+    Sheet {
+        id: newer
+        width: Math.min(480,Overlay.overlay.width-40)
+        property var jobs: []
+        property var latest: null
+        function refresh() {
+            if (!jobs.length) return
+            const info = downloads.sourceState(jobs[0].key)
+            latest = info.state==="updated" ? info.file : null
+            if (latest && !visible) open()
+            if (!latest && info.state!=="available" && info.state!=="offline") {
+                if (visible) close()
+                else { jobs = jobs.slice(1); Qt.callLater(refresh) }
+            }
+        }
+        onClosed: { jobs = jobs.slice(1); Qt.callLater(refresh) }
+        ColumnLayout {
+            anchors.fill: parent; spacing: 16
+            UiText { text: qsTr("文件已更新，原下载已停止"); font.pixelSize: 17 }
+            UiText { text: newer.jobs[0]?.name || ""; Layout.fillWidth: true; elide: Text.ElideMiddle }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                AppButton { text: qsTr("取消"); onClicked: newer.close() }
+                AppButton {
+                    text: qsTr("下载最新版本"); kind: "primary"; enabled: !!newer.latest
+                    onClicked: { downloads.start(newer.latest.key,newer.jobs[0].folder); newer.close() }
+                }
+            }
+        }
+    }
     component FileOption: ListOption {
         // Popup children are effectively invisible before open(). Measure the
         // items offered for this file while computing the anchor position.
@@ -791,7 +945,7 @@ Card {
             }
             FileOption {
                 objectName: "saveCopy"
-                offered: actions.file.note ? actions.local && !actions.file.missing : actions.completed
+                offered: actions.file.note ? actions.local && !actions.file.missing && !actions.file.review : actions.completed
                 text: qsTr("另存为")
                 onClicked: { actions.close(); pane.save(actions.file) }
             }
@@ -813,7 +967,7 @@ Card {
             }
             FileOption {
                 objectName: "removeFile"
-                offered: actions.local || actions.completed
+                offered: actions.local || (actions.completed && !actions.file.localState)
                 text: actions.local ? qsTr("取消分享") : qsTr("删除")
                 onClicked: {
                     actions.close()

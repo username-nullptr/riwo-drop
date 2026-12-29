@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.23)
-project(RiwoDrop VERSION 0.1.2 LANGUAGES CXX)
+project(RiwoDrop VERSION 0.1.3 LANGUAGES CXX)
 
 set(RIWODROP_GITEE_REPO "jin-xiaoqiang/riwo-drop" CACHE STRING "Primary Gitee release repository (owner/repo)")
 set(RIWODROP_GITHUB_REPO "username-nullptr/riwo-drop" CACHE STRING "Trusted GitHub release mirror (owner/repo), empty disables fallback")
@@ -65,7 +65,7 @@ set(drop_qml
     src/qml/MenuSurface.qml src/qml/MenuEnter.qml src/qml/MenuExit.qml
     src/qml/ListPopup.qml src/qml/ListOption.qml src/qml/HoverFill.qml
     src/qml/DesktopList.qml src/qml/DesktopScrollView.qml src/qml/ScrollInput.qml src/qml/OverlayScrollBar.qml
-    src/qml/Card.qml src/qml/Sheet.qml src/qml/AboutSheet.qml src/qml/PreviewSheet.qml
+    src/qml/Card.qml src/qml/Sheet.qml src/qml/AboutSheet.qml src/qml/PreviewSheet.qml src/qml/ReaderButton.qml
     src/qml/VideoPreview.qml src/qml/UpdateSheet.qml)
 set(RIWODROP_PRERELEASE "" CACHE STRING "Optional preview suffix without the leading dash, e.g. beta.1")
 set(drop_version "${PROJECT_VERSION}")

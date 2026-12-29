@@ -109,18 +109,21 @@ function stopServing(id) {
 
 // Track the lifetime of a direct connection independently of HTTP polling.
 function track(command,connection) {
-  const transfer = {id:command.id,sha256:command.sha256,close() {
+  const transfer = {id:command.id,ip:command.ip,sha256:command.sha256,
+    client:command.type==='desktop' ? 'app' : 'web',mode:command.preview ? 'preview' : 'download',close() {
     if (!outgoing.delete(transfer)) return;
     clearTimeout(timer);
     connection.close();
+    paintReaders();
   }};
   let timer;
-  function touch() {
+  function touch(reading = true) {
+    if (reading && !transfer.since) { transfer.since = Date.now(); paintReaders(); }
     clearTimeout(timer);
     timer = setTimeout(transfer.close,30000);
   }
   outgoing.add(transfer);
-  touch();
+  touch(false);
   return {close:transfer.close,touch};
 }
 
@@ -260,7 +263,7 @@ function browserDownload(file,signal,meter) {
     timeout = setTimeout(close,4500);
     const sdp = await description(pc,await pc.createOffer());
     const url = file.url ? file.url.replace(/\/get\/[^/]+$/,'/connect/'+file.id) : base+'/connect/'+file.id;
-    const res = await fetch(url,{method:'POST',body:JSON.stringify({sdp,sha256:file.sha256}),
+    const res = await fetch(url,{method:'POST',body:JSON.stringify({sdp,sha256:file.sha256,preview:!!file.preview}),
       credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:control.signal});
     if (!res.ok) throw Error();
     await pc.setRemoteDescription({type:'answer',sdp:await res.text()});

@@ -25,9 +25,8 @@ void CALLBACK addressChanged(void* context, PMIB_UNICASTIPADDRESS_ROW, MIB_NOTIF
 constexpr int manifestLimit = 512*1024;
 
 // An invalid response must never be treated as an authoritative empty list.
-std::optional<QList<Remote>> parseManifest(const QByteArray& data, const nearby::Device& device)
+std::optional<QList<Remote>> parseManifest(const QJsonObject& root, const nearby::Device& device)
 {
-    const auto root = QJsonDocument::fromJson(data).object();
     const auto host = root["host"].toString();
     if (!root["files"].isArray()) return std::nullopt;
     const auto files = root["files"].toArray();
@@ -57,6 +56,7 @@ std::optional<QList<Remote>> parseManifest(const QByteArray& data, const nearby:
             file.note = noteExcerpt(excerpt);
         ids.insert(file.id);
         const auto web = row["web"].toString();
+        file.versioned = row["versioned"].toBool();
         file.onDemand = !web.isEmpty() && row["onDemand"].toBool();
         file.source = web.isEmpty() ? (device.name.isEmpty() ? ip : device.name+" · "+ip) :
             QCoreApplication::translate("Relay","网页分享")+" · "+safeName(web.left(64))+" @ "+ip;
@@ -181,7 +181,10 @@ void NearbyCatalog::scan()
         const bool reachable = std::ranges::any_of(interfaces,[&](const auto& net) {
             return it->device.ip.isInSubnet(net.address.ip(),net.address.prefixLength());
         });
-        if (!reachable || it->age.elapsed()>=config.peerTimeoutMs) {
+        const bool expired = it->expires.hasExpired();
+        if (expired || !reachable || it->age.elapsed()>=config.peerTimeoutMs) {
+            for (const auto& file : std::as_const(it->files))
+                lost[file.identity()] = expired ? "expired" : "offline";
             if (it->pending) {
                 disconnect(it->pending,nullptr,this,nullptr);
                 it->pending->abort();
@@ -194,7 +197,9 @@ void NearbyCatalog::scan()
         // A live UDP responder alone cannot keep an unreachable HTTP catalog forever.
         if (it->failingSince.isValid() && it->failingSince.elapsed()>=config.peerTimeoutMs &&
             !it->files.isEmpty()) {
+            for (const auto& file : std::as_const(it->files)) lost[file.identity()] = "offline";
             it->files.clear();
+            it->removed.clear();
             changed = true;
         }
         if (!it->pending && (!it->device.revision || it->failingSince.isValid() ||
@@ -235,11 +240,29 @@ void NearbyCatalog::invalidate(const QUrl& base)
         }
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         std::optional<QList<Remote>> files;
+        QMap<QString,QString> removed;
         if (status==404 || status==410) {
             files.emplace();
         } else if (status==200 && reply->error()==QNetworkReply::NoError &&
                    reply->bytesAvailable()<=manifestLimit) {
-            files = parseManifest(reply->readAll(),it->device);
+            const auto root = QJsonDocument::fromJson(reply->readAll()).object();
+            files = parseManifest(root,it->device);
+            if (files) {
+                const auto ttl = root["remainingMs"].toInteger(-1);
+                it->expires = ttl<0 ? QDeadlineTimer(QDeadlineTimer::Forever) : QDeadlineTimer(std::min<qint64>(ttl,86400000000LL));
+                const auto host = root["host"].toString();
+                // A fresh manifest is authoritative even after an offline gap.
+                for (auto i=lost.begin(); i!=lost.end(); ++i)
+                    if (i.key().startsWith(host+"/")) i.value() = "revoked";
+                const auto rows = root["removed"].toArray();
+                for (const auto& value : rows) {
+                    const auto entry = value.toObject();
+                    const auto id = entry["id"].toString(), reason = entry["reason"].toString();
+                    if (removed.size()>=maxFiles) break;
+                    if (id.size()==24 && !id.contains('/') && (reason=="deleted" || reason=="replaced"))
+                        removed.insert(host+"/"+id,reason);
+                }
+            }
         }
         if (!files) {
             if (!it->failingSince.isValid()) it->failingSince.start();
@@ -247,7 +270,10 @@ void NearbyCatalog::invalidate(const QUrl& base)
         }
         it->lastSuccess.start();
         it->failingSince.invalidate();
-        if (it->files==*files) return;
+        for (const auto& old : std::as_const(it->files))
+            if (std::ranges::none_of(*files,[&](const Remote& f) { return old.identity()==f.identity(); }))
+                lost[old.identity()] = status==410 ? "expired" : "revoked";
+        it->removed = std::move(removed);
         it->files = std::move(*files);
         rebuild(CatalogChange::Manifest);
     });
@@ -257,14 +283,22 @@ void NearbyCatalog::rebuild(CatalogChange change)
 {
     QSet<QString> keys;
     QList<Remote> list;
+    while (lost.size()>1024) lost.erase(lost.begin());
+    QMap<QString,QString> removed = lost;
     for (const auto& peer : std::as_const(peers)) {
+        removed.insert(peer.removed);
         for (const auto& remote : peer.files) {
             if (remote.host==localHost || keys.contains(remote.key())) continue;
             keys.insert(remote.key());
             list.append(remote);
         }
     }
-    if (combined==list) return;
+    for (const auto& remote : list) {
+        lost.remove(remote.identity());
+        removed.remove(remote.identity());
+    }
+    if (combined==list && withdrawn==removed) return;
+    withdrawn = std::move(removed);
     combined = std::move(list);
     Q_EMIT filesChanged(change);
 }

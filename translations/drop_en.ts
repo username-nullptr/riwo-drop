@@ -279,8 +279,104 @@
         <translation>Copy text</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>Source file missing</translation>
+        <source>源文件已删除</source>
+        <translation>Source deleted</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>File replaced, awaiting approval</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Readers %1</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>View reader IP addresses and connections</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>Confirm sharing</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>Edited locally</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>Local copy unavailable</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>Checking</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>New version</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>Download again and keep the local copy</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>Reading now · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>No active readers</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>Desktop</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>Browser</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Play</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>Preview</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>Connections: %1</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>Just read</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>Started at %1</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>Requests from one IP are grouped. Entries remain briefly between ranges.</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>Share the new file at this path?</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>Once you confirm, recipients can read the new file.</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>File updated. Download stopped.</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>Download latest version</translation>
     </message>
 </context>
 <context>
@@ -611,6 +707,50 @@
         <source>强制保存</source>
         <translation>Force save</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>Saving will interrupt active readers (%1). Save anyway?</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>Save anyway</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Readers %1</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>View reader details</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>Playback stopped because the file changed</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>Source deleted</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>Source replaced</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>Connection lost. Waiting to reconnect…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>Share expired</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>Sharing canceled</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>Open latest version</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -653,10 +793,6 @@
     <message>
         <source>读取中断</source>
         <translation>Read interrupted</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>Not enough space or cannot write temporary file</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1424,6 +1560,18 @@
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>The file changed or could not be moved to the trash</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>Download stopped because the file changed</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>Download stopped because the share expired</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>Download stopped because the source was deleted or replaced</translation>
     </message>
 </context>
 <context>

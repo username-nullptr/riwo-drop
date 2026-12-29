@@ -115,19 +115,33 @@ cmake -E env --unset=QT_QUICK_BACKEND QT_MEDIA_BACKEND=windows QSG_RHI_BACKEND=o
 
 | 改动区域 | CTest 名称 | 主要验证内容 |
 | --- | --- | --- |
-| [传输服务](../test/relay_test.cpp) | `relay` | 直读文件、保存后读取最新内容、摘要、范围请求、网页所有权、重复保存、分片续传、撤销和过期 |
+| [传输服务](../test/relay_test.cpp) | `relay` | 直读文件、变更后拒绝旧 GET 和 HEAD、同路径重建后的确认、读取端去重和信息隔离、范围请求、网页所有权、重复保存、撤销和过期 |
 | [设备发现](../test/nearby_test.cpp) | `nearby` | 多个回环地址、独立端口、来源区分、HTTP 版本切换和网卡变化 |
 | [清单](../test/catalog_test.cpp) | `catalog` | 请求次数、版本乱序、并发刷新、失败恢复和离线清理 |
-| [后台下载](../test/download_test.cpp) | `download` | 多分片下载中立即暂停再继续、WS 和 WSS 直连及断线续传、HTTP/2 转发、错误区间、校验、另存为、历史恢复和外部删除 |
+| [后台下载](../test/download_test.cpp) | `download` | 多分片下载中立即暂停再继续、WS 和 WSS 直连及断线续传、HTTP/2 转发、错误区间、传输途中等长改写、旧分片过期、另存为、历史恢复、外部删除、修改后保护及重新下载自动编号 |
 | [软件更新](../test/update_test.cpp) | `updates`、`about` | 定时轮询、运行中发布新版本、失败后恢复、手动与自动检查重叠、正式版与预览版、更新设置、主备切换、跳过版本、下载进度与速度、分享中的安装入口、重定向、摘要和签名校验、文件回滚及更新界面 |
-| [网页](../test/receive_test.mjs) | `mobile_receive` | 二维码、按需分享、传输速度、直连回退、重复刷新与撤销、预览、下载、分页与页面恢复 |
+| [网页](../test/receive_test.mjs) | `mobile_receive` | 二维码、按需分享、传输速度、直连回退、重复刷新与撤销、33 MiB 文件内容变更、提交前版本变化、换版停播、读取端详情、分页与页面恢复 |
 | [进程单例](../test/instance_test.cpp) | `instance` | 重复启动时唤起主进程、转交文件路径、退出后重新启动 |
 | 桌面主流程 | `desktop`、`download_ui`、`preferences` | 拖放、启动时立即显示分享列表、小文件优先就绪、恢复中取消、下载交互、设置持久化 |
-| 新增预览格式 | `preview_formats`、`mobile_receive`、`relay` | WebP、TIFF 解码，PDF 翻页和页码跳转，音频播放及分段请求，表格引号和跨行内容，JSON 长整数、原文保留和错误回退，CSV 和 JSON 系列原文编辑、编码和换行、未保存标记、外部修改时的重新加载和强制保存、删除原件后强制保存 |
-| 预览 | `preview`、`mobile_receive`、`video` | 标签切换动画、Markdown 跨页排版、大表格按可见区域绘制、密集文本和跨段 Unicode、长行和便签分页、静态 HTML 和 SVG、渐进式 JPEG 首轮扫描、GIF 播放、慢网络下的预读、重试与取消、[测试视频](../test/colors.mp4)的暂停定位、连续拖动、松手后进度保持、网络无响应时关闭预览 |
+| 新增预览格式 | `preview_formats`、`mobile_receive`、`relay` | WebP、TIFF 解码，PDF 翻页和页码跳转，音频播放及分段请求，文本直接编辑，表格键盘输入和原文互切，缺列、引号、跨页字段和混合行尾，代码原文高亮、JSON 长整数和重复键、未保存标记、外部修改时的重新加载和强制保存、删除原件后强制保存 |
+| 预览 | `preview`、`mobile_receive`、`video` | 标签切换动画、Markdown 跨页排版、大表格按可见区域绘制、密集文本和跨段 Unicode、长行和便签分页、静态 HTML 和 SVG、渐进式 JPEG 首轮扫描、GIF 播放、慢网络下的预读、重试与取消、[测试视频](../test/colors.mp4)的暂停定位、连续拖动、松手后进度保持、网络无响应时关闭预览、读取端列表与预览联动、同版断线续播和换版停播 |
 | 菜单与窗口 | `menu`、`tray`、`about` | 标题菜单、[托盘](../test/tray_test.cpp)、关于页和许可说明 |
 | 风格与语言 | `themes`、`languages`、`mobile_themes` | 多语言布局、主题与网页配色 |
-| 列表交互 | `selection`、`scrolling`、`list_motion` | 多选、滚动、分页和列表动画 |
+| 列表交互 | `selection`、`scrolling`、`list_motion` | 多选、滚动、分页、列表动画、文本与媒体混排时的读取端列对齐、长路径省略和窄窗口提示 |
+
+### 界面交互回归
+
+按[界面交互规则](development.md#界面交互规则)检查新增控件及其所在的弹窗、菜单和滚动区域。桌面端可用以下命令运行相关测试，其中 `mobile_receive` 同时检查网页交互。
+
+```sh
+ctest --test-dir build -C Release --output-on-failure -R "^(scrolling|preview_formats|mobile_receive|list_motion|selection|video|themes)$"
+```
+
+- [ ] 在文字按钮、图标按钮、标签、菜单、开关和复选框上移动鼠标。可用时显示手形，禁用时恢复默认，检查状态切换和按钮边缘。
+- [ ] 设置和预览的标签栏不随鼠标拖动或滚轮横移。标签获得焦点后，左右方向键仍可切换页面。
+- [ ] 在列表、设置、读取端详情、文本、表格和图片中分别测试滚轮、触控板和拖动滚动条。输入停止后位置应保持不变。触摸屏上用手指快速滑动，再用鼠标按下或滚轮打断惯性。
+- [ ] 在桌面和网页打开自己的 CSV 或 TSV。单击后输入不改值，双击或按 `F2` 可编辑。检查输入法确认候选词、`Alt+Enter` 替换选区换行、两种回车结束编辑、切换原文保留草稿以及保存后重新打开。外部文件仍为只读。
+- [ ] 最小窗口宽度下混排长路径视频、文本和便签。让读取端数量从零变为非零再归零，检查提示和详情，确认路径未进入隐藏按钮的预留区域，操作列没有移动。
 
 ### Linux 便携版升级回归
 

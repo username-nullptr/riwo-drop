@@ -279,8 +279,104 @@
         <translation>텍스트 복사</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>원본 파일 없음</translation>
+        <source>源文件已删除</source>
+        <translation>원본 삭제됨</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>파일 교체됨, 확인 필요</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>읽는 기기 %1대</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>읽는 기기의 IP 및 연결 정보 보기</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>공유 확인</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>로컬 수정됨</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>로컬 사용 불가</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>확인 중</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>새 버전 있음</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>로컬 파일을 유지하고 다시 다운로드</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>읽는 중 · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>읽는 기기가 없습니다</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>데스크톱</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>브라우저</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>재생</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>미리 보기</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>연결 %1개</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>방금 읽음</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>%1 시작</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>같은 IP의 연결을 함께 표시합니다. 구간 요청이 끝난 뒤에도 잠시 표시됩니다.</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>닫기</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>이 경로의 새 파일을 공유할까요?</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>확인하면 수신자가 새 내용을 읽을 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>파일이 변경되어 다운로드를 중지했습니다</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>최신 버전 다운로드</translation>
     </message>
 </context>
 <context>
@@ -611,6 +707,50 @@
         <source>强制保存</source>
         <translation>강제 저장</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>저장하면 기기 %1대의 읽기가 중단됩니다. 저장할까요?</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>계속 저장</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>읽는 기기 %1대</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>읽는 기기 세부 정보</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>파일이 변경되어 재생을 중지했습니다</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>원본 삭제됨</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>원본 교체됨</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>연결이 끊겼습니다. 재연결 대기 중…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>공유 만료됨</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>공유 취소됨</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>최신 버전 열기</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -653,10 +793,6 @@
     <message>
         <source>读取中断</source>
         <translation>읽기 중단됨</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>공간이 부족하거나 임시 파일을 쓸 수 없습니다</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1424,6 +1560,18 @@
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>파일이 변경되었거나 휴지통으로 이동할 수 없습니다</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>파일이 변경되어 다운로드를 중지했습니다</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>공유가 만료되어 다운로드를 중지했습니다</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>원본이 삭제되거나 교체되어 다운로드를 중지했습니다</translation>
     </message>
 </context>
 <context>

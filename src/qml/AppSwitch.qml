@@ -14,7 +14,7 @@ AbstractButton {
     Accessible.name: text
     Accessible.description: description
     Accessible.checked: checked
-    HoverHandler { enabled: control.enabled; cursorShape: Qt.PointingHandCursor }
+    Theme.ButtonCursor {}
     contentItem: Item {
         Column {
             id: labels

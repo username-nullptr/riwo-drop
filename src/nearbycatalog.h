@@ -2,6 +2,7 @@
 #include "nearby.h"
 #include "remote.h"
 #include <QElapsedTimer>
+#include <QDeadlineTimer>
 #include <QMap>
 #include <QNetworkAccessManager>
 #include <QTimer>
@@ -25,6 +26,7 @@ public:
     void manifestChanged();
 
     const QList<Remote>& files() const { return combined; }
+    const QMap<QString,QString>& removed() const { return withdrawn; }
     // Only known discovery endpoints can be refreshed. Concurrent hints coalesce.
     void invalidate(const QUrl& endpoint);
 
@@ -36,9 +38,11 @@ private:
     struct Peer {
         nearby::Device device;
         QElapsedTimer age, lastSuccess, failingSince;
+        QDeadlineTimer expires{QDeadlineTimer::Forever};
         QNetworkReply* pending = nullptr;
         bool refreshAgain = false;
         QList<Remote> files;
+        QMap<QString,QString> removed;
     };
 
     void scan();
@@ -57,6 +61,7 @@ private:
     QList<nearby::Network> interfaces;
     QMap<QUrl,Peer> peers;
     QList<Remote> combined;
+    QMap<QString,QString> withdrawn, lost;
     QNetworkAccessManager manager;
     std::unique_ptr<nearby::Search> finder;
     QTimer refresh;

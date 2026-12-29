@@ -280,8 +280,104 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Text kopieren</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>Quelldatei fehlt</translation>
+        <source>源文件已删除</source>
+        <translation>Quelldatei gelöscht</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>Datei ersetzt, Bestätigung nötig</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Leser %1</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>IP-Adressen und Verbindungen anzeigen</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>Freigabe bestätigen</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>Lokal geändert</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>Lokal nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>Prüfung läuft</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>Neue Version</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>Erneut laden und lokale Datei behalten</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>Lesezugriffe · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>Keine aktiven Leser</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>Desktop</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>Browser</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Wiedergeben</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>Verbindungen: %1</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>Gerade gelesen</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>Seit %1</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>Verbindungen derselben IP werden zusammengefasst und bleiben nach Teilanfragen kurz sichtbar.</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>Neue Datei an diesem Pfad freigeben?</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>Nach der Bestätigung können Empfänger den neuen Inhalt lesen.</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>Datei geändert. Download gestoppt.</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>Neueste Version laden</translation>
     </message>
 </context>
 <context>
@@ -612,6 +708,50 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <source>强制保存</source>
         <translation>Speichern erzwingen</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>Speichern unterbricht die Lesezugriffe (%1). Trotzdem speichern?</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>Trotzdem speichern</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Leser %1</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>Leser anzeigen</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>Datei geändert. Wiedergabe gestoppt.</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>Quelldatei gelöscht</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>Quelldatei ersetzt</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>Verbindung verloren. Warte auf erneute Verbindung…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>Freigabe abgelaufen</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>Freigabe aufgehoben</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>Neueste Version öffnen</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -654,10 +794,6 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>读取中断</source>
         <translation>Lesen unterbrochen</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>Temporärer Speicher voll oder nicht beschreibbar</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1425,6 +1561,18 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>Datei geändert oder nicht in den Papierkorb verschiebbar</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>Download wegen Dateiänderung gestoppt</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>Download gestoppt, Freigabe abgelaufen</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>Download gestoppt, Quelldatei gelöscht oder ersetzt</translation>
     </message>
 </context>
 <context>

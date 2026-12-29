@@ -279,8 +279,104 @@
         <translation>Копировать текст</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>Исходный файл не найден</translation>
+        <source>源文件已删除</source>
+        <translation>Источник удалён</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>Файл заменён, нужно подтверждение</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Читают %1</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>Показать IP-адреса и подключения читателей</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>Открыть доступ</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>Изменён локально</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>Копия недоступна</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>Проверка</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>Новая версия</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>Скачать ещё раз и сохранить локальный файл</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>Читают · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>Сейчас никто не читает</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>Приложение</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>Браузер</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Воспроизвести</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>Просмотр</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>Подключений: %1</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>Только что</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>С %1</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>Подключения с одного IP объединены и видны ещё некоторое время после запроса фрагмента.</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>Открыть доступ к новому файлу по этому пути?</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>После подтверждения получатели смогут прочитать новый файл.</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>Файл изменился. Загрузка остановлена.</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>Скачать новую версию</translation>
     </message>
 </context>
 <context>
@@ -611,6 +707,50 @@
         <source>强制保存</source>
         <translation>Сохранить принудительно</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>Сохранение прервёт чтение на устройствах (%1). Продолжить?</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>Всё равно сохранить</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Читают %1</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>Кто читает файл</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>Файл изменился. Воспроизведение остановлено.</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>Источник удалён</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>Источник заменён</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>Связь потеряна. Ожидание подключения…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>Срок доступа истёк</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>Доступ закрыт</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>Открыть новую версию</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -653,10 +793,6 @@
     <message>
         <source>读取中断</source>
         <translation>Чтение прервано</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>Мало места или ошибка записи временного файла</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1424,6 +1560,18 @@
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>Файл изменён или его не удалось переместить в корзину</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>Загрузка остановлена из-за изменения файла</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>Загрузка остановлена, срок доступа истёк</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>Загрузка остановлена, источник удалён или заменён</translation>
     </message>
 </context>
 <context>

@@ -2,6 +2,10 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    component ButtonCursor: HoverHandler {
+        enabled: !!parent && parent.enabled
+        cursorShape: Qt.PointingHandCursor
+    }
     readonly property int ms: 300
     readonly property int fadeInMs: ms * .6
     readonly property int windowRadius: 16

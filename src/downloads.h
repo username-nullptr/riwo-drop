@@ -8,6 +8,7 @@
 #include <QUrl>
 #include <QVariantMap>
 #include <filesystem>
+#include <atomic>
 #include <set>
 
 namespace drop {
@@ -19,6 +20,7 @@ struct DownloadConflict {
     QString path;
     qint64 bytes = -1;
     qint64 modified = 0;
+    QString identity;
     bool operator==(const DownloadConflict&) const = default;
 };
 
@@ -37,7 +39,9 @@ class Downloads final : public QObject {
 public:
     Downloads();
     ~Downloads() override;
-    void setAvailable(QList<Remote> files, CatalogChange change = CatalogChange::Manifest);
+    void setAvailable(QList<Remote> files, CatalogChange change = CatalogChange::Manifest,
+                      const QMap<QString,QString>& removed = {});
+    Q_INVOKABLE QVariantMap sourceState(const QString& key) const;
     void setReceiverTls(std::shared_ptr<const QSslConfiguration> tls) { receiverTls = std::move(tls); }
     Remote previewSource(const QString& key, const QString& savedPath) const;
     QVariantList files() const;
@@ -71,6 +75,8 @@ public:
 Q_SIGNALS:
     void maxTransfersChanged();
     void filesChanged();
+    void sourcesChanged();
+    void updated(QString name, QString key, QUrl folder);
     void progressChanged();
     void folderChanged();
     void defaultFolderChanged();
@@ -112,6 +118,11 @@ private:
     struct Monitor;
     std::unique_ptr<Monitor> monitor;
     QSet<QString> failures;
+    QMap<QString,QString> absent;
+    QHash<QString,quint64> checks;
+    quint64 lastCheck = 0;
+    void cleanupPartials(const QString& obsolete);
+    void reportChange(const Task& task, const QString& fallback = {});
     enum class Stop { None, Pause, Cancelled, Revoked, Offline, Requeue };
     struct Run {
         std::shared_ptr<TransferState> state;
@@ -127,7 +138,8 @@ private:
     int capacity = defaultTransfers;
     QHash<QString,Run> running;
     QSet<QPair<QString,QString>> pendingCopies;
-    QThreadPool workers, copies;
+    QThreadPool workers, copies, checksPool;
+    std::atomic_bool closing{false};
     std::shared_ptr<const QSslConfiguration> receiverTls;
 };
 } // namespace drop

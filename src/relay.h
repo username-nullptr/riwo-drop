@@ -41,6 +41,8 @@ struct Item {
     QString audioType;
     bool pdfFile = false;
     bool missing = false; // Local source was removed while shared.
+    bool versioned = false; // Remote supports version-bound reads and final HEAD.
+    bool review = false; // A different file occupies a previously shared path.
     QString playbackType() const { return audioType.isEmpty() ? videoType : audioType; }
     bool completeNote() const { return !note.isEmpty() && note.toUtf8().size()==bytes; }
     bool operator==(const Item&) const = default;
@@ -60,6 +62,7 @@ struct Bindings {
 
 struct LocalShare {
     QString id, path;
+    QString approvedSha;
     bool operator==(const LocalShare&) const = default;
 };
 
@@ -77,6 +80,7 @@ struct State {
     // Saved order, including pending restores. Only items can be served.
     QList<LocalShare> localShares;
     QList<Item> items;
+    QMap<QString,QJsonArray> readers; // Private to the publisher. Never in LAN manifests.
     int clients = 0, preparing = 0, receiving = 0;
     bool uploads = false;
     // Local only. Share the active web listener's TLS identity with the
@@ -113,7 +117,7 @@ public:
     void setMaxTransfers(int count);
     void setLimits(std::shared_ptr<Bandwidth> incoming, std::shared_ptr<Bandwidth> outgoing);
     void setHost(QString id, QString name);
-    void setExternal(QJsonArray files);
+    void setExternal(QJsonArray files,QJsonArray removed = {});
     void stop(quint64 command = 0);
     void setTheme(QJsonObject theme);
     void allowUploads(bool enabled);
@@ -123,6 +127,7 @@ public:
     void saveNote(QString id, QString sha, QString text, QString destination, std::function<void(bool)> done);
     void saveText(TextEdit edit, std::function<void(EditResult)> done);
     void remove(QString id);
+    void approve(QString id, QString sha);
 private:
     struct Impl;
     std::unique_ptr<Impl> impl;

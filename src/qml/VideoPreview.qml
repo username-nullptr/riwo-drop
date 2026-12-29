@@ -100,7 +100,7 @@ ColumnLayout {
             height: width
             padding: Math.round(width*.22)
             onClicked: video.player.resume()
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            Theme.ButtonCursor {}
             background: Rectangle {
                 radius: width/2
                 color: resume.down ? "#c0080b10" : resume.hovered ? "#a6080b10" : "#86080b10"
@@ -146,6 +146,7 @@ ColumnLayout {
     }
     component VideoSlider: Slider {
         id: slider
+        Theme.ButtonCursor {}
         leftPadding: 8; rightPadding: 8
         background: Rectangle {
             x: slider.leftPadding+slider.handle.width/2; y: (slider.height-height)/2

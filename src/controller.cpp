@@ -20,6 +20,7 @@
 #include <QUuid>
 #include <QTime>
 #include <QTouchEvent>
+#include <QWheelEvent>
 #include <QWindow>
 #include <algorithm>
 #ifdef Q_OS_WIN
@@ -316,24 +317,29 @@ bool Controller::eventFilter(QObject*, QEvent* event)
         }
         return false;
     }
-    const bool touch = event->type()==QEvent::TouchBegin;
-    if (touch) {
-        if (!screenContact(static_cast<QTouchEvent*>(event)->pointingDevice())) {
-            event->ignore();
-            return true;
-        }
-    } else if (event->type()==QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonDblClick) {
+    const bool begin = event->type()==QEvent::TouchBegin;
+    const bool touch = begin && screenContact(static_cast<QTouchEvent*>(event)->pointingDevice());
+    if (event->type()==QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonDblClick) {
         // Windows and Qt can both send a companion mouse press for a touch.
         const auto source = static_cast<QMouseEvent*>(event)->source();
         if (source==Qt::MouseEventSynthesizedByQt || source==Qt::MouseEventSynthesizedBySystem)
             return false;
-    } else if (event->type()!=QEvent::Wheel && event->type()!=QEvent::TouchCancel &&
+    } else if (!begin && event->type()!=QEvent::Wheel && event->type()!=QEvent::TouchCancel &&
                event->type()!=QEvent::TabletPress) {
         return false;
     }
     if (touchInput!=touch) {
         touchInput = touch;
         Q_EMIT touchInputChanged();
+    }
+    if (begin && !touch) {
+        event->ignore();
+        return true;
+    }
+    // Also cover wheel events over native control internals or scroll thumbs.
+    if (event->type()==QEvent::Wheel && static_cast<QWheelEvent*>(event)->phase()==Qt::ScrollMomentum) {
+        event->accept();
+        return true;
     }
     return false;
 }
@@ -580,6 +586,7 @@ void Controller::update(State next,const QString& message,bool error)
     const bool changedLink = state.link!=next.link || state.address!=next.address ||
                              state.discoveryId!=next.discoveryId || state.adapterId!=next.adapterId;
     const bool changedLan = state.lan!=next.lan;
+    const bool changedReaders = state.readers!=next.readers;
     const bool changedItems = state.items!=next.items;
     const bool changedLocal = state.localShares!=next.localShares;
     const bool changedSession = changedLink || changedLan || state.shareCommand!=next.shareCommand ||
@@ -603,6 +610,7 @@ void Controller::update(State next,const QString& message,bool error)
         });
         saveShares();
     }
+    if (changedReaders) Q_EMIT readersChanged();
     if (changedItems || changedLocal) refreshShares();
     if (changedItems || changedLink) merge();
     if (!shareBusy() && restartPending) {
@@ -795,7 +803,7 @@ void Controller::remove(const QString& id)
 Remote Controller::previewSource(const QString& key, const QString& savedPath) const
 {
     for (const auto& item : state.items) {
-        if (item.id==key && !item.path.isEmpty() && !item.missing) return Remote{item};
+        if (item.id==key && !item.path.isEmpty() && !item.missing && !item.review) return Remote{item};
     }
     return downloads.previewSource(key,savedPath);
 }
@@ -822,7 +830,7 @@ void Controller::restoreShares()
             ids.contains(id) || keys.contains(key)) continue;
         ids.insert(id);
         keys.insert(key);
-        state.localShares.append({id,path});
+        state.localShares.append({id,path,file["approvedSha"].toString()});
         if (state.localShares.size()==maxFiles) break;
     }
     if (paths.size()!=state.localShares.size()) saveShares();
@@ -830,6 +838,14 @@ void Controller::restoreShares()
     state.preparing = int(state.localShares.size());
     refreshShares();
     relay.restore(state.localShares);
+}
+
+QVariantMap Controller::readers() const
+{
+    QVariantMap map;
+    for (auto it=state.readers.cbegin(); it!=state.readers.cend(); ++it)
+        map.insert(it.key(),it.value().toVariantList());
+    return map;
 }
 
 void Controller::refreshShares()
@@ -841,7 +857,7 @@ void Controller::refreshShares()
     for (const auto& file : std::as_const(state.localShares)) {
         if (auto item = ready.value(file.id); item && !removing.contains(file.id)) {
             outgoing.append(QVariantMap{{"id",file.id},{"name",item->name},{"sha",item->sha},
-                {"size",formatSize(item->bytes)},{"path",file.path},{"restoring",false},{"missing",item->missing},
+                {"size",formatSize(item->bytes)},{"path",file.path},{"restoring",false},{"missing",item->missing},{"review",item->review},
                 {"note",item->note},{"completeNote",item->completeNote()},{"textFile",item->textFile},
                 {"imageFile",item->imageFile},{"videoType",item->videoType},
                 {"audioType",item->audioType},{"pdfFile",item->pdfFile}});
@@ -858,7 +874,7 @@ void Controller::saveShares()
 {
     QJsonArray files;
     for (const auto& file : std::as_const(state.localShares))
-        if (!removing.contains(file.id)) files.append(QJsonObject{{"id",file.id},{"path",file.path}});
+        if (!removing.contains(file.id)) files.append(QJsonObject{{"id",file.id},{"path",file.path},{"approvedSha",file.approvedSha}});
     const auto bytes = QJsonDocument(files).toJson(QJsonDocument::Compact);
     if (bytes!=prefs.value("share/files").toByteArray()) persist("share/files",bytes);
 }
@@ -888,6 +904,7 @@ void Controller::merge(CatalogChange change)
     QList<Remote> list;
     for (auto item : std::as_const(state.items)) {
         if (item.source.isEmpty() || state.link.isEmpty()) continue;
+        item.versioned = true;
         item.source = tr("网页")+" · "+item.source;
         list.append({item,QUrl(state.link),hostId,state.fingerprint,options});
     }
@@ -901,9 +918,13 @@ void Controller::merge(CatalogChange change)
             {"name",file.name},{"size",file.bytes},{"sha256",file.sha},{"note",file.note},
             {"textFile",file.textFile},{"imageFile",file.imageFile},{"videoType",file.videoType},
             {"audioType",file.audioType},{"pdfFile",file.pdfFile},
-            {"onDemand",file.onDemand},{"url",remote.base.toString()+"/get/"+file.id}});
+            {"onDemand",file.onDemand},{"versioned",file.versioned},{"url",remote.base.toString()+"/get/"+file.id}});
     }
-    downloads.setAvailable(std::move(list),change);
-    relay.setExternal(std::move(external));
+    QJsonArray removed;
+    const auto& withdrawals = catalog.removed();
+    for (auto i=withdrawals.cbegin();i!=withdrawals.cend();++i)
+        removed.append(QJsonObject{{"host",i.key().section('/',0,0)},{"id",i.key().section('/',1)},{"reason",i.value()}});
+    downloads.setAvailable(std::move(list),change,withdrawals);
+    relay.setExternal(std::move(external),std::move(removed));
 }
 } // namespace drop

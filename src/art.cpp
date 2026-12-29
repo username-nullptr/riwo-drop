@@ -140,6 +140,15 @@ QIcon icon(Glyph glyph, QColor color)
         break;
     case Check: line({{4,12},{10,18},{20,6}}); break;
     case Activity: line({{2,12},{7,12},{10,4},{14,20},{17,12},{22,12}}); break;
+    case Eye: {
+        QPainterPath eye;
+        eye.moveTo(2,12);
+        eye.cubicTo(7,3,17,3,22,12);
+        eye.cubicTo(17,21,7,21,2,12);
+        p.drawPath(eye);
+        p.drawEllipse(QPointF(12,12),3,3);
+        break;
+    }
     case People:
         p.drawEllipse(QRectF(4,4,7,7)); p.drawArc(QRectF(1,14,13,12),0,180*16);
         p.drawArc(QRectF(12,4,7,7),90*16,-180*16);

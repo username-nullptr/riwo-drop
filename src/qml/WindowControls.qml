@@ -14,7 +14,7 @@ Row {
         readonly property color ink: danger && hovered ? "white" : hovered ? Theme.ink : Theme.text
         width: 38; height: 34
         hoverEnabled: true
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        Theme.ButtonCursor {}
         Accessible.name: text
         ToolTip.visible: hovered && !down
         ToolTip.text: text

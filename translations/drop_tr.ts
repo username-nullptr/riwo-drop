@@ -280,8 +280,104 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Metni kopyala</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>Kaynak dosya bulunamadı</translation>
+        <source>源文件已删除</source>
+        <translation>Kaynak silindi</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>Dosya değiştirildi, onay bekliyor</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Okuyan %1</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>Okuyanların IP ve bağlantı bilgilerini göster</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>Paylaşımı onayla</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>Yerelde değişti</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>Yerel kopya yok</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>Doğrulanıyor</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>Yeni sürüm</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>Yerel dosyayı koruyarak tekrar indir</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>Okuyanlar · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>Şu anda okuyan yok</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>Masaüstü</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>Tarayıcı</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Oynat</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>Ön izleme</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>Bağlantı sayısı: %1</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>Az önce okudu</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>Başlangıç %1</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>Aynı IP’den gelen bağlantılar birlikte gösterilir. Parça isteğinden sonra kısa süre görünür kalırlar.</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>Bu yoldaki yeni dosya paylaşılsın mı?</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>Onayladığınızda alıcılar yeni içeriği okuyabilir.</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>Dosya güncellendi. İndirme durdu.</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>Son sürümü indir</translation>
     </message>
 </context>
 <context>
@@ -612,6 +708,50 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <source>强制保存</source>
         <translation>Zorla kaydet</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>Kaydetmek %1 cihazın okumasını durduracak. Devam edilsin mi?</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>Yine de kaydet</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Okuyan %1</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>Okuyanların ayrıntıları</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>Dosya değiştiği için oynatma durdu</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>Kaynak silindi</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>Kaynak değiştirildi</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>Bağlantı koptu. Yeniden bağlanma bekleniyor…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>Paylaşım süresi doldu</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>Paylaşım iptal edildi</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>Son sürümü aç</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -654,10 +794,6 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>读取中断</source>
         <translation>Okuma kesildi</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>Geçici alan yetersiz veya yazılamıyor</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1425,6 +1561,18 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>Dosya değişti veya geri dönüşüm kutusuna taşınamıyor</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>Dosya değiştiği için indirme durdu</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>Paylaşım süresi dolduğu için indirme durdu</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>Kaynak silindiği veya değiştirildiği için indirme durdu</translation>
     </message>
 </context>
 <context>

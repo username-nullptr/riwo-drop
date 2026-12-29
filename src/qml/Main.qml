@@ -9,7 +9,7 @@ ApplicationWindow {
     visible: true
     flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowMinimizeButtonHint
            | Qt.WindowMaximizeButtonHint | Qt.WindowCloseButtonHint
-    width: 1080; height: 738
+    width: 1180; height: 800
     minimumWidth: 916; minimumHeight: 654
     title: "Riwo Drop  ·  " + qsTr("文件中转站")
     color: "transparent"
@@ -516,7 +516,7 @@ ApplicationWindow {
                     text: applyToBatch.text
                     wrapMode: Text.Wrap
                 }
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                Theme.ButtonCursor {}
             }
             RowLayout {
                 id: conflictActions

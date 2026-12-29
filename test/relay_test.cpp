@@ -98,6 +98,10 @@ try {
     std::string path = "/get/" + item.id.toStdString();
     auto file = get(path);
     check(file.status().code() == 200 && body(file) == bytes, "binary download");
+    check(get(path+"?v="+item.sha.toStdString()).status().code()==200,"version accepted");
+    const auto activity = wait([&](auto& s) { return !s.readers.value(item.id).isEmpty(); }).readers.value(item.id);
+    check(activity.size()==1 && activity.first().toObject()["ip"]=="127.0.0.1" &&
+          !body(get("/files")).contains("connections"),"deduplicated reader details stay private");
     auto cd = file.headers().find_first("Content-Disposition");
     check(cd && cd->starts_with("attachment; filename=\"download.bin\"; filename*=UTF-8''") &&
           cd->find("%20%2B%20%23.bin") != std::string_view::npos, "mobile and UTF-8 filenames");
@@ -152,6 +156,10 @@ try {
           !body(asClient('b',false)).contains("\"mine\":true"),"browser identity");
     check(asClient('b',true).status().code()==404 &&
           body(get("/get/"+web.id.toStdString()))==bytes,"only owner can revoke");
+    wait([&](auto& s) { return !s.readers.value(web.id).isEmpty(); });
+    check(body(asClient('a',false)).contains("connections") &&
+          !body(asClient('b',false)).contains("connections") && !body(get("/files")).contains("connections"),
+          "only the browser publisher sees reader information");
     check(live.read<std::string>().body=="refresh","web share is public");
     relay.allowUploads(false);
     wait([](auto& s) { return !s.uploads; });
@@ -164,21 +172,22 @@ try {
     relay.remove(item.id);
     wait([](auto& s) { return s.items.size() == 1; });
     check(get(path).status().code() == 404, "revoked");
-    // A new range reads the saved file, even if a download started before the edit.
+    // The original URL cannot cross a version boundary.
     QFile csv(dir.filePath("report.csv"));
     const auto v1 = QByteArray::fromHex("efbbbf")+"a,b\r\n1,2\r\n";
     check(csv.open(QIODevice::WriteOnly) && csv.write(v1)==v1.size(),"local CSV");
     csv.close();
     relay.share(csv.fileName());
     const auto report = wait([](auto& s) { return s.items.size()==2; }).items.first();
-    const auto url = "/get/"+report.id.toStdString();
+    const auto bare = "/get/"+report.id.toStdString();
+    auto url = bare+"?v="+report.sha.toStdString();
     auto rangeRead = [&](const std::string& range) {
         http::request request(http::method::get,base+url);
         request.headers().add("Range",range);
         return body(client.fetch(std::move(request)));
     };
     check(report.textFile && rangeRead("bytes=0-4")==v1.left(5) &&
-          !body(get("/files")).contains("versioned"),"read CSV without a version lease");
+          body(get("/files")).contains("versioned"),"versioned read advertised");
     auto save = [&](drop::TextEdit edit) {
         std::promise<drop::EditResult> promise;
         relay.saveText(edit,[&](auto result) { promise.set_value(result); });
@@ -186,6 +195,9 @@ try {
     };
     auto result = save({report.id,report.sha,"a,b\n3,4\n"});
     const auto v2 = QByteArray::fromHex("efbbbf")+"a,b\r\n3,4\r\n";
+    check(get(url).status().code()==412 && get(bare).status().code()==412 &&
+          client.fetch(http::request(http::method::head,base+url)).status().code()==412,"reject stale URL and HEAD");
+    url = bare+"?v="+result.sha.toStdString();
     check(result.status=="saved" && body(get(url))==v2 && rangeRead("bytes=5-")==v2.mid(5),
           "ranges follow the new CSV and preserve BOM and newlines");
     check(csv.open(QIODevice::ReadOnly) && csv.readAll()==v2,"CSV source updated");
@@ -193,7 +205,9 @@ try {
     const auto disk = QByteArray::fromHex("fffe61000d000a00");
     check(csv.open(QIODevice::WriteOnly) && csv.write(disk)==disk.size(),"external edit");
     csv.close();
-    wait([&](auto& s) { return s.items.first().sha!=result.sha; });
+    const auto external = wait([&](auto& s) { return s.items.first().sha!=result.sha; }).items.first();
+    check(get(url).status().code()==412,"external edit invalidates the old version");
+    url = bare+"?v="+external.sha.toStdString();
     drop::TextEdit draft{report.id,result.sha,"draft",{}, {},false,false,"a,b\r\n3,4\r\n",v2.left(4)};
     auto collision = save(draft);
     check(collision.status=="conflict" && body(get(url))==disk,"external changes prompt without retaining stale content");
@@ -213,8 +227,11 @@ try {
     draft.expected = second.sha;
     draft.reload = true;
     auto reloaded = save(draft);
+    url = bare+"?v="+reloaded.sha.toStdString();
     check(reloaded.status=="reloaded" && body(get(url))==newer,"reload from disk explicitly");
-    check(save({report.id,reloaded.sha,"b\n"}).status=="saved" &&
+    const auto encoded = save({report.id,reloaded.sha,"b\n"});
+    url = bare+"?v="+encoded.sha.toStdString();
+    check(encoded.status=="saved" &&
           body(get(url))==QByteArray::fromHex("fffe62000d000a00"),"preserve UTF-16LE");
     relay.remove(report.id);
     wait([](auto& s) { return s.items.size()==1; });
@@ -226,7 +243,7 @@ try {
     large.close();
     relay.share(large.fileName());
     const auto log = wait([](auto& s){return s.items.size()==2;}).items.first();
-    const auto directURL = "/get/"+log.id.toStdString();
+    auto directURL = "/get/"+log.id.toStdString()+"?v="+log.sha.toStdString();
     auto tail = [&] {
         http::request request(http::method::get,base+directURL);
         request.headers().add("Range","bytes=-3");
@@ -234,15 +251,29 @@ try {
     };
     check(log.textFile && tail()=="old","read large text range");
     auto next = save({log.id,log.sha,"new"});
+    directURL = "/get/"+log.id.toStdString()+"?v="+next.sha.toStdString();
     check(next.status=="saved" && tail()=="new","read updated content after saving large text");
     check(large.remove(),"remove shared text");
     wait([](auto& s){return s.items.first().missing;});
-    check(get(directURL).status().code()==404,"deleted file has no cached copy");
+    check(get(directURL).status().code()==410,"deleted file has no cached copy");
     drop::TextEdit restore{log.id,next.sha,"restored",{}, {},false,false,"new","new"};
     const auto deleted = save(restore);
     check(deleted.status=="conflict" && deleted.sha=="missing","deleted source prompts before saving");
     restore.expected = deleted.sha;
-    check(save(restore).status=="saved" && body(get(directURL))=="restored","force save recreates deleted source");
+    const auto restored = save(restore);
+    directURL = "/get/"+log.id.toStdString()+"?v="+restored.sha.toStdString();
+    check(restored.status=="saved" && body(get(directURL))=="restored","force save recreates deleted source");
+    check(large.remove(),"delete restored source");
+    wait([](auto& s){return s.items.first().missing;});
+    check(large.open(QIODevice::WriteOnly) && large.write("private")==7,"reuse original name");
+    large.close();
+    auto pendingReview = wait([](auto& s){ return s.items.first().review; }).items.first();
+    const auto replacement = "/get/"+log.id.toStdString()+"?v="+pendingReview.sha.toStdString();
+    check(get(replacement).status().code()==410 && !body(get("/files")).contains("large.log"),
+          "same-path replacement stays private");
+    relay.approve(log.id,pendingReview.sha);
+    wait([](auto& s){ return !s.items.first().review; });
+    check(body(get(replacement))=="private","explicitly publish replacement");
     relay.remove(log.id);
     wait([](auto& s){return s.items.size()==1;});
 
@@ -260,7 +291,7 @@ try {
     relay.saveNote(snippet.id,snippet.sha,edit,{},[](bool){});
     auto updated = wait([&](auto& s) { return s.items.first().note==edit; }).items.first();
     check(updated.id==snippet.id && updated.sha!=snippet.sha &&
-          body(get("/get/"+updated.id.toStdString()))==edit.toUtf8(),"updated note available to peers");
+          body(get("/get/"+updated.id.toStdString()+"?v="+updated.sha.toStdString()))==edit.toUtf8(),"updated note available to peers");
     relay.allowUploads(true);
     wait([](auto& s) { return s.uploads; });
     auto webNote = [&](char who, const std::string& value, const std::string& replace, bool note) {
@@ -282,8 +313,8 @@ try {
     check(webNote('a',"old",digest,true).status().code()==409,"no overwriting newer changes");
     check(webNote('a',"edited",saved.sha.toStdString(),false).status().code()==409,"keep browser note type");
     check(body(get("/files")).contains("\"note\":\"edited\"") &&
-          body(get("/get/"+initialNote.id.toStdString()))=="edited","browser note preserved");
-    const auto binary = get("/get/"+initialNote.id.toStdString()+"?play=1");
+          body(get("/get/"+initialNote.id.toStdString()+"?v="+saved.sha.toStdString()))=="edited","browser note preserved");
+    const auto binary = get("/get/"+initialNote.id.toStdString()+"?play=1&v="+saved.sha.toStdString());
     check(binary.headers().find_first("Content-Type")=="application/octet-stream",
           "query string cannot enable inline delivery for other files");
     http::request video(http::method::post,base+"/upload?name=movie.MP4");

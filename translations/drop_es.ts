@@ -280,8 +280,104 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Copiar texto</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>Falta el archivo original</translation>
+        <source>源文件已删除</source>
+        <translation>Original eliminado</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>Archivo sustituido, falta confirmar</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Lectores %1</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>Ver direcciones IP y conexiones de los lectores</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>Confirmar uso compartido</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>Modificado localmente</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>Copia no disponible</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>Verificando</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>Nueva versión</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>Descargar de nuevo y conservar la copia local</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>Leyendo · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>No hay lectores activos</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>Escritorio</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>Navegador</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Reproducir</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>Vista previa</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>Conexiones: %1</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>Lectura reciente</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>Desde las %1</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>Las conexiones se agrupan por IP y se muestran brevemente tras cada solicitud parcial.</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>¿Compartir el nuevo archivo de esta ruta?</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>Al confirmar, los destinatarios podrán leer el contenido nuevo.</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>El archivo cambió. Descarga detenida.</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>Descargar última versión</translation>
     </message>
 </context>
 <context>
@@ -612,6 +708,50 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <source>强制保存</source>
         <translation>Forzar guardado</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>Guardar interrumpirá la lectura en %1 dispositivos. ¿Continuar?</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>Guardar de todos modos</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Lectores %1</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>Ver detalles de los lectores</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>El archivo cambió. Reproducción detenida.</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>Original eliminado</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>Original sustituido</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>Conexión perdida. Esperando reconexión…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>El enlace caducó</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>Se dejó de compartir</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>Abrir última versión</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -654,10 +794,6 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
     <message>
         <source>读取中断</source>
         <translation>Lectura interrumpida</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>Espacio temporal insuficiente o error de escritura</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1425,6 +1561,18 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>El archivo ha cambiado o no se puede mover a la papelera</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>Descarga detenida porque el archivo cambió</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>Descarga detenida porque el enlace caducó</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>Descarga detenida porque se eliminó o sustituyó el original</translation>
     </message>
 </context>
 <context>

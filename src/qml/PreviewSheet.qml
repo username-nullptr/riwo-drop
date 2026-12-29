@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import "../structured-preview.js" as Structured
 
 Sheet {
     id: sheet
@@ -23,13 +24,124 @@ Sheet {
     property bool retry: false
     property int progress: -1
     readonly property bool segmented: section>0 || more
+    signal inspectReaders(var file)
     property string localId: ""
+    readonly property var readers: bridge.readers[localId] || []
+    readonly property int activeReads: readers.filter(r => r.connections>0).length
+    property string mediaKey: ""
+    property string interruption: ""
+    property var latestMedia: null
+    property real resumeAt: 0
+    property bool resumePaused: false
+    function checkMedia() {
+        if (!mediaKey || !visible) return
+        const local = !!localId
+        let state, file
+        if (local) {
+            file = bridge.shared.find(row => row.id===localId)
+            state = !file ? "revoked" : file.missing ? "deleted" : file.review ? "replaced" :
+                    file.sha!==originalSha ? "updated" : "available"
+        } else {
+            const current = downloads.sourceState(mediaKey)
+            state = current.state
+            file = current.file
+        }
+        if (state==="available") {
+            if (interruption==="offline") {
+                interruption = ""
+                kind = "loading"
+                filePreview.open(mediaKey,"")
+            }
+            return
+        }
+        if (video.item) {
+            resumeAt = videoPlayback.position
+            resumePaused = videoPlayback.paused
+            video.item.shutdown()
+        }
+        video.source = ""
+        filePreview.cancelRead()
+        interruption = state
+        latestMedia = state==="updated" ? file : null
+        kind = "interrupted"
+    }
+    Connections {
+        target: downloads
+        function onSourcesChanged() { if (!sheet.localId) sheet.checkMedia() }
+    }
+    function resumeWhenReady() {
+        // Windows reports PlayingState before the initial buffer can seek.
+        // Wait for the playback clock to advance before consuming the bookmark.
+        if ((!resumeAt && !resumePaused) || !video.item || !mediaKey || interruption ||
+                !videoPlayback.seekable || !videoPlayback.playing || videoPlayback.buffering ||
+                videoPlayback.position<=0 || videoPlayback.duration<=0) return
+        const pos = resumeAt, pause = resumePaused
+        resumeAt = 0
+        resumePaused = false
+        if (pos>0) videoPlayback.seek(pos)
+        if (pause) videoPlayback.toggle()
+    }
+    Connections {
+        target: videoPlayback
+        function onStateChanged() { sheet.resumeWhenReady() }
+        function onPositionChanged() { sheet.resumeWhenReady() }
+    }
     property bool isNote: false
     property string conflictSha: ""
     property string editId: ""
     property string originalSha: ""
     readonly property bool editing: !!editId && kind==="text"
     property string markup: ""
+    readonly property bool tabular: markup==="csv" || markup==="tsv"
+    readonly property string language: kind==="text" && !isNote ? Structured.codeType(fileName) : ""
+    property var grid: null
+    property string tableSource: ""
+    property bool sourceDirty: false
+    function currentText() {
+        if (grid) return Structured.tableText(grid)
+        const value = editing && pageCount===1 ? body.text : filePreview.fullText()
+        return editing && tabular ? Structured.withEndings(value,tableSource) : value
+    }
+    function refreshHighlight() {
+        if (kind==="text") filePreview.highlight(body.textDocument,language,Structured.codeSpans,Theme.dark)
+    }
+    Connections {
+        target: Theme
+        function onDarkChanged() { sheet.refreshHighlight() }
+    }
+    function openGrid() {
+        try {
+            const table = Structured.parseTable(currentText(),markup)
+            sourceDirty = dirty
+            grid = table
+            filePreview.setTable(table)
+            renderStatus = "table"
+        } catch (error) {
+            renderStatus = "limited"
+            Qt.callLater(() => { if (renderStatus==="limited") modes.currentIndex = 0 })
+        }
+    }
+    function closeGrid() {
+        const changed = grid.changes>0
+        const value = changed ? Structured.tableText(grid) : ""
+        grid = null
+        filePreview.setTable(null)
+        renderStatus = ""
+        if (changed) {
+            tableSource = value
+            pageCount = filePreview.setDraft(value)
+            readPage(0)
+            dirty = filePreview.modified(value)
+        }
+    }
+    function invalidateRender() {
+        if (!renderStatus) return
+        filePreview.cancelRender()
+        renderStatus = ""
+        revision = 0
+        documentSize = Qt.size(0,0)
+        formattedScroll.contentItem.contentX = formattedScroll.contentItem.contentY = 0
+    }
     readonly property bool rendered: !!markup && modes.currentIndex===1
     property string renderStatus: ""
     property size documentSize: Qt.size(0,0)
@@ -53,20 +165,22 @@ Sheet {
         running: visible
     }
     function updateViewport() {
-        if (!rendered || !visible || kind!=="text" || renderStatus==="svg" ||
+        if (!rendered || grid || !visible || kind!=="text" || renderStatus==="svg" ||
                 renderStatus==="limited" || renderStatus==="unsupported") return
         const view = formattedScroll.contentItem
         const rect = Qt.rect(Math.max(0,Math.floor(view.contentX)),Math.max(0,Math.floor(view.contentY)),
                              Math.ceil(formattedScroll.availableWidth),Math.ceil(formattedScroll.availableHeight))
         if (!renderStatus) renderStatus = "loading"
-        filePreview.render(markup,bodyFont,Theme.text,rect,Screen.devicePixelRatio)
+        filePreview.render(markup,bodyFont,Theme.text,rect,Screen.devicePixelRatio,currentText())
     }
     readonly property font bodyFont: Qt.font({family: Theme.font,pixelSize: 15})
     onRenderedChanged: {
         if (rendered) {
+            if (editing && tabular) return openGrid()
             if (renderStatus==="limited") renderStatus = ""
             Qt.callLater(updateViewport)
         }
+        else if (grid) closeGrid()
         else if (renderStatus==="loading") {
             filePreview.cancelRender()
             renderStatus = ""
@@ -96,7 +210,9 @@ Sheet {
             info.text = latest.size
             isNote = !!latest.note
         }
+        grid = null
         modes.currentIndex = 0
+        invalidateRender()
         markup = ""
         more = turning = retry = false
         pageOffset = section = pageIndex = 0
@@ -105,12 +221,37 @@ Sheet {
         progress = -1
         filePreview.edit(localId)
     }
-    function save(expected = "", reload = false, destination = "") {
+    Sheet {
+        id: warnReaders
+        width: Math.min(440,sheet.width)
+        property string digest
+        ColumnLayout {
+            anchors.fill: parent; spacing: 16
+            UiText {
+                Layout.fillWidth: true; wrapMode: Text.Wrap
+                text: qsTr("当前有 %1 个读取端，保存将中断读取。继续保存？").arg(sheet.activeReads)
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                AppButton { text: qsTr("取消"); onClicked: warnReaders.close() }
+                AppButton {
+                    text: qsTr("继续保存"); kind: "primary"
+                    onClicked: { warnReaders.close(); sheet.save(warnReaders.digest,false,"",true) }
+                }
+            }
+        }
+    }
+    function save(expected = "", reload = false, destination = "", confirmed = false) {
         if (!saveButton.enabled || !editing) return
-        const value = pageCount>1 ? filePreview.fullText() : body.text
+        if (!confirmed && !reload && !destination && activeReads) {
+            warnReaders.digest = expected
+            warnReaders.open()
+            return
+        }
+        const value = currentText()
         if (!reload && isNote && !value.trim()) return
         saving = true
-        filePreview.saveText(editId,originalSha,value,destination,expected,reload)
+        filePreview.saveText(editId,originalSha,value,destination,expected,reload,tabular)
     }
     FileDialog {
         id: saveDraft
@@ -200,16 +341,23 @@ Sheet {
 
     function show(file) {
         localId = file.id || ""
+        mediaKey = (file.videoType || file.audioType) && (localId || !file.path) ? localId || file.key : ""
+        interruption = ""
+        resumeAt = 0
+        resumePaused = false
+        latestMedia = null
         isNote = !!file.note
-        editId = isNote ? localId : ""
+        editId = isNote || file.textFile ? localId : ""
         originalSha = file.sha || ""
         fileName = file.name
         info.text = file.size
         kind = "loading"
         open()
-        filePreview.open(file.id || file.key,file.id ? "" : file.path || "")
+        if (editId) filePreview.edit(editId)
+        else filePreview.open(file.id || file.key,file.id ? "" : file.path || "")
     }
     onAboutToHide: {
+        mediaKey = ""
         // Keep the last frame through the fade while the decoder shuts down.
         if (video.item) video.item.shutdown()
         else video.source = ""
@@ -218,6 +366,7 @@ Sheet {
     }
     onClosed: {
         video.source = ""
+        grid = null
         modes.currentIndex = 0
         markup = ""
         renderStatus = ""
@@ -227,7 +376,7 @@ Sheet {
         formattedScroll.contentItem.contentX = formattedScroll.contentItem.contentY = 0
         kind = ""
         dirty = false
-        editId = localId = conflictSha = initialText = ""
+        editId = localId = conflictSha = initialText = tableSource = ""
         body.text = ""
         pageCount = 0
         progress = -1
@@ -294,8 +443,10 @@ Sheet {
                 body.text = ""
             }
             sheet.kind = kind
+            if (kind==="text") sheet.markup = sheet.isNote ? "" : filePreview.markupFor(sheet.fileName)
             if (sheet.editing) {
-                sheet.pageCount = filePreview.singleEditor() ? 1 : pages
+                sheet.tableSource = sheet.tabular ? filePreview.fullText() : ""
+                sheet.pageCount = sheet.isNote && filePreview.singleEditor() ? 1 : Math.max(1,pages)
                 if (sheet.pageCount>1) sheet.readPage(0)
                 else {
                     sheet.changingPage = true
@@ -306,19 +457,23 @@ Sheet {
                 body.cursorPosition = 0
                 scroll.contentItem.contentX = scroll.contentItem.contentY = 0
                 sheet.dirty = false
-                body.forceActiveFocus()
+                if (sheet.tabular && body.length) modes.currentIndex = 1
+                if (!sheet.rendered) body.forceActiveFocus()
             } else {
                 sheet.pageCount = pages
                 if (pages) {
                     sheet.readPage(0)
-                    sheet.markup = filePreview.markupFor(title.text)
                 }
             }
+            sheet.refreshHighlight()
         }
     }
     Connections {
         target: bridge
-        function onFilesChanged() { sheet.checkConflict() }
+        function onFilesChanged() {
+            sheet.checkConflict()
+            if (sheet.localId) sheet.checkMedia()
+        }
         function onTextSaved(id,status,sha) {
             if (!sheet.saving || sheet.editId!==id) return
             sheet.saving = false
@@ -347,7 +502,12 @@ Sheet {
                 elide: Text.ElideMiddle
                 font.pixelSize: 18; font.weight: Font.DemiBold
             }
-            UiText { id: info; visible: !sheet.dirty; color: Theme.muted; font.pixelSize: 13 }
+            UiText { id: info; visible: !sheet.dirty && !sheet.markup && sheet.width>750; color: Theme.muted; font.pixelSize: 13 }
+            ReaderButton {
+                objectName: "previewReaders"
+                count: sheet.localId ? sheet.readers.length : 0
+                onClicked: sheet.inspectReaders({id:sheet.localId,name:sheet.fileName})
+            }
             // Keep the tabs anchored when SVG zoom controls appear.
             RowLayout {
                 visible: sheet.showImage
@@ -379,8 +539,10 @@ Sheet {
             TabBar {
                 id: modes
                 objectName: "previewModes"
+                Binding { target: modes.contentItem; property: "interactive"; value: false }
+                Binding { target: modes.contentItem; property: "keyNavigationEnabled"; value: true }
                 visible: !!sheet.markup
-                Layout.preferredWidth: 264; Layout.preferredHeight: 38
+                Layout.preferredWidth: sheet.width<980 ? 192 : 232; Layout.preferredHeight: 38
                 padding: 3; spacing: 0
                 property real tabPosition: sheet.rendered ? 1 : 0
                 Behavior on tabPosition {
@@ -400,7 +562,7 @@ Sheet {
                 component ModeTab: TabButton {
                     id: mode
                     hoverEnabled: true
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    Theme.ButtonCursor {}
                     background: Rectangle {
                         radius: 8; color: "transparent"
                         border.color: mode.visualFocus ? Theme.focus : "transparent"
@@ -416,20 +578,13 @@ Sheet {
                 ModeTab { objectName: "previewSourceTab"; text: qsTr("纯文本") }
                 ModeTab {
                     objectName: "previewRenderedTab"
-                    text: sheet.markup==="csv" || sheet.markup==="tsv" ? qsTr("表格预览") :
-                          ["json","jsonl","ndjson"].includes(sheet.markup) ? qsTr("格式化预览") : qsTr("渲染预览")
+                    text: sheet.tabular ? qsTr("表格预览") : qsTr("渲染预览")
                 }
-            }
-            AppButton {
-                objectName: "editText"
-                text: qsTr("编辑"); kind: "pale"
-                visible: !!sheet.localId && sheet.kind==="text" && !sheet.editing
-                onClicked: sheet.startEdit()
             }
             AppButton {
                 objectName: "saveDraftAs"
                 text: qsTr("另存为")
-                visible: sheet.editing && !sheet.isNote && sheet.dirty
+                visible: sheet.editing && !sheet.isNote && sheet.dirty && !sheet.showImage
                 enabled: !sheet.saving
                 onClicked: saveDraft.open()
             }
@@ -446,8 +601,7 @@ Sheet {
                 objectName: "copyPreview"
                 visible: sheet.kind==="text" && sheet.pageCount>0
                 glyph: "Copy"; text: qsTr("复制全文"); kind: "pale"
-                onClicked: sheet.editing && sheet.dirty ?
-                    bridge.copy(sheet.pageCount>1 ? filePreview.fullText() : body.text) : filePreview.copyAll()
+                onClicked: sheet.editing && sheet.dirty ? bridge.copy(sheet.currentText()) : filePreview.copyAll()
             }
             AppButton {
                 objectName: "closePreview"
@@ -483,9 +637,14 @@ Sheet {
                 TextArea {
                     id: body
                     objectName: "previewText"
+                    placeholderText: sheet.editing ? qsTr("空文件") : ""
+                    placeholderTextColor: Theme.muted
                     readOnly: !sheet.editing || sheet.saving; selectByMouse: true
                     onTextChanged: if (sheet.editing && !sheet.changingPage) {
-                        sheet.dirty = sheet.pageCount>1 ? filePreview.editPage(sheet.pageIndex,text) : text!==sheet.initialText
+                        sheet.invalidateRender()
+                        const edited = sheet.pageCount>1 ? filePreview.editPage(sheet.pageIndex,text) : text!==sheet.initialText
+                        sheet.dirty = sheet.tabular && sheet.tableSource.length<=2*1024*1024 ?
+                            filePreview.modified(sheet.pageCount>1 ? filePreview.fullText() : text) : edited
                     }
                     wrapMode: TextEdit.NoWrap; textFormat: TextEdit.PlainText
                     color: Theme.text; selectionColor: Theme.brand; selectedTextColor: "white"
@@ -493,10 +652,102 @@ Sheet {
                     padding: 4; background: null
                 }
             }
+            TableView {
+                id: cells
+                objectName: "previewTable"
+                anchors { fill: parent; margins: 10 }
+                visible: sheet.rendered && !!sheet.grid
+                opacity: viewport.pageOpacity
+                transform: PageShift {}
+                clip: true
+                reuseItems: false
+                model: filePreview.cells
+                ScrollInput { view: cells }
+                property int selectedRow: -1
+                property int selectedColumn: -1
+                onVisibleChanged: if (!visible) selectedRow = selectedColumn = -1
+                boundsBehavior: Flickable.StopAtBounds
+                columnSpacing: 1; rowSpacing: 1
+                columnWidthProvider: column => Math.max(156,Math.floor((width-columns+1)/Math.max(1,columns)))
+                onWidthChanged: if (visible) forceLayout()
+                ScrollBar.vertical: OverlayScrollBar { objectName: "tableVBar" }
+                ScrollBar.horizontal: OverlayScrollBar { objectName: "tableHBar" }
+                delegate: TextArea {
+                    id: cell
+                    required property int row
+                    required property int column
+                    required property string display
+                    objectName: "previewCell"+row+"_"+column
+                    implicitHeight: Math.max(42,contentHeight+20)
+                    text: display
+                    color: row===0 ? Theme.accent : Theme.text
+                    font.pixelSize: 14
+                    font.weight: row===0 ? Font.DemiBold : Font.Normal
+                    readonly property bool selected: row===cells.selectedRow && column===cells.selectedColumn
+                    property bool editingCell: false
+                    selectByMouse: editingCell; activeFocusOnTab: true
+                    textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
+                    padding: 10
+                    selectionColor: Theme.brand; selectedTextColor: "white"
+                    readOnly: !editingCell || sheet.saving || !sheet.editing
+                    onActiveFocusChanged: {
+                        if (activeFocus) {
+                            cells.selectedRow = row
+                            cells.selectedColumn = column
+                        } else finishEdit()
+                    }
+                    function beginEdit(position) {
+                        if (sheet.saving || !sheet.editing) return
+                        forceActiveFocus()
+                        editingCell = true
+                        cursorPosition = position
+                        if (bridge.touchInput) Qt.inputMethod.show()
+                    }
+                    function finishEdit() {
+                        if (!editingCell) return
+                        deselect()
+                        editingCell = false
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !cell.editingCell
+                        cursorShape: Qt.ArrowCursor
+                        onClicked: cell.forceActiveFocus()
+                        onDoubleClicked: mouse => cell.beginEdit(cell.positionAt(mouse.x,mouse.y))
+                    }
+                    Keys.onPressed: event => {
+                        if (inputMethodComposing) return
+                        if (!editingCell && event.key===Qt.Key_F2) {
+                            beginEdit(length)
+                            event.accepted = true
+                        } else if (event.key===Qt.Key_Return || event.key===Qt.Key_Enter) {
+                            event.accepted = true
+                            if (readOnly) return
+                            if (event.modifiers & Qt.AltModifier) {
+                                const at = selectionStart
+                                remove(at,selectionEnd)
+                                insert(at,"\n")
+                                cursorPosition = at+1
+                            } else finishEdit()
+                        }
+                    }
+                    background: Rectangle {
+                        color: cell.editingCell ? Theme.field : cell.selected || cell.row===0 ? Theme.tint : Theme.panel
+                        border.width: cell.selected ? 2 : 0
+                        border.color: cell.editingCell ? Theme.focus : Theme.accent
+                        radius: 3
+                    }
+                    onTextChanged: if (activeFocus && !readOnly && sheet.grid) {
+                        Structured.editCell(sheet.grid,row,column,text)
+                        sheet.dirty = sheet.sourceDirty || sheet.grid.changes>0
+                    }
+                    onImplicitHeightChanged: if (activeFocus) Qt.callLater(cells.forceLayout)
+                }
+            }
             DesktopScrollView {
                 id: formattedScroll
                 objectName: "renderedScroll"
-                visible: sheet.rendered && sheet.markup!=="svg" && sheet.renderStatus!=="unsupported"
+                visible: sheet.rendered && !sheet.grid && sheet.markup!=="svg" && sheet.renderStatus!=="unsupported"
                 opacity: viewport.pageOpacity
                 transform: PageShift {}
                 anchors { fill: parent; margins: 16; rightMargin: 2; bottomMargin: 2 }
@@ -585,6 +836,26 @@ Sheet {
                         onTranslationChanged: delta => input.pan(delta.x,delta.y)
                     }
                     TapHandler { onDoubleTapped: canvas.toggleFit() }
+                }
+            }
+            Column {
+                anchors.centerIn: parent; spacing: 16
+                visible: sheet.kind==="interrupted"
+                UiText {
+                    objectName: "playbackInterruption"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: sheet.interruption==="updated" ? qsTr("文件已更新，当前播放已停止") :
+                          sheet.interruption==="deleted" ? qsTr("源文件已删除") :
+                          sheet.interruption==="replaced" ? qsTr("源文件已替换") :
+                          sheet.interruption==="offline" ? qsTr("连接中断，等待重新连接…") :
+                          sheet.interruption==="expired" ? qsTr("分享已到期") : qsTr("分享已取消")
+                }
+                AppButton {
+                    objectName: "openLatest"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: !!sheet.latestMedia && !!(sheet.latestMedia.videoType || sheet.latestMedia.audioType || sheet.latestMedia.textFile || sheet.latestMedia.pdfFile || sheet.latestMedia.imageFile)
+                    text: qsTr("打开最新版本"); kind: "primary"
+                    onClicked: sheet.show(sheet.latestMedia)
                 }
             }
             Spinner {

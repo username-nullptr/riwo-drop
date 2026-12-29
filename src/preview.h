@@ -4,6 +4,11 @@
 #include <QQuickImageProvider>
 #include <QUrl>
 #include <QHash>
+#include <QAbstractTableModel>
+#include <QJSValue>
+#include <QQuickTextDocument>
+#include <QSyntaxHighlighter>
+#include <QPointer>
 #include <memory>
 
 namespace drop {
@@ -17,6 +22,7 @@ class Preview final : public QQuickImageProvider {
     Q_PROPERTY(int frame READ frame NOTIFY frameChanged)
     Q_PROPERTY(bool readingSection READ readingSection NOTIFY readingSectionChanged)
     Q_PROPERTY(bool rendering READ rendering NOTIFY renderingChanged)
+    Q_PROPERTY(QAbstractTableModel* cells READ cells CONSTANT)
 public:
     explicit Preview(Controller& controller);
     ~Preview() override;
@@ -24,7 +30,7 @@ public:
     Q_INVOKABLE void open(const QString& key, const QString& savedPath);
     Q_INVOKABLE void edit(const QString& id) { read(id,{},Action::Edit); }
     Q_INVOKABLE void saveText(const QString& id, const QString& sha, const QString& value,
-                              const QUrl& destination, const QString& expected, bool reload);
+                              const QUrl& destination, const QString& expected, bool reload, bool tableDraft);
     Q_INVOKABLE void copyFile(const QString& key, const QString& savedPath);
     int frame() const { return frameNumber; }
     bool readingSection() const { return active && stream; }
@@ -32,8 +38,14 @@ public:
     Q_INVOKABLE QString fullText() const;
     Q_INVOKABLE QString page(int index) const;
     Q_INVOKABLE bool editPage(int index, const QString& value);
+    Q_INVOKABLE void highlight(QQuickTextDocument* document, const QString& type, const QJSValue& lexer, bool dark);
+    Q_INVOKABLE void setTable(const QJSValue& grid);
+    QAbstractTableModel* cells() const { return table; }
+    Q_INVOKABLE int setDraft(const QString& value);
+    Q_INVOKABLE bool modified(const QString& value) const;
     Q_INVOKABLE QString markupFor(const QString& name) const;
-    Q_INVOKABLE void render(const QString& type, const QFont& font, QColor color, QRect view, qreal scale);
+    Q_INVOKABLE void render(const QString& type, const QFont& font, QColor color, QRect view, qreal scale,
+                            const QString& draft);
     Q_INVOKABLE void cancelRender();
     Q_INVOKABLE void cancelRead();
     Q_INVOKABLE void advance(int direction);
@@ -62,6 +74,9 @@ private:
     void loadSection(int index);
     void displaySection(int index);
     QString text;
+    QString original;
+    QPointer<QSyntaxHighlighter> highlighter;
+    QAbstractTableModel* table;
     QByteArray editPrefix;
     QImage image;
     QList<int> boundaries;

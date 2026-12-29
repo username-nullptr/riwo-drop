@@ -202,12 +202,52 @@ void browserDownload(BrowserRoute route, bool secure)
     browser.close();
 }
 
+// Exercise the real HTTP response mid-flight rather than replacing only the
+// receiver's manifest. The old URL must not begin serving the new bytes.
+void editWhileReading()
+{
+    QTemporaryDir dir;
+    QFile original(dir.filePath("source.bin"));
+    const QByteArray bytes(3*1024*1024,'\0');
+    check(original.open(QIODevice::WriteOnly) && original.write(bytes)==bytes.size(),"write live fixture");
+    original.close();
+    drop::State state;
+    QObject context;
+    drop::Relay relay([&](const drop::State& next,QString,bool) {
+        QMetaObject::invokeMethod(&context,[&,next] { state = next; },Qt::QueuedConnection);
+    });
+    auto rate = std::make_shared<drop::Bandwidth>();
+    rate->set(256);
+    relay.setLimits(std::make_shared<drop::Bandwidth>(),rate);
+    relay.listen("127.0.0.1",std::chrono::seconds(60));
+    relay.share(original.fileName());
+    check(QTest::qWaitFor([&] { return state.items.size()==1 && !state.link.isEmpty(); }),"source published");
+    const auto item = state.items.first();
+    const auto url = drop::Remote{item,QUrl(state.link),"publisher"}.readUrl("play");
+    QNetworkAccessManager client;
+    client.setProxy(QNetworkProxy::NoProxy);
+    auto reply = client.get(QNetworkRequest(url));
+    check(QTest::qWaitFor([&] { return reply->bytesAvailable()>0 && !state.readers.isEmpty(); }),
+          "active reading event");
+    check(original.open(QIODevice::ReadWrite) && original.seek(bytes.size()-1) && original.write("X",1)==1,
+          "edit while reading");
+    original.close();
+    check(QTest::qWaitFor([&] {
+        return reply->isFinished() && state.readers.isEmpty() && state.items.first().sha!=item.sha;
+    }),"external edit aborts the active response and updates the manifest");
+    check(reply->readAll().size()<bytes.size(),"never finish the old response with changed bytes");
+    auto head = client.head(QNetworkRequest(url));
+    check(QTest::qWaitFor([&] { return head->isFinished(); }) &&
+          head->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()==412,"reject stale final HEAD");
+}
+
 int main(int argc, char** argv)
 try {
     QCoreApplication app(argc,argv);
     QTemporaryDir folder;
     check(folder.isValid(),"temp directory");
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,folder.path());
+    editWhileReading();
     Sender sender;
     const auto partial = folder.filePath(".riwo-"+sender.sha+".part");
     const auto path = folder.filePath("_.._test.bin");
@@ -233,6 +273,29 @@ try {
               "exact partial content");
         return data.size();
     };
+    {
+        drop::Downloads active;
+        QSignalSpy updates(&active,&drop::Downloads::updated);
+        open(active);
+        check(QTest::qWaitFor([&] { return received(active)>0; }),"read before version change");
+        auto next = remote();
+        next.file.sha = QString(64,'f');
+        active.setAvailable({next});
+        check(QTest::qWaitFor([&] { return active.active().isEmpty(); }) &&
+              updates.size()==1 && active.sourceState(remote().key())["state"]=="updated" &&
+              !QFile::exists(path),"version change stops transfer and offers a fresh download");
+        checkedPartial(0);
+        // Only a known, unchanged superseded partial is eligible for expiry.
+        QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+        auto entries = QJsonDocument::fromJson(prefs.value("download/obsolete").toByteArray()).object();
+        check(entries.contains(partial),"obsolete partial registered");
+        auto stale = entries.value(partial).toObject();
+        stale["at"] = 1;
+        entries[partial] = stale;
+        prefs.setValue("download/obsolete",QJsonDocument(entries).toJson());
+        drop::Downloads cleanup;
+        check(!QFile::exists(partial),"expire old partial");
+    }
     qint64 resumeFrom = 0;
     {
         drop::Downloads first;
@@ -351,8 +414,9 @@ try {
     prefs.setValue("download/records",QJsonDocument(QJsonArray{QJsonObject::fromVariantMap(record)}).toJson());
     drop::Downloads online;
     online.setAvailable({remote()});
-    check(online.finished().size()==1 && online.files().first().toMap()["path"]==record["path"],
-          "restore original download path");
+    check(QTest::qWaitFor([&] {
+        return online.finished().size()==1 && online.files().first().toMap()["path"]==record["path"];
+    }),"verify restored download at a different path");
     QSignalSpy refreshed(&online,&drop::Downloads::filesChanged);
     QTest::qWait(150);
     QSaveFile replacement(local);
@@ -360,6 +424,16 @@ try {
           replacement.commit(),"replace the watched file atomically");
     QTest::qWait(150);
     check(refreshed.isEmpty() && online.finished().size()==1,"replacement keeps the download");
+    QFile changed(local);
+    check(changed.open(QIODevice::ReadWrite) && changed.write("Z",1)==1,"edit without resizing");
+    changed.close();
+    check(QTest::qWaitFor([&] {
+        return online.files().first().toMap()["localState"]=="modified";
+    }) && online.finished().size()==1 && online.files().first().toMap()["path"].toString().isEmpty(),
+          "modified file remains in history but can be downloaded again");
+    online.remove(record["path"].toString());
+    check(QFile::exists(local) && online.finished().size()==1,"do not trash a modified copy");
+    refreshed.clear();
     check(QFile::remove(local),"delete normalized path");
     check(QTest::qWaitFor([&] { return online.finished().isEmpty(); },1200) &&
           refreshed.size()==1 && online.files().first().toMap()["path"].toString().isEmpty(),
@@ -524,6 +598,18 @@ try {
     resolve(choices,"cancel");
     check(done() && added.open(QIODevice::ReadOnly) && added.readAll()=="original" && saves.size()==5,
           "a file appearing before resume is never silently replaced");
+    const auto protectedFile = job('p',"keep-edits.bin");
+    choices.setAvailable({protectedFile});
+    choices.startAll();
+    check(done() && saves.size()==6,"download a copy to edit");
+    QFile edited(destination.filePath(protectedFile.file.name));
+    check(edited.open(QIODevice::WriteOnly) && edited.write("local change")==12,"modify downloaded file");
+    edited.close();
+    check(QTest::qWaitFor([&] { return choices.files().first().toMap()["localState"]=="modified"; }),
+          "length change restores the download action");
+    choices.startAll();
+    check(done() && saves.size()==7 && QFile::exists(destination.filePath("keep-edits (1).bin")) &&
+          edited.open(QIODevice::ReadOnly) && edited.readAll()=="local change","redownload preserves edits with a numbered copy");
     for (bool secure : {false,true}) {
         browserDownload(BrowserRoute::Direct,secure);
         browserDownload(BrowserRoute::Disconnect,secure);

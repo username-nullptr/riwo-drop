@@ -280,8 +280,104 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Copiar texto</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>Arquivo de origem ausente</translation>
+        <source>源文件已删除</source>
+        <translation>Original excluído</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>Arquivo substituído, confirme</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Leitores %1</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>Ver IPs e conexões dos leitores</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>Confirmar compartilhamento</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>Alterado localmente</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>Cópia indisponível</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>Verificando</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>Nova versão</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>Baixar de novo e manter a cópia local</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>Lendo agora · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>Nenhum leitor ativo</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>Desktop</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>Navegador</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Reproduzir</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>Prévia</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>Conexões: %1</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>Leitura recente</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>Desde %1</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>As conexões são agrupadas por IP e ficam visíveis por alguns instantes após cada solicitação parcial.</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>Compartilhar o novo arquivo neste caminho?</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>Após a confirmação, os destinatários poderão ler o novo conteúdo.</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>Arquivo atualizado. Download interrompido.</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>Baixar versão mais recente</translation>
     </message>
 </context>
 <context>
@@ -612,6 +708,50 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <source>强制保存</source>
         <translation>Forçar salvamento</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>Salvar interromperá a leitura em %1 dispositivos. Continuar?</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>Salvar mesmo assim</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Leitores %1</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>Ver detalhes dos leitores</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>Arquivo atualizado. Reprodução interrompida.</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>Original excluído</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>Original substituído</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>Conexão perdida. Aguardando reconexão…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>Compartilhamento expirado</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>Compartilhamento cancelado</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>Abrir versão mais recente</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -654,10 +794,6 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>读取中断</source>
         <translation>Leitura interrompida</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>Sem espaço temporário ou falha de gravação</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1425,6 +1561,18 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>O arquivo mudou ou não pode ser movido para a lixeira</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>Download interrompido porque o arquivo mudou</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>Download interrompido porque o compartilhamento expirou</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>Download interrompido porque o original foi excluído ou substituído</translation>
     </message>
 </context>
 <context>

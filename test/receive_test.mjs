@@ -29,10 +29,14 @@ function receiver(readyState, navigator = {}, screen = {}, protocol = 'http:') {
     append(...nodes) { this.children.push(...nodes); },
     prepend(...nodes) { this.children.unshift(...nodes); },
     set textContent(text) { this.children = []; this.text = text; },
-    get textContent() { return this.text; }
+    get textContent() {
+      return (this.text || '')+this.children.map(child => typeof child==='string' ? child : child.textContent).join('');
+    }
   });
   const elements = Object.fromEntries(Array.from(html.matchAll(/ id="([^"]+)"([^>]*)>/g),
     ([, id, attrs]) => [id, Object.assign(element(), {hidden:attrs.includes('hidden')})]));
+  elements.readerDialog.showModal = function() { this.open = true; };
+  elements.readerDialog.close = function() { this.open = false; };
   elements.preview.showModal = function() { this.open = true; };
   elements.preview.close = function() { this.open = false; this.onclose(); };
   elements.qrDialog.showModal = function() { this.open = true; };
@@ -220,7 +224,7 @@ test('only two tabs and one direct download link per external share',async () =>
   page.files = [file,{...file,id:'mine',mine:true},{...file,id:'xyz',source:'Tablet',url}];
   await settle();
   const {files,tabs} = page.elements;
-  assert.deepEqual(tabs.children.map(tab => tab.textContent),['本机分享','外部分享']);
+  assert.deepEqual(tabs.children.map(tab => tab.textContent),['本机分享1','外部分享2']);
   assert.deepEqual(tabs.children.map(tab => tab.children[0].textContent),['1','2']);
   assert.equal(files.children.length,2);
   assert.match(files.children[1].children[0].children[1].textContent,/Tablet/);
@@ -307,6 +311,17 @@ test('wheel deltas move the receiver and nested panes directly, leaving zoom to 
   assert.ok(wheel(view,{altKey:true,deltaX:-48,deltaY:0}));
   assert.equal(wheel(view,{ctrlKey:true}),false);
   assert.equal(wheel(view,{cancelable:false}),false);
+  for (const nested of [page.elements.transfers,page.elements.readerList]) {
+    Object.assign(nested,{scrollTop:0,scrollHeight:500,clientHeight:80});
+    assert.ok(wheel(nested,{deltaY:34}));
+    assert.equal(nested.scrollTop,34);
+  }
+  const grid = {scrollTop:0,scrollLeft:0,scrollWidth:800,clientWidth:400};
+  const input = {matches:q => q==='.grid textarea',closest:q => q==='.grid' && grid,
+    scrollTop:0,clientHeight:24,scrollHeight:24};
+  assert.ok(wheel(input,{deltaY:16}));
+  assert.ok(wheel(input,{altKey:true,deltaY:28}));
+  assert.deepEqual([grid.scrollTop,grid.scrollLeft],[16,28]);
   assert.equal(root.scrollTop,720);
   assert.deepEqual([view.scrollLeft,view.scrollTop],[12,81]);
 });
@@ -738,7 +753,7 @@ test('markup opens as source and renders offline without replacing the source or
   assert.equal(requests,4);
 });
 
-test('tables and formatted JSON escape file data, preserve tokens and fall back to source',async () => {
+test('read-only tables escape file data and fall back to source on invalid input',async () => {
   const page = receiver(1);
   await settle();
   const {previewRenderedTab,previewRendered,previewBody,previewError,previewFrame} = page.elements;
@@ -757,15 +772,126 @@ test('tables and formatted JSON escape file data, preserve tokens and fall back 
   assert.match(csv,/=1\+1/);
   assert.equal((csv.match(/<tr>/g)||[]).length,3);
   assert.match(await render('data.tsv','A\tB\n1\t2'),/<th[^>]*>B<\/th>/);
-  const json = await render('file.json','{"id":9007199254740993,"id":1e-4,"tag":"<script>"}');
-  assert.match(json,/9007199254740993/);
-  assert.match(json,/1e-4/);
-  assert.equal((json.match(/"id"/g)||[]).length,2);
-  assert.match(json,/&lt;script&gt;/);
-  assert.match(await render('records.jsonl','{"x":1}\n{"y":2}'),/"y"/);
-  for (const [name,text] of [['bad.csv','a,"open'],['bad.json','{'],['wide.tsv','a\t'.repeat(130)]]) {
+  for (const [name,text] of [['bad.csv','a,"open'],['wide.tsv','a\t'.repeat(130)]]) {
     assert.equal(await render(name,text),undefined);
     assert.ok(!previewFrame.hidden && previewError.textContent.includes('纯文本'));
+  }
+});
+
+test('code has one highlighted source view, retains incomplete input and never creates HTML from code',async () => {
+  const page = receiver(1);
+  await settle();
+  const {previewModes,previewBody,previewSave,previewRenderedTab} = page.elements;
+  for (const [name,text] of [
+    ['file.json','{"id":9007199254740993,"id":1e-4,"tag":"<script>"}'],
+    ['records.jsonl','{"x":1}\n{"y":2}'],['bad.ndjson','{"key":'],
+    ['sample.ts','const items = [42]; // <img>'],['config.yaml','enable: true'],
+    ['app.py','def main():\n  return "ok"'],['query.sql','SELECT 1 FROM records']
+  ]) {
+    const data = Buffer.from(text);
+    page.fetch = async () => new Response(data,{headers:{'Content-Length':data.length}});
+    await page.showPreview({...file,name,textFile:true,size:data.length});
+    assert.ok(previewModes.hidden && !previewRenderedTab.onclick && previewSave.hidden);
+    const pre = previewBody.children[0];
+    assert.equal(pre.textContent,text);
+    assert.ok(pre.children.some(n => n.className?.startsWith('syntax')));
+    assert.ok(pre.children.every(n => typeof n==='string' || n.tag==='span'));
+    await page.showPreview({...file,name,mine:true,textFile:true,size:data.length});
+    const [overlay,editor] = previewBody.children;
+    assert.ok(previewModes.hidden && !previewSave.hidden && previewSave.disabled);
+    assert.equal(editor.value,text);
+    editor.value += ' 42';
+    editor.oninput();
+    assert.equal(overlay.textContent,editor.value+'\n');
+    assert.ok(!previewSave.disabled);
+    editor.scrollLeft = 75;
+    editor.onscroll();
+    assert.equal(overlay.scrollLeft,75);
+    editor.value = text;
+    editor.oninput();
+    assert.ok(previewSave.disabled);
+  }
+});
+
+test('table selection, editing and line breaks are separate actions',async () => {
+  const page = receiver(1);
+  await settle();
+  const text = 'name,value\r\nx,abc\r\n';
+  page.fetch = async () => new Response(text,{headers:{'Content-Length':text.length}});
+  await page.showPreview({...file,name:'rows.csv',mine:true,textFile:true,size:text.length});
+  const {previewRendered,previewSourceTab,previewBody,previewSave,preview} = page.elements;
+  const cell = previewRendered.children[0].children[0].children[1].children[1];
+  cell.onclick();
+  assert.ok(previewSave.disabled && !cell.children.length);
+  cell.ondblclick();
+  const input = cell.children[0];
+  input.selectionStart = 1;
+  input.selectionEnd = 2;
+  input.setRangeText = (value,start,end,mode) => {
+    assert.equal(mode,'end');
+    input.value = input.value.slice(0,start)+value+input.value.slice(end);
+  };
+  let prevented = 0;
+  const key = {key:'Enter',preventDefault(){++prevented;}};
+  input.onkeydown({...key,altKey:true});
+  assert.equal(input.value,'a\nc');
+  assert.ok(!previewSave.disabled && cell.children[0]===input);
+  input.onkeydown(key);
+  assert.equal(prevented,2);
+  assert.ok(preview.open && !cell.children.length && !previewSave.disabled);
+  assert.equal(cell.textContent,'a\nc');
+  cell.onkeydown({...key,key:'F2'});
+  assert.equal(cell.children[0].value,'a\nc');
+  cell.children[0].onblur();
+  previewSourceTab.onclick();
+  assert.equal(previewBody.children[0].value.replace(/\r/g,''),'name,value\nx,"a\nc"\n');
+});
+
+test('editable TSV keeps mixed endings, ragged fields and source pages after a cell is cleared',async () => {
+  const page = receiver(1);
+  await settle();
+  const {previewRendered,previewSourceTab,previewNext,previewBody,previewSave,preview} = page.elements;
+  const original = 'a\tb\r\n1\t"first\nlast"\r\n2\r\n'+'x\t02\r\n'.repeat(2049);
+  const data = Buffer.from(original);
+  page.fetch = async () => new Response(data,{headers:{'Content-Length':data.length}});
+  await page.showPreview({...file,name:'rows.tsv',mine:true,textFile:true,size:data.length});
+  const rows = previewRendered.children[0].children[0].children;
+  function set(row,value) {
+    const cell = rows[row].children[1];
+    cell.ondblclick();
+    const input = cell.children[0];
+    input.value = value;
+    input.oninput();
+    input.onblur();
+  }
+  set(1,'');
+  set(2,'x\t"y"');
+  previewSourceTab.onclick();
+  previewNext.onclick();
+  assert.ok(previewBody.children[0].value.endsWith('x\t02\r\n'));
+  let saved;
+  page.upload = async input => { saved = input.files[0]; return true; };
+  assert.ok(!previewSave.disabled);
+  preview.onkeydown({key:'s',ctrlKey:true,preventDefault() {}});
+  await settle();
+  assert.equal(await saved.text(),original.replace('first\nlast','').replace('\n2\r\n','\n2\t"x\t""y"""\r\n'));
+});
+
+test('editable Markdown renders the latest draft and keeps unsaved text when switching views',async () => {
+  const page = receiver(1);
+  await settle();
+  const {previewBody,previewRenderedTab,previewSourceTab,previewRendered,previewSave} = page.elements;
+  page.fetch = async () => new Response('# old',{headers:{'Content-Length':5}});
+  await page.showPreview({...file,name:'draft.md',size:5,textFile:true,mine:true});
+  const editor = previewBody.children[0];
+  for (const heading of ['first','second']) {
+    editor.value = '# '+heading;
+    editor.oninput();
+    previewRenderedTab.onclick();
+    assert.ok(previewRendered.children[0].srcdoc.includes('<h1>'+heading+'</h1>'));
+    previewSourceTab.onclick();
+    assert.equal(editor.value,'# '+heading);
+    assert.ok(!previewSave.disabled);
   }
 });
 
@@ -931,7 +1057,7 @@ test('structured previews join a split quoted record and avoid full reads for ov
       return servePreview(data,options);
     };
     await page.showPreview({...file,name,textFile:true,size:data.length});
-    previewRenderedTab.onclick();
+    previewRenderedTab.onclick?.();
     await settle();
   };
   await open('split.csv','title,body\r\n1,"'+'a'.repeat(17000)+'\nlast line"');
@@ -941,7 +1067,7 @@ test('structured previews join a split quoted record and avoid full reads for ov
   assert.ok(!previewPager.hidden && previewBody.children[0].textContent.startsWith('title,body'));
   await open('large.json',' '.repeat(2*1024*1024)+'[]');
   assert.equal(whole,1);
-  assert.ok(!previewPager.hidden && previewError.textContent.includes('纯文本'));
+  assert.ok(!previewPager.hidden && !previewRenderedTab.onclick && !previewError.textContent);
 });
 
 test('finishing source prefetch never puts a partial-content hint on a complete SVG',async () => {
@@ -1469,9 +1595,9 @@ test('an externally changed shared draft offers reload or force save and marks o
     {ok:true,json:async()=>({host:'pc',uploads:true,files:[row()]})} :
     new Response(disk,{headers:{'Content-Length':disk.length}});
   await page.refresh();
-  await page.showPreview(row(),true);
+  await page.showPreview(row());
   const change = text => {
-    const editor = previewBody.children[0];
+    const editor = previewBody.children.find(child => child.tag==='textarea');
     editor.value = text;
     editor.oninput();
   };
@@ -1485,7 +1611,7 @@ test('an externally changed shared draft offers reload or force save and marks o
   page.updateFiles([row()]);
   assert.ok(editConflict.open);
   await reloadEdit.onclick();
-  assert.equal(previewBody.children[0].value,disk);
+  assert.equal(previewBody.children.find(child => child.tag==='textarea').value,disk);
   assert.equal(editStar.hidden,true);
   change('keep this');
   disk = 'newer';
@@ -1517,13 +1643,39 @@ test('owned CSV edits preserve source formatting and serve only the current cont
   assert.equal(await page.upload({files:[new File([first],'table.csv')]}),true);
   await settle();
   await page.showPreview(page.files[0]);
-  const {previewBody,previewSave} = page.elements;
-  assert.equal(previewSave.textContent,'编辑');
-  await previewSave.onclick();
+  const {previewBody,previewSave,previewSourceTab,previewRenderedTab,previewRendered,previewFrame} = page.elements;
+  assert.equal(previewSave.textContent,'保存到分享');
+  assert.ok(previewFrame.hidden && previewSave.disabled);
+  function changeCell(row,col,value) {
+    const cell = previewRendered.children[0].children[0].children[row].children[col];
+    cell.onclick();
+    assert.equal(cell.children.length,0);
+    cell.ondblclick();
+    const input = cell.children[0];
+    input.value = value;
+    input.oninput();
+    let prevented = false;
+    const enter = {key:'Enter',preventDefault() { prevented = true; }};
+    input.onkeydown({...enter,isComposing:true});
+    assert.ok(!prevented && cell.children[0]===input);
+    input.onkeydown(enter);
+    assert.ok(prevented);
+    assert.equal(cell.children.length,0);
+    assert.equal(cell.textContent,value);
+  }
+  changeCell(1,0,'one,"two"');
+  assert.ok(!previewSave.disabled);
+  changeCell(1,0,'1');
+  assert.ok(previewSave.disabled);
+  changeCell(1,0,'one,"two"');
+  previewSourceTab.onclick();
   const editor = previewBody.children[0];
   assert.equal(editor.tag,'textarea');
-  editor.value = 'A,B\n3,4\n';
+  assert.equal(editor.value.replace(/\r/g,''),'A,B\n"one,""two""",2\n');
+  editor.value = 'A,B\n3,2\n';
   editor.oninput();
+  previewRenderedTab.onclick();
+  changeCell(1,1,'4');
   await previewSave.onclick();
   await settle();
   assert.equal(posts.length,2);
@@ -1603,7 +1755,7 @@ test('when a direct browser connection fails only the missing ranges are fetched
     close() {}
   };
   page.fetch = async (url,options) => {
-    assert.equal(url,'/s/key/get/abc');
+    assert.equal(url,'/s/key/get/abc?v='+sha256);
     const [start,end] = options.headers.Range.slice(6).split('-').map(Number);
     ranges.push([start,end]);
     return new Response(data.subarray(start,end+1),{status:206,headers:{
@@ -1651,6 +1803,112 @@ test('sliced upload reconciles a lost acknowledgement and does not replay the ac
   assert.equal(await upload,true);
   assert.deepEqual(ranges,['bytes 0-1048575/1048587','bytes 1048576-1048586/1048587']);
   assert.equal(new Set(ids).size,1);
+});
+
+test('large desktop downloads verify the full digest without Web Crypto and never save mixed data',async () => {
+  const page = receiver(1);
+  await settle();
+  const size = 33*1024*1024;
+  const sha256 = Buffer.from(await webcrypto.subtle.digest('SHA-256',new Uint8Array(size))).toString('hex');
+  page.crypto = {};
+  let saves = 0, requests = 0;
+  page.downloadFile = () => saves++;
+  page.fetch = async (url,init) => {
+    assert.equal(url,'/s/key/get/abc?v='+sha256);
+    requests++;
+    const [first,last] = init.headers.Range.substring(6).split('-').map(Number);
+    const data = new Uint8Array(last-first+1);
+    if (last===size-1) data[data.length-1]=42;
+    return new Response(data,{status:206,headers:{'Content-Length':String(data.length),
+      'Content-Range':'bytes '+first+'-'+last+'/'+size,'X-File-SHA256':sha256}});
+  };
+  await page.startDownload({...file,size,sha256});
+  assert.equal(requests,33);
+  assert.equal(saves,0);
+  assert.match(page.elements.transfers.children[0].children[0].children[2].textContent,/校验失败/);
+});
+
+test('a changed final HEAD prevents saving even when every body byte was correct',async () => {
+  const page = receiver(1);
+  await settle();
+  const bytes = new Uint8Array(4);
+  const sha256 = Buffer.from(await webcrypto.subtle.digest('SHA-256',bytes)).toString('hex');
+  let saved = false, checked = false;
+  page.downloadFile = () => { saved=true; };
+  page.fetch = async (url,init) => {
+    if (url.endsWith('/files')) return {ok:true,json:async()=>({files:[],uploads:true})};
+    assert.equal(url,'/s/key/get/abc?v='+sha256);
+    if (init.method==='HEAD') {
+      checked = true;
+      return new Response(null,{status:200,headers:{'Content-Length':'4','X-File-SHA256':'b'.repeat(64)}});
+    }
+    return new Response(bytes,{status:206,headers:{'Content-Length':'4','Content-Range':'bytes 0-3/4','X-File-SHA256':sha256}});
+  };
+  await page.startDownload({...file,sha256,versioned:true});
+  assert.ok(checked && !saved);
+});
+
+test('playing media releases the old source on replacement, and deletion stops the new one',async () => {
+  const page = receiver(1);
+  await settle();
+  const first = {...file,name:'demo.mp4',videoType:'video/mp4',sha256:'a'.repeat(64)};
+  const latest = {...first,sha256:'b'.repeat(64)};
+  const create = page.document.createElement;
+  page.document.createElement = tag => {
+    const el = create(tag);
+    if (tag==='video') Object.assign(el,{async play(){},pause(){this.paused=true;},
+      removeAttribute(name){delete this[name];},load(){this.released=!this.src;}});
+    return el;
+  };
+  page.updateFiles([first]);
+  await page.showPreview(first);
+  const {previewBody,previewError} = page.elements;
+  const video = previewBody.children[0];
+  assert.equal(video.src,'/s/key/get/abc?play=1&v='+first.sha256);
+  page.updateFiles([latest]);
+  assert.ok(video.paused && video.released);
+  assert.match(previewError.textContent,/已更新/);
+  await previewBody.children[0].onclick();
+  const second = previewBody.children[0];
+  assert.equal(second.src,'/s/key/get/abc?play=1&v='+latest.sha256);
+  page.updateFiles([],[{host:latest.host,id:latest.id,reason:'deleted'}]);
+  assert.ok(second.paused && second.released);
+  assert.match(previewError.textContent,/已删除/);
+});
+
+test('publisher sees live reader counts in the list and preview, with IP details',async () => {
+  const page = receiver(1);
+  await settle();
+  const own = {...file,mine:true,note:'text'};
+  page.updateFiles([own]);
+  page.elements.tabs.children[0].onclick();
+  const btn = page.elements.files.children[0].children[0].children[1].children[0];
+  assert.ok(btn.hidden);
+  const msg = rows => page.socket.onmessage({data:JSON.stringify({type:'readers',id:own.id,rows})});
+  msg([{ip:'192.168.0.22',mode:'play',client:'app',since:1000,connections:3}]);
+  assert.ok(!btn.hidden);
+  const eye = btn.children[0];
+  assert.equal(eye.tag,'svg');
+  assert.equal(btn.textContent,'1');
+  assert.match(btn.title,/1 个读取端\n.*IP/);
+  assert.equal(btn.attributes['aria-label'],btn.title);
+  btn.onclick();
+  const info = page.elements.readerList.children[0];
+  assert.equal(info.children[0].textContent,'192.168.0.22');
+  assert.match(info.children[1].textContent,/播放.*3 个连接/);
+  page.elements.closeReaders.onclick();
+  await page.showPreview(own);
+  assert.ok(!page.elements.previewReaders.hidden);
+  assert.equal(page.elements.previewReaders.children[0].tag,'svg');
+  assert.equal(page.elements.previewReaders.textContent,'1');
+  assert.equal(page.elements.previewReaders.title,btn.title);
+  msg([]);
+  assert.ok(btn.hidden && page.elements.previewReaders.hidden);
+  msg([{ip:'192.168.0.22',connections:1},{ip:'192.168.0.23',connections:1}]);
+  assert.ok(!btn.hidden && !page.elements.previewReaders.hidden);
+  assert.equal(btn.children[0],eye);
+  assert.equal(btn.textContent,'2');
+  assert.equal(page.elements.previewReaders.textContent,'2');
 });
 
 test('download requests disjoint chunks, retries only a missing range and verifies assembled bytes',async () => {
@@ -1804,7 +2062,7 @@ test('download all enqueues every page once and follows the live FIFO file limit
   const starts = [], active = new Set();
   page.fetch = async (url,options) => {
     if (url.endsWith('/files')) return {ok:true,json:async()=>({files:entries,maxTransfers:limit})};
-    const id = url.split('/').at(-1);
+    const id = url.split('?')[0].split('/').at(-1);
     starts.push(id);
     active.add(id);
     return new Promise((_,reject) => {
@@ -1856,7 +2114,7 @@ test('a disconnected browser file yields its slot while it waits to retry',async
   const started = [];
   page.fetch = async (url,options) => {
     if (url.endsWith('/files')) return {ok:true,json:async()=>({files:entries,maxTransfers:1})};
-    started.push(url.split('/').at(-1));
+    started.push(url.split('?')[0].split('/').at(-1));
     if (started.length===1) throw Error();
     return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(Error())));
   };
@@ -1924,7 +2182,7 @@ test('file selections span pages and refreshes but reset when switching lists',a
   page.fetch = async url => { started.push(url); return new Promise(()=>{}); };
   e.downloadAll.onclick();
   await settle();
-  assert.deepEqual(started,['/s/key/get/52']);
+  assert.deepEqual(started,['/s/key/get/52?v='+entries[52].sha256]);
   assert.equal(e.downloadTo.textContent,'全部下载至');
 });
 
@@ -1935,7 +2193,7 @@ test('task multiselect pauses, resumes and cancels a range without stopping unre
   page.updateFiles(entries);
   const active = new Set();
   page.fetch = async (url,{signal}) => {
-    const id = url.split('/').at(-1);
+    const id = url.split('?')[0].split('/').at(-1);
     active.add(id);
     return new Promise((_,reject) => signal.addEventListener('abort',() => { active.delete(id); reject(Error()); }));
   };
@@ -2021,7 +2279,7 @@ test('download to a folder handles cancellation, unavailable APIs, and duplicate
   e.applyToBatch.checked = true;
   e.numberConflict.onclick();
   for (let i=0;i<100 && !saved.get('photo (2).txt');++i) await settle();
-  assert.deepEqual(requests,['/s/key/get/b','/s/key/get/c']);
+  assert.deepEqual(requests,['/s/key/get/b?v='+sha256,'/s/key/get/c?v='+sha256]);
   assert.deepEqual([...saved],[['photo.txt','original'],['photo (1).txt','copy'],['photo (2).txt','copy']]);
   assert.equal(e.downloadAll.disabled,false);
   page.showDirectoryPicker = async () => ({getFileHandle:async()=>{ throw Error('permission'); }});

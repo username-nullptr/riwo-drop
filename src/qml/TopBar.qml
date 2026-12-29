@@ -62,7 +62,7 @@ Rectangle {
         implicitHeight: 40
         horizontalPadding: 12
         hoverEnabled: true
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        Theme.ButtonCursor {}
         background: HoverFill { active: entry.highlighted || entry.down }
         contentItem: RowLayout {
             spacing: 12

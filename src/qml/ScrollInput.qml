@@ -32,6 +32,7 @@ MouseArea {
     }
     onWheel: event => {
         event.accepted = true
+        if (view.flicking) view.cancelFlick()
         if (event.phase===Qt.ScrollMomentum) return
         if (zoomEnabled && (event.modifiers & Qt.ControlModifier)) {
             const delta = event.angleDelta.y || event.pixelDelta.y

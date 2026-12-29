@@ -857,7 +857,7 @@ void titleMenu()
     check(!ui.warnings,"menu QML warnings");
 }
 
-void listMotion()
+void listMotion(const QString& folder)
 {
     Desktop ui;
     auto& controller = ui.controller;
@@ -913,6 +913,66 @@ void listMotion()
     check(kept && kept==ui.item("fileRow0_0") && kept->opacity()==1 && kept->x()==0 &&
           kept->mapToItem(list,{0,0}).y()==top && kept->isEnabled() && !ui.warnings,
           "rapid insert and removal leave the original row ready for input");
+
+    controller.setTheme("Aurora");
+    QTest::mouseMove(ui.window,{10,10});
+    QFile text(folder+"/settings.json");
+    check(text.open(QIODevice::WriteOnly) && text.write("{}")==2,"reader text fixture");
+    text.close();
+    controller.addFiles({QUrl::fromLocalFile(text.fileName())});
+    count(2);
+    const auto path = folder+"/"+QString("Project-2026-").repeated(8)+"screen.png";
+    QImage image(8,8,QImage::Format_RGB32);
+    image.fill(Qt::green);
+    check(image.save(path),"reader image fixture");
+    controller.addFiles({QUrl::fromLocalFile(path)});
+    count(3);
+    ui.settle("qml-reader-columns");
+    check(!ui.item("noteAction0_0")->isVisible() && ui.item("noteAction0_1")->isVisible(),
+          "mixed rows with and without copy");
+    auto readers = ui.item("readerCount0");
+    check(!readers->isVisible() && !ui.item("readerCount1")->isVisible() &&
+          !ui.item("readerCount2")->isVisible(),"zero reader counts are hidden");
+    const auto pathWidth = ui.item("fileSource0_0")->width();
+    check(pathWidth==ui.item("fileSource0_1")->width() && pathWidth==ui.item("fileTitle0_2")->width(),
+          "hidden reader and copy buttons reserve their columns");
+    // Exercise multiple counts without requiring additional LAN interfaces.
+    readers->setProperty("count",1);
+    ui.item("readerCount1")->setProperty("count",2);
+    ui.item("readerCount2")->setProperty("count",3);
+    QTest::qWait(100);
+    check(readers->isVisible() && readers->property("glyph")=="Eye" && readers->property("text")=="1" &&
+          readers->property("tip").toString().contains("1 个读取端"),"eye count has an explanatory tooltip");
+    const auto left = [](QQuickItem* item) { return item->mapToScene({}).x(); };
+    auto checkColumns = [&] {
+        auto source = ui.item("fileSource0_0");
+        check(source->property("truncated").toBool() &&
+              source->parentItem()->clip() && left(source)+source->width()+10<=left(readers),
+              "long source elides before the separate reader column");
+        check(left(readers)==left(ui.item("readerCount1")) && left(readers)==left(ui.item("readerCount2")) &&
+              left(ui.item("quickUnshare0"))==left(ui.item("quickUnshare1")) &&
+              left(ui.item("more0_0"))==left(ui.item("more0_1")),"reader and action columns stay aligned");
+    };
+    checkColumns();
+    check(pathWidth==ui.item("fileSource0_0")->width(),"reader activity must not reflow paths");
+    const auto original = left(readers);
+    readers->setProperty("count",12);
+    ui.settle("qml-reader-active");
+    check(left(readers)==original && readers->property("text")=="12","a second digit does not move the column");
+    ui.window->resize(ui.window->minimumSize());
+    ui.settle("qml-reader-narrow");
+    checkColumns();
+    QTest::mouseMove(ui.window,readers->mapToScene(readers->boundingRect().center()).toPoint());
+    QTest::qWait(600);
+    ui.shot("qml-reader-tip");
+    check(readers->property("showHint").toBool() && !ui.warnings,"reader hint works in a narrow layout");
+    check(ui.window->cursor().shape()==Qt::PointingHandCursor,"enabled reader button has hand cursor");
+    readers->setProperty("count",0);
+    QTest::mouseMove(ui.window,{10,10});
+    ui.settle("qml-reserved-actions");
+    check(!readers->isVisible() && ui.item("fileSource0_0")->width()==ui.item("fileSource0_1")->width() &&
+          left(ui.item("fileSource0_0"))+ui.item("fileSource0_0")->width()+14<=left(ui.item("fileActions0_0")),
+          "text stays out of the action column even if both buttons are hidden");
 }
 
 void selection(const QString& folder)
@@ -2319,8 +2379,8 @@ void filePreview(const QString& folder)
                view->opacity()>0 && view->opacity()<1;
     };
     auto formatted = ui.item("renderedText");
-    check(body->isVisible() && body->property("readOnly").toBool() && body->property("text")==text,
-          "shared file displayed as selectable plain text");
+    check(body->isVisible() && !body->property("readOnly").toBool() && body->property("text")==text,
+          "own Markdown opens in the editor");
     check(modes->isVisible() && modes->property("currentIndex")==0 && !formatted->isVisible(),
           "Markdown opens in source mode");
     ui.shot("qml-preview-text");
@@ -2427,23 +2487,18 @@ void filePreview(const QString& folder)
     const QByteArray split(128*1024-1,'a');
     const auto tail = QStringLiteral("🌿\r\n## End").toUtf8();
     openMarkup("ranges.md",split+tail);
-    check(sheet->property("more").toBool(),"source is paged before reaching EOF");
+    check(sheet->property("pageCount").toInt()>1 && !body->property("readOnly").toBool(),
+          "large local documents open as editable pages");
+    while (ui.item("previewNext")->isEnabled()) ui.click("previewNext");
+    const auto last = body->property("text").toString();
+    check(last.endsWith("\n## End") && !last.contains(QChar::ReplacementCharacter),"Unicode tail survives paging");
+    body->setProperty("text",last+"!");
     ui.click("previewRenderedTab");
-    check(rendered() && ui.item("previewNext")->isVisible(),"segmented rendering is navigable");
-    auto hint = ui.item("previewPageHint");
-    auto busy = ui.item("previewPageSpinner");
-    check(QTest::qWaitFor([&]{return !busy->isVisible() && hint->property("text")=="还有内容，请翻页继续";}),
-          "finishing prefetch leaves a static continuation hint");
-    ui.click("previewNext");
-    check(QTest::qWaitFor([&]{return sheet->property("section")==1;}) && rendered(),
-          "the next section renders independently");
-    check(!busy->isVisible() && hint->property("text")=="已到末页","mark the final rendered section");
+    check(rendered() && !ui.item("previewNext")->isVisible(),"render the combined draft");
     ui.click("previewSourceTab");
-    check(body->property("text").toString()==QString::fromUtf8(tail).replace("\r\n","\n"),
-          "range boundary preserves a split UTF-8 character");
-    ui.click("previewPrevious");
-    check(sheet->property("section")==0 && body->property("text").toString().endsWith('a'),
-          "previous section is available from cache");
+    check(body->property("text")==last+"!","source returns to edited page");
+    body->setProperty("text",last);
+    check(!sheet->property("dirty").toBool(),"restoring the last page clears the draft");
     close();
     openMarkup("cancel.md",QByteArray("- **Delivery**: review `build` status and release notes.\n").repeated(5000));
     ui.click("previewRenderedTab");
@@ -2626,6 +2681,8 @@ void filePreview(const QString& folder)
     opened("text");
     check(body->property("text").toString()==QString(16384,'x') &&
           QTest::qWaitFor([&]{return slow.hasPendingConnections();}),"first page usable during prefetch");
+    auto hint = ui.item("previewPageHint");
+    auto busy = ui.item("previewPageSpinner");
     check(busy->isVisible() && busy->property("running").toBool() &&
           hint->property("text")=="正在预读后续内容…","show ongoing prefetch beside the page controls");
     ui.settle("qml-preview-prefetch");
@@ -2684,7 +2741,8 @@ void filePreview(const QString& folder)
     share(file.fileName());
     doubleClick("fileRow0_0");
     opened("text");
-    check(ui.item("previewMessage")->property("text")=="空文件","empty file indication");
+    check(body->isVisible() && !body->property("readOnly").toBool() &&
+          body->property("placeholderText")=="空文件","empty file is ready for input");
     close();
 
     file.setFileName(folder+"/paged.txt");
@@ -2926,25 +2984,58 @@ void previewFormats(const QString& folder)
     close();
     open(write("bad.pdf","%PDF-1.5\ninvalid"),"unsupported");
     close();
+    auto beginCell = [&](const QString& name) {
+        auto cell = ui.item(name);
+        QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
+                           cell->mapToScene(cell->boundingRect().center()).toPoint());
+        check(QTest::qWaitFor([&]{return !cell->property("readOnly").toBool() && cell->hasActiveFocus();},500),
+              "double-click starts cell editing");
+        return cell;
+    };
     auto structured = [&](QString name,QByteArray data,bool valid) {
         open(write(name,data),"text");
-        check(ui.item("previewModes")->isVisible(),"data modes");
-        const auto raw = ui.item("previewText")->property("text");
-        ui.click("previewRenderedTab");
-        check(QTest::qWaitFor([&]{return sheet->property("renderStatus")==(valid ? "document" : "limited");}),
-              "structured preview or source fallback");
-        if (valid) {
-            check(!pixels().isNull() && !ui.item("previewNext")->isVisible(),"rendered pixels");
+        const bool table = name.endsWith(".csv") || name.endsWith(".tsv");
+        auto body = ui.item("previewText");
+        const auto raw = body->property("text");
+        check(ui.item("previewModes")->isVisible()==table && !body->property("readOnly").toBool() &&
+              !ui.find("editText"),"local source is immediately editable, only tables have tabs");
+        if (table && valid) {
+            check(ui.item("previewTable")->isVisible() && !ui.item("previewNext")->isVisible(),
+                  "editable table opens by default");
             ui.settle("qml-formats-"+name);
+            auto cell = ui.item("previewCell1_1");
+            const auto before = cell->property("text");
+            ui.click("previewCell1_1");
+            QTest::keyClick(ui.window,Qt::Key_7);
+            check(cell->property("selected").toBool() && cell->property("readOnly").toBool() &&
+                  cell->property("text")==before && !sheet->property("dirty").toBool(),
+                  "single click only selects a cell");
+            beginCell("previewCell1_1");
+            QTest::keyClick(ui.window,Qt::Key_A,Qt::ControlModifier);
+            QTest::keyClick(ui.window,Qt::Key_7);
+            check(cell->property("text")=="7" && sheet->property("dirty").toBool(),"type in editing cell");
+            QTest::keyClick(ui.window,Qt::Key_Return,Qt::AltModifier);
+            QTest::keyClick(ui.window,Qt::Key_8);
+            check(cell->property("text")=="7\n8" && !cell->property("readOnly").toBool(),"Alt+Enter inserts a newline");
+            QTest::keyClick(ui.window,Qt::Key_Return);
+            QTest::keyClick(ui.window,Qt::Key_9);
+            check(cell->property("readOnly").toBool() && cell->property("selected").toBool() &&
+                  cell->property("text")=="7\n8" && sheet->property("visible").toBool(),
+                  "Enter finishes the cell without inserting or saving");
+            beginCell("previewCell1_1");
+            cell->setProperty("text",QStringLiteral("a,b\t\"c\"\nrow"));
+            check(sheet->property("dirty").toBool() && ui.item("saveNote")->isEnabled(),"cell edit marks draft");
+            cell->setProperty("text",before);
+            check(!sheet->property("dirty").toBool(),"undo cell edits");
             ui.click("previewSourceTab");
+        } else if (table) check(sheet->property("renderStatus")=="limited","invalid table falls back to editor");
+        else if (valid && data.size()<1024) {
+            auto doc = body->findChild<QTextDocument*>();
+            check(doc && !doc->firstBlock().layout()->formats().isEmpty(),"inline syntax highlighting");
+            ui.settle("qml-formats-"+name);
         }
-        check(ui.item("previewText")->isVisible() && ui.item("previewText")->property("text")==raw,
-              "structured preview keeps source");
+        check(body->isVisible() && body->property("text")==raw,"original source retained");
         if (valid && data.size()<1024) {
-            ui.click("editText");
-            auto body = ui.item("previewText");
-            check(QTest::qWaitFor([&] { return !body->property("readOnly").toBool(); }) &&
-                  body->property("text")==raw && !ui.item("previewModes")->isVisible(),"edit structured source");
             const auto old = c.shared().first().toMap();
             const auto title = ui.item("previewTitle");
             check(title->property("text")==name,"clean file title");
@@ -2970,13 +3061,84 @@ void previewFormats(const QString& folder)
     };
     structured("sample.csv","name,value\r\n\"a,b\",\"one\n\"\"two\"\"\"\r\n<test>,3",true);
     structured("sample.tsv","name\tvalue\nA\t42",true);
+    open(write("cells.csv","\xef\xbb\xbf\"header\",amount\r\n\"a,b\",0012\r\n"),"text");
+    auto cell = beginCell("previewCell1_0");
+    cell->setProperty("text","one,\"two\"");
+    ui.item("previewRenderedTab")->forceActiveFocus(Qt::TabFocusReason);
+    QTest::keyClick(ui.window,Qt::Key_Left);
+    auto source = ui.item("previewText");
+    check(QTest::qWaitFor([&] { return source->isVisible() &&
+              ui.item("previewModes")->property("tabPosition").toReal()==0; }),
+          "left arrow switches the table to the source tab");
+    check(source->property("text")=="\"header\",amount\n\"one,\"\"two\"\"\",0012\n",
+          "keyboard navigation keeps the quoted draft");
+    source->setProperty("text",source->property("text").toString().replace("0012","0042"));
+    ui.click("previewRenderedTab");
+    check(ui.item("previewTable")->isVisible(),"switch from source back to table by mouse");
+    check(QTest::qWaitFor([&] { return ui.find("previewCell1_1") &&
+        ui.item("previewCell1_1")->property("text")=="0042"; }),"source draft reaches table");
+    QTest::qWait(animationWait);
+    cell = beginCell("previewCell0_1");
+    cell->setProperty("text","total");
+    ui.click("saveNote");
+    check(QTest::qWaitFor([&]{return !sheet->property("visible").toBool();}),"save from grid");
+    QFile csv(folder+"/cells.csv");
+    check(csv.open(QIODevice::ReadOnly) && csv.readAll()=="\xef\xbb\xbf\"header\",total\r\n\"one,\"\"two\"\"\",0042\r\n",
+          "cell edit preserves BOM, quoting, leading zeros and CRLF");
+    const auto rows = QByteArray("a\tb\r\n1\t\"first\nlast\"\r\n")+QByteArray("x\t02\r\n").repeated(2049);
+    open(write("pages.tsv",rows),"text");
+    auto tableView = ui.item("previewTable");
+    check(!tableView->property("interactive").toBool(),"table defaults to non-touch input");
+    ui.checkWheel(tableView);
+    const auto centerPoint = tableView->mapToScene(tableView->boundingRect().center()).toPoint();
+    auto screen = QTest::createTouchDevice(QInputDevice::DeviceType::TouchScreen);
+    QTest::touchEvent(ui.window,screen).press(0,centerPoint,ui.window);
+    check(tableView->property("interactive").toBool(),"finger contact enables table swipes");
+    for (int i=1; i<=6; ++i) {
+        QTest::qWait(18);
+        QTest::touchEvent(ui.window,screen).move(0,centerPoint-QPoint(0,20*i),ui.window);
+    }
+    QTest::touchEvent(ui.window,screen).release(0,centerPoint-QPoint(0,120),ui.window);
+    check(tableView->property("contentY").toReal()>0,"finger scrolls the table");
+    auto tableBar = ui.item("tableVBar");
+    const auto overBar = tableBar->mapToScene(tableBar->boundingRect().center()).toPoint();
+    ui.wheel(overBar,-120);
+    const auto stoppedY = tableView->property("contentY");
+    QTest::qWait(150);
+    check(!tableView->property("interactive").toBool() && !tableView->property("flicking").toBool() &&
+          stoppedY==tableView->property("contentY"),"wheel over the thumb stops finger inertia");
+    tableView->setProperty("contentY",tableView->property("originY"));
+    QTest::qWait(80);
+    QTest::mousePress(ui.window,Qt::LeftButton,Qt::NoModifier,centerPoint);
+    QTest::mouseMove(ui.window,centerPoint-QPoint(0,140),30);
+    QTest::mouseRelease(ui.window,Qt::LeftButton,Qt::NoModifier,centerPoint-QPoint(0,140));
+    check(!tableView->property("flicking").toBool() &&
+          tableView->property("contentY")==tableView->property("originY"),"mouse pan cannot fling the table");
+    beginCell("previewCell1_1");
+    QTest::keyClick(ui.window,Qt::Key_A,Qt::ControlModifier);
+    QTest::keyClick(ui.window,Qt::Key_5);
+    QTest::keyClick(ui.window,Qt::Key_Enter);
+    check(ui.item("previewCell1_1")->property("readOnly").toBool(),"keypad Enter finishes the cell");
+    QTest::keyClick(ui.window,Qt::Key_F2);
+    check(!ui.item("previewCell1_1")->property("readOnly").toBool(),"F2 edits a selected cell from the keyboard");
+    ui.click("previewCell1_0");
+    check(ui.item("previewCell1_1")->property("readOnly").toBool() &&
+          ui.item("previewCell1_0")->property("selected").toBool(),"switching cells finishes the previous edit");
+    ui.click("previewSourceTab");
+    ui.click("previewNext");
+    check(source->property("text").toString().endsWith("x\t02\n"),"edited grid retained the final source page");
+    QTest::keyClick(ui.window,Qt::Key_S,Qt::ControlModifier);
+    check(QTest::qWaitFor([&]{return !sheet->property("visible").toBool();}),"save multi-page table");
+    QFile tsv(folder+"/pages.tsv");
+    check(tsv.open(QIODevice::ReadOnly) && tsv.readAll()==QByteArray(rows).replace("first\nlast","5"),
+          "removing a cell newline preserves untouched CRLF records");
+    structured("sample.js","const ok = true; // draft",true);
     structured("sample.json","{\"id\":9007199254740993,\"data\":[false,true,null]}",true);
     structured("records.jsonl","{\"first\":1}\n{\"last\":2}\n",true);
     structured("sample.ndjson","{\"line\":1}\n",true);
     const auto changed = write("reload.txt","first");
     open(changed,"text");
-    ui.click("editText");
-    check(QTest::qWaitFor([&] {return !ui.item("previewText")->property("readOnly").toBool();}),"text editor");
+    check(!ui.item("previewText")->property("readOnly").toBool(),"immediate text editor");
     ui.item("previewText")->setProperty("text","draft");
     write("reload.txt","other");
     check(QTest::qWaitFor([&] {return ui.find("reloadText") && ui.item("reloadText")->isVisible();}),"same-size conflict");
@@ -3129,6 +3291,40 @@ void videoPreview(const QString& folder, const QString& fixture)
     drop::Item item{row["id"].toString(),"colors.mp4",row["sha"].toString(),bytes};
     item.videoType = row["videoType"].toString();
     drop::Remote remote{item,QUrl(ui.link()),"peer"};
+    QNetworkAccessManager reader;
+    reader.setProxy(QNetworkProxy::NoProxy);
+    QNetworkRequest get(remote.readUrl("play"));
+    get.setRawHeader("Range","bytes=0-1023");
+    reader.get(get);
+    reader.get(get);
+    check(QTest::qWaitFor([&] {
+        return ui.item("readerCount0")->property("text")=="1" &&
+               ui.item("readerCount0")->property("tip").toString().startsWith("1 个读取端");
+    }),"two ranges from one IP count as one reader");
+    ui.click("readerCount0");
+    QTest::qWait(animationWait);
+    check(!ui.item("readerList")->property("interactive").toBool(),"reader details use desktop scrolling");
+    check(ui.item("closeReaders")->isVisible() &&
+          !c.readers().value(item.id).toList().first().toMap()["ip"].toString().isEmpty(),"open reader details");
+    ui.settle("qml-readers");
+    ui.click("closeReaders");
+    QTest::qWait(animationWait);
+    QTest::mouseDClick(ui.window,Qt::LeftButton,Qt::NoModifier,
+                       ui.item("fileRow0_0")->mapToScene({85,30}).toPoint());
+    open();
+    reader.get(get);
+    check(QTest::qWaitFor([&] {
+        return ui.item("previewReaders")->property("text")=="1" &&
+               ui.item("previewReaders")->property("glyph")=="Eye" &&
+               ui.item("previewReaders")->property("tip")==ui.item("readerCount0")->property("tip");
+    }),"preview displays the same reader count");
+    ui.click("previewReaders");
+    QTest::qWait(animationWait);
+    ui.click("closeReaders");
+    check(QTest::qWaitFor([&] { return c.readers().isEmpty(); }),"finished readers time out");
+    check(!ui.item("readerCount0")->isVisible() && !ui.item("previewReaders")->isVisible(),
+          "expired readers disappear from both views");
+    close();
     c.downloads.setAvailable({remote});
     ui.click("tab1");
     QTest::qWait(animationWait);
@@ -3138,8 +3334,22 @@ void videoPreview(const QString& folder, const QString& fixture)
     check(open().scheme()=="http" && c.downloads.finished().isEmpty() &&
           c.downloads.active().isEmpty(),"stream without saving a download");
     drag(.1,.77);
-    player->seek(1100);
-    close();
+    player->seek(3500);
+    check(QTest::qWaitFor([&] { return !player->seeking() && player->position()>=3400; }),"mark resume position");
+    c.downloads.setAvailable({},drop::CatalogChange::Offline);
+    check(!player->videoSink() && ui.item("playbackInterruption")->property("text").toString().contains("等待"),
+          "offline releases player and waits");
+    c.downloads.setAvailable({remote});
+    const auto reopened = open();
+    check(reopened.query().contains(item.sha) &&
+          QTest::qWaitFor([&] { return !player->seeking() && player->position()>=3300; },1800),
+          "same version reopens at saved position");
+    auto newer = remote;
+    newer.file.sha = QString(64,'b');
+    c.downloads.setAvailable({newer});
+    check(!player->videoSink() && ui.item("openLatest")->isVisible(),"updated media stops and offers explicit reopen");
+    ui.click("closePreview");
+    QTest::qWait(animationWait);
     QTcpServer stalled;
     check(stalled.listen(QHostAddress::LocalHost),"listen for a stalled video request");
     auto waiting = remote;
@@ -3269,7 +3479,7 @@ void nearby(const QString& folder)
     QTest::qWait(animationWait);
     ui.click("previewFile");
     check(QTest::qWaitFor([&] { return ui.item("previewText")->property("text")=="same machine"; }) &&
-          ui.item("previewText")->property("readOnly").toBool() && !ui.item("editText")->isVisible(),
+          ui.item("previewText")->property("readOnly").toBool() && !ui.find("editText"),
           "downloaded external text remains read-only");
     QTest::qWait(animationWait);
     ui.click("closePreview");
@@ -3457,7 +3667,7 @@ try {
         return 0;
     }
     if (app.arguments().contains("--rows")) {
-        listMotion();
+        listMotion(config.path());
         return 0;
     }
     if (app.arguments().contains("--motion")) {

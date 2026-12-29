@@ -1,6 +1,10 @@
 #include "downloads.h"
 #include <riwo/crypto/sha256.h>
 #include <riwo/system/filesystem_watcher.h>
+#include "fileidentity.h"
+#include <QDateTime>
+#include <QRegularExpression>
+#include <QCryptographicHash>
 #include <thread>
 #include <atomic>
 #include <array>
@@ -43,7 +47,7 @@ constexpr int blockSize = 128*1024;
 QNetworkRequest request(const QUrl& base, const QString& path)
 {
     QUrl url(base);
-    url.setPath(url.path()+path);
+    if (!path.isEmpty()) url.setPath(url.path()+path);
     QNetworkRequest req(url);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
     req.setRawHeader("Accept-Encoding","identity");
@@ -51,7 +55,7 @@ QNetworkRequest request(const QUrl& base, const QString& path)
     return req;
 }
 
-enum class Result { Saved, Conflict, Paused, Cancelled, Network, Disk, Changed, Corrupt, Locked };
+enum class Result { Saved, Conflict, Paused, Cancelled, Network, Disk, Changed, Updated, Deleted, Corrupt, Locked };
 struct Outcome {
     Result result = Result::Paused;
     QString path;
@@ -90,12 +94,14 @@ Result fetch(const Remote& remote, QIODevice& part, TransferState& progress, qin
             if (!slice.checked) {
                 const bool range = bounded || slice.first!=0;
                 const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                if (!status || status==408 || status==429 || status>=500) return Result::Network;
+                if (!status || status==408 || status==409 || status==429 || status>=500) return Result::Network;
+                if (status==410) return Result::Deleted;
+                if ((remote.file.versioned && (status==200 || status==206) && !reply->hasRawHeader("X-File-SHA256")) ||
+                    status==412 || (reply->hasRawHeader("X-File-SHA256") &&
+                    reply->rawHeader("X-File-SHA256")!=remote.file.sha.toLatin1())) return Result::Updated;
                 const auto expected = "bytes "+QByteArray::number(slice.first)+"-"+
                     QByteArray::number(slice.end-1)+"/"+QByteArray::number(size);
-                if ((preview && reply->hasRawHeader("X-File-SHA256") &&
-                     reply->rawHeader("X-File-SHA256")!=remote.file.sha.toLatin1()) ||
-                    status!=(range ? 206 : 200) ||
+                if (status!=(range ? 206 : 200) ||
                     (range && reply->rawHeader("Content-Range")!=expected) ||
                     reply->header(QNetworkRequest::ContentLengthHeader).toLongLong()!=slice.end-slice.first)
                     return Result::Changed;
@@ -138,7 +144,7 @@ Result fetch(const Remote& remote, QIODevice& part, TransferState& progress, qin
             slice.received = 0;
             slice.checked = false;
             slice.data.resize(0);
-            auto req = request(remote.base,"/get/"+remote.file.id);
+            auto req = request(remote.readUrl(preview ? "preview" : ""),{});
             if (bounded || slice.first) req.setRawHeader("Range","bytes="+QByteArray::number(slice.first)+"-"+
                 (bounded ? QByteArray::number(slice.end-1) : QByteArray{}));
             auto reply = slice.reply = manager.get(req);
@@ -278,21 +284,25 @@ DownloadConflict existingTarget(const QString& path)
     if (info.isSymLink()) return {path};
     if (!info.exists()) return {};
     if (!info.isFile()) return {path};
-    return {path,info.size(),info.lastModified().toMSecsSinceEpoch()};
+    return {path,info.size(),info.lastModified().toMSecsSinceEpoch(),fileIdentity(path).key()};
 }
 
 Outcome download(const Remote& remote, const QDir& folder, bool number,
-                 const DownloadConflict& overwrite, TransferState& progress)
+                 const DownloadConflict& overwrite, const QVariantMap& saved, TransferState& progress)
 {
     const auto& file = remote.file;
-    const auto& base = remote.base;
     const auto target = folder.filePath(file.name);
+    // Compare the current target on the worker, including while the watcher is
+    // debouncing an edit. A batch overwrite must never replace a modified copy.
+    const auto existing = existingTarget(target);
+    if (!existing.path.isEmpty() && !saved.isEmpty() && (!saved["localState"].toString().isEmpty() ||
+        existing.identity!=saved["identity"].toString() || existing.modified!=saved["modified"].toLongLong() ||
+        existing.bytes!=saved["bytes"].toLongLong())) number = true;
     if (!number) {
         // Never let a shared filename replace a partial or its lock.
         if (file.name.startsWith(".riwo-",Qt::CaseInsensitive) &&
             (file.name.endsWith(".part",Qt::CaseInsensitive) || file.name.endsWith(".part.lock",Qt::CaseInsensitive)))
             return {Result::Conflict,{},{target}};
-        const auto existing = existingTarget(target);
         if (!existing.path.isEmpty() && existing!=overwrite) return {Result::Conflict,{},existing};
     }
     // The content hash survives token rotation and app restarts.
@@ -341,7 +351,7 @@ Outcome download(const Remote& remote, const QDir& folder, bool number,
     // while it is being verified. Check membership before committing the file.
     QNetworkAccessManager manager;
     configureProxy(manager,remote.network);
-    auto head = manager.head(request(base,"/get/"+file.id));
+    auto head = manager.head(request(remote.readUrl(),{}));
     verifyPeer(head,remote.fingerprint);
     QEventLoop loop;
     QTimer timer;
@@ -351,11 +361,18 @@ Outcome download(const Remote& remote, const QDir& folder, bool number,
     if (!head->isFinished()) loop.exec();
     if (progress.interrupted()) return {Result::Paused};
     const int status = head->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    if (status==404 || status==410 || status==403) return {Result::Changed};
+    if (status==410) return {Result::Deleted};
+    if (status==200 && remote.file.versioned && (!head->hasRawHeader("X-File-SHA256") ||
+        head->header(QNetworkRequest::ContentLengthHeader).toLongLong()!=file.bytes)) return {Result::Updated};
+    if (status==409) return {Result::Network};
+    if (status==412 || (head->hasRawHeader("X-File-SHA256") &&
+        head->rawHeader("X-File-SHA256")!=file.sha.toLatin1())) return {Result::Updated};
+    if (status==404 || status==403) return {Result::Changed};
     if (head->error()!=QNetworkReply::NoError || status!=200) return {Result::Network};
 
     // Check again after verification. A late collision keeps the verified partial
     // for the next run without consuming a transfer slot while the dialog is open.
+    if (progress.interrupted()) return {Result::Paused};
     if (!number) {
         const auto existing = existingTarget(target);
         if (existing.path.isEmpty()) {
@@ -428,8 +445,12 @@ bool missingDownload(const std::filesystem::path& path)
     std::error_code error;
     const auto status = std::filesystem::status(path,error);
     // Access errors don't prove a download was deleted.
-    return status.type()==std::filesystem::file_type::not_found ||
-           (!error && !std::filesystem::is_regular_file(status));
+    if (status.type()==std::filesystem::file_type::not_found) {
+        // An unmounted volume or unreachable share is not evidence that the
+        // user deleted this file. Retry when the containing folder returns.
+        return std::filesystem::is_directory(path.parent_path(),error) && !error;
+    }
+    return !error && !std::filesystem::is_regular_file(status);
 }
 } // namespace
 
@@ -467,11 +488,11 @@ struct Downloads::Monitor {
         if (!wanted.contains(path)) return;
         pending.insert(path);
         if (flush) return;
-        flush = riwo::post(io,std::chrono::milliseconds(50),[this] {
+        flush = riwo::post(io,std::chrono::milliseconds(320),[this] {
             flush = {};
             auto paths = std::exchange(pending,{});
             std::erase_if(paths,[this](const auto& path) {
-                return !wanted.contains(path) || !missingDownload(path);
+                return !wanted.contains(path);
             });
             if (paths.empty()) return;
             QMetaObject::invokeMethod(&ui,[target=&ui,paths=std::move(paths)] {
@@ -535,13 +556,18 @@ Downloads::Downloads()
     connect(&progressTimer,&QTimer::timeout,this,&Downloads::updateProgress);
     workers.setMaxThreadCount(transferLimit());
     copies.setMaxThreadCount(1);
+    checksPool.setMaxThreadCount(1);
     directory = fallback = systemFolder();
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
     const auto stored = QJsonDocument::fromJson(prefs.value("download/records").toByteArray()).array();
     for (const auto& entry : stored) {
         auto record = entry.toObject().toVariantMap();
         const QFileInfo info(record.value("path").toString());
-        if (!info.isAbsolute() || !info.isFile() || info.size()!=record.value("bytes").toLongLong()) continue;
+        if (!info.isAbsolute() || missingDownload(watchPath(info.absoluteFilePath()))) continue;
+        if (info.size()!=record.value("bytes").toLongLong() ||
+            info.lastModified().toMSecsSinceEpoch()!=record["modified"].toLongLong() ||
+            fileIdentity(info.absoluteFilePath()).key()!=record["identity"].toString())
+            record["localState"] = "checking";
         if (record.take("isNote").toBool()) {
             QFile input(info.absoluteFilePath());
             if (input.open(QIODevice::ReadOnly)) {
@@ -563,11 +589,15 @@ Downloads::Downloads()
     }
     syncWatches();
     if (records.size()!=stored.size()) persist();
+    cleanupPartials({});
 }
 
 Downloads::~Downloads()
 {
+    closing = true;
     monitor.reset();
+    checksPool.clear();
+    checksPool.waitForDone();
     copies.waitForDone();
     for (const auto& run : std::as_const(running)) run.state->cancelled = true;
     workers.waitForDone();
@@ -583,6 +613,8 @@ void Downloads::persist()
         if (!record.take("note").toString().isEmpty()) record["isNote"] = true;
         record.remove("completeNote");
         record.remove("recordId");
+        record.remove("newVersion");
+        record.remove("localState");
         saved.append(QJsonObject::fromVariantMap(record));
     }
     prefs.setValue("download/records",QJsonDocument(saved).toJson(QJsonDocument::Compact));
@@ -603,10 +635,63 @@ void Downloads::syncWatches()
 
 void Downloads::checkDownloads(const WatchPaths& paths)
 {
+    // File events are hints. Only a confirmed absence removes a record. Hash on
+    // a dedicated worker, and ignore results for replaced records or newer events.
     const auto removed = records.removeIf([&](const QVariant& entry) {
-        const auto path = watchPath(entry.toMap().value("path").toString());
-        // The file may have been restored while the UI event was queued.
-        return paths.contains(path) && missingDownload(path);
+        auto record = entry.toMap();
+        const auto path = record["path"].toString();
+        if (!paths.contains(watchPath(path))) return false;
+        const auto id = record["recordId"].toString();
+        if (missingDownload(watchPath(path))) {
+            checks.remove(id);
+            return true;
+        }
+        const auto generation = checks[id] = ++lastCheck;
+        checksPool.start([this,path,id,generation,record] {
+            const auto before = existingTarget(path);
+            QString state;
+            if (before.bytes<0) state = "unavailable";
+            else if (before.bytes!=record["bytes"].toLongLong()) state = "modified";
+            else if (before.identity!=record["identity"].toString() ||
+                     before.modified!=record["modified"].toLongLong() ||
+                     !record["localState"].toString().isEmpty()) {
+                QFile input(path);
+                QCryptographicHash hash(QCryptographicHash::Sha256);
+                if (!input.open(QIODevice::ReadOnly)) state = "unavailable";
+                while (state.isEmpty() && !input.atEnd()) {
+                    if (closing) return;
+                    const auto block = input.read(blockSize);
+                    if (block.isEmpty()) { state = "unavailable"; break; }
+                    hash.addData(block);
+                }
+                if (state.isEmpty() && QString::fromLatin1(hash.result().toHex())!=record["sha"].toString())
+                    state = "modified";
+            }
+            if (closing) return;
+            const bool retry = existingTarget(path)!=before;
+            QMetaObject::invokeMethod(this,[this,id,path,generation,before,state,retry] {
+                if (checks.value(id)!=generation) return;
+                checks.remove(id);
+                for (auto& entry : records) {
+                    auto current = entry.toMap();
+                    if (current["recordId"]!=id) continue;
+                    if (retry || state=="unavailable") {
+                        QTimer::singleShot(retry ? 400 : 5000,this,[this,path] { checkDownloads({watchPath(path)}); });
+                        if (retry) return;
+                    }
+                    const bool changed = current["localState"].toString()!=state;
+                    current["localState"] = state;
+                    if (state.isEmpty()) {
+                        current["identity"] = before.identity;
+                        current["modified"] = before.modified;
+                    }
+                    if (entry!=current) { entry = current; persist(); }
+                    if (changed) Q_EMIT filesChanged();
+                    return;
+                }
+            },Qt::QueuedConnection);
+        });
+        return false;
     });
     if (!removed) return;
     syncWatches();
@@ -614,10 +699,74 @@ void Downloads::checkDownloads(const WatchPaths& paths)
     Q_EMIT filesChanged();
 }
 
-void Downloads::setAvailable(QList<Remote> items, CatalogChange change)
+QVariantMap Downloads::sourceState(const QString& key) const
 {
-    if (items==available) return;
+    const auto identity = key.section('/',0,1);
+    for (const auto& peer : available) {
+        if (peer.identity()!=identity) continue;
+        return {{"state",peer.key()==key ? "available" : "updated"},{"file",row(peer)}};
+    }
+    return {{"state",absent.value(identity,"revoked")}};
+}
+
+// Only expire a partial we observed being superseded. A resumed or replaced
+// file has a different identity or timestamp and must survive the cleanup.
+void Downloads::cleanupPartials(const QString& obsolete)
+{
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    auto old = QJsonDocument::fromJson(prefs.value("download/obsolete").toByteArray()).object();
+    const auto now = QDateTime::currentMSecsSinceEpoch();
+    if (!obsolete.isEmpty()) {
+        const auto f = existingTarget(obsolete);
+        if (f.bytes>=0 && f.identity!=FileIdentity{}.key()) old.insert(obsolete,QJsonObject{{"identity",f.identity},{"modified",f.modified},{"at",now}});
+    }
+    static const QRegularExpression pattern(R"(^\.riwo-[0-9a-f]{64}\.part$)");
+    for (const auto& path : old.keys()) {
+        const auto row = old.value(path).toObject();
+        if (now-row["at"].toInteger()<7LL*86400000) continue;
+        if (!QDir::isAbsolutePath(path) || !pattern.match(QFileInfo(path).fileName()).hasMatch()) continue;
+        QLockFile lock(path+".lock");
+        lock.setStaleLockTime(0);
+        if (!lock.tryLock()) continue;
+        const auto f = existingTarget(path);
+        if (f.bytes>=0 && f.identity==row["identity"].toString() && f.modified==row["modified"].toInteger() &&
+            !QFile::remove(path)) continue;
+        old.remove(path);
+    }
+    if (!old.isEmpty() || prefs.contains("download/obsolete"))
+        prefs.setValue("download/obsolete",QJsonDocument(old).toJson(QJsonDocument::Compact));
+}
+
+void Downloads::reportChange(const Task& task,const QString& fallback)
+{
+    const auto info = sourceState(task.remote.key());
+    auto status = info["state"].toString();
+    if (status=="available" && !fallback.isEmpty()) status = fallback;
+    const auto name = task.remote.file.name;
+    if (status=="updated") {
+        cleanupPartials(QDir(task.folder).filePath(".riwo-"+task.remote.file.sha+".part"));
+        Q_EMIT updated(name,task.remote.key(),QUrl::fromLocalFile(task.folder));
+        Q_EMIT failed(tr("下载已停止，文件已更新")+" · "+name);
+    } else if (status=="expired") {
+        Q_EMIT failed(tr("下载已停止，分享已到期")+" · "+name);
+    } else if (status=="deleted" || status=="replaced") {
+        Q_EMIT failed(tr("下载已停止，源文件已删除或替换")+" · "+name);
+    } else Q_EMIT failed(tr("下载失败，分享已取消")+" · "+name);
+}
+
+void Downloads::setAvailable(QList<Remote> items, CatalogChange change,const QMap<QString,QString>& removed)
+{
+    if (items==available && std::all_of(removed.keyValueBegin(),removed.keyValueEnd(),
+        [&](const auto& entry) { return absent.value(entry.first)==entry.second; })) return;
     const auto previous = std::exchange(available,std::move(items));
+    for (const auto& old : previous) {
+        const auto id = old.identity();
+        absent[id] = change==CatalogChange::Offline ? "offline" : "revoked";
+    }
+    absent.insert(removed);
+    for (const auto& item : std::as_const(available)) absent.remove(item.identity());
+    while (absent.size()>4096) absent.erase(absent.begin());
+    Q_EMIT sourcesChanged();
     QSet<QString> present;
     for (const auto& item : std::as_const(available)) present.insert(item.key());
     failures.intersect(present);
@@ -638,8 +787,10 @@ void Downloads::setAvailable(QList<Remote> items, CatalogChange change)
             if (!moved) continue;
         } else {
             // Unrelated manifests must not turn an offline peer into a revocation.
-            if (std::ranges::find(previous,key,&Remote::key)==previous.end()) continue;
-            task.offline = change==CatalogChange::Offline;
+            const auto status = sourceState(key)["state"].toString();
+            if (std::ranges::find(previous,key,&Remote::key)==previous.end() &&
+                status!="updated" && !removed.contains(task.remote.identity())) continue;
+            task.offline = status=="offline";
         }
         const bool recover = task.offline || peer!=available.end();
         if (auto it = running.find(key); it!=running.end()) {
@@ -647,7 +798,7 @@ void Downloads::setAvailable(QList<Remote> items, CatalogChange change)
             else if (it->stop==Stop::None) it->stop = Stop::Offline;
             it->state->cancelled = true;
         } else if (!recover) {
-            Q_EMIT failed(tr("下载失败，分享已取消")+" · "+task.remote.file.name);
+            reportChange(task);
             queue.removeAt(i);
         }
     }
@@ -663,7 +814,7 @@ Remote Downloads::previewSource(const QString& key, const QString& savedPath) co
     // Resolve the exact saved copy even if the peer is no longer available.
     for (const auto& entry : records) {
         const auto row = entry.toMap();
-        if (row["key"]==key && row["path"]==savedPath) {
+        if (row["key"]==key && row["path"]==savedPath && row["localState"].toString().isEmpty()) {
             Item file;
             file.name = row["name"].toString();
             file.path = savedPath;
@@ -687,10 +838,17 @@ QVariantMap Downloads::row(const Remote& remote) const
 {
     const auto& file = remote.file;
     const auto key = remote.key();
-    QString path, recordId;
+    QString path, recordId, localState;
+    bool newer = false;
     for (const auto& entry : records) {
         const auto record = entry.toMap();
+        if (record["key"]!=key && record["key"].toString().section('/',0,1)==remote.identity()) newer = true;
         if (record["key"]==key) {
+            if (!record["localState"].toString().isEmpty()) {
+                localState = record["localState"].toString();
+                continue;
+            }
+            localState.clear();
             path = record["path"].toString();
             recordId = record["recordId"].toString();
             break;
@@ -701,6 +859,7 @@ QVariantMap Downloads::row(const Remote& remote) const
     return {{"key",key},{"name",file.name},{"bytes",file.bytes},{"sha",file.sha},{"size",formatSize(file.bytes)},
         {"note",file.note},{"completeNote",file.completeNote()},{"textFile",file.textFile},{"imageFile",file.imageFile},
         {"videoType",file.videoType},{"audioType",file.audioType},{"pdfFile",file.pdfFile},
+        {"newVersion",newer && path.isEmpty() && localState.isEmpty()},{"localState",localState},
         {"source",file.source},{"path",path},{"recordId",recordId},{"running",pending},{"failed",failures.contains(key)},
         {"waiting",pending && (task->offline || task->retryAt>Clock::now())},
         {"conflict",pending && task->conflictId!=0},{"position",pending ? task->position : 0},
@@ -801,7 +960,7 @@ void Downloads::chooseFolder(const QUrl& url)
 void Downloads::show(const QString& path)
 {
     if (reveal(path)) return;
-    if (!QFileInfo::exists(path)) forget(path);
+    if (missingDownload(watchPath(path))) forget(path);
     Q_EMIT failed(tr("无法打开文件位置"));
 }
 
@@ -869,7 +1028,9 @@ void Downloads::eraseRecords(const QStringList& recordIds, bool trash)
         if (!trash) return true;
         const auto path = record["path"].toString();
         const QFileInfo file(path);
-        if (!file.exists()) return true;
+        if (missingDownload(watchPath(path))) return true;
+        if (!record["localState"].toString().isEmpty() ||
+            fileIdentity(path).key()!=record["identity"].toString()) { skipped = true; return false; }
         if (file.isFile() && !file.isSymLink() && file.size()==record["bytes"].toLongLong() &&
             file.lastModified().toMSecsSinceEpoch()==record["modified"].toLongLong() && QFile::moveToTrash(path))
             return true;
@@ -939,7 +1100,8 @@ void Downloads::startMany(const QStringList& keys, const QUrl& target, bool all)
     // Only an explicit selection can request another copy of a saved note.
     for (const auto& entry : std::as_const(records)) {
         const auto record = entry.toMap();
-        if (all || record["note"].toString().isEmpty()) pending.remove(record["key"].toString());
+        if (record["localState"].toString().isEmpty() && (all || record["note"].toString().isEmpty()))
+            pending.remove(record["key"].toString());
     }
     const auto first = queue.size();
     for (const auto& remote : std::as_const(available)) {
@@ -1115,6 +1277,9 @@ void Downloads::launch(const Task& task, const QString& target)
             auto record = row(task->remote);
             record["path"] = outcome->path;
             record["modified"] = file.lastModified().toMSecsSinceEpoch();
+            record["identity"] = fileIdentity(outcome->path).key();
+            record.remove("localState");
+            record.remove("newVersion");
             record["running"] = false;
             record["name"] = file.fileName();
             const auto savedPath = pathKey(outcome->path);
@@ -1147,7 +1312,13 @@ void Downloads::launch(const Task& task, const QString& target)
             schedule();
             return;
         case Result::Disk: reason = tr("无法保存，请检查磁盘空间和目录权限"); break;
-        case Result::Changed: reason = tr("下载失败，分享已取消"); break;
+        case Result::Updated:
+        case Result::Deleted:
+        case Result::Changed:
+            reportChange(*task,outcome->result==Result::Updated ? "updated" :
+                               outcome->result==Result::Deleted ? "deleted" : "");
+            if (std::ranges::find(available,key,&Remote::key)!=available.end()) failures.insert(key);
+            break;
         case Result::Corrupt: reason = tr("校验失败，请重新下载"); break;
         case Result::Locked: reason = tr("另一个窗口正在下载该文件"); break;
         }
@@ -1159,9 +1330,14 @@ void Downloads::launch(const Task& task, const QString& target)
         if (!savedName.isEmpty()) Q_EMIT saved(savedName);
         if (!reason.isEmpty()) Q_EMIT failed(reason+" · "+name);
     };
-    workers.start([this,task,state,outcome,finish] {
+    QVariantMap saved;
+    for (const auto& entry : std::as_const(records)) {
+        const auto record = entry.toMap();
+        if (pathKey(record["path"].toString())==target) { saved = record; break; }
+    }
+    workers.start([this,task,state,outcome,finish,saved] {
         try {
-            *outcome = download(task.remote,QDir(task.folder),task.number,task.overwrite,*state);
+            *outcome = download(task.remote,QDir(task.folder),task.number,task.overwrite,saved,*state);
         } catch (const std::exception&) {
             outcome->result = Result::Disk;
         }

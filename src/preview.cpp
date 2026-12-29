@@ -17,6 +17,54 @@ namespace drop {
 namespace {
 constexpr qsizetype pageSize = 64*1024;
 
+// A TextArea stays plain text. Formatting its document never changes its
+// source, selection or undo stack. Use the receiver's lexer on changed lines.
+class CodeHighlighter final : public QSyntaxHighlighter {
+    const QString type;
+    const QJSValue lexer;
+    const bool dark;
+public:
+    CodeHighlighter(QTextDocument* doc, QString type, QJSValue lexer, bool dark)
+        : QSyntaxHighlighter(doc), type(std::move(type)), lexer(std::move(lexer)), dark(dark) {}
+    void highlightBlock(const QString& line) override {
+        static const QColor colors[][5] = {
+            {"#1d4ed8","#116343","#a53c0a","#667085","#8534a6"},
+            {"#93c5fd","#86efac","#fdba74","#a0aec0","#d8b4fe"}
+        };
+        const auto tokens = lexer.call({line,type,previousBlockState()});
+        const auto count = tokens.property("length").toUInt();
+        if (!count) return;
+        setCurrentBlockState(tokens.property(0).toInt());
+        for (uint i=1; i+2<count; i+=3) {
+            const uint index = tokens.property(i+2).toUInt();
+            if (index<5) setFormat(tokens.property(i).toInt(),tokens.property(i+1).toInt(),colors[dark][index]);
+        }
+    }
+};
+
+// Qt Quick virtualizes the visible cells. Keep the shared parser's object
+// alive so a cell scrolled out of view can restore its current draft.
+class CellModel final : public QAbstractTableModel {
+    QJSValue rows;
+    int height = 0, width = 0;
+public:
+    using QAbstractTableModel::QAbstractTableModel;
+    void reset(const QJSValue& grid) {
+        beginResetModel();
+        rows = grid.isObject() ? grid.property("rows") : QJSValue{};
+        height = rows.isArray() ? rows.property("length").toInt() : 0;
+        width = height ? grid.property("width").toInt() : 0;
+        endResetModel();
+    }
+    int rowCount(const QModelIndex& parent) const override { return parent.isValid() ? 0 : height; }
+    int columnCount(const QModelIndex& parent) const override { return parent.isValid() ? 0 : width; }
+    QVariant data(const QModelIndex& index, int role) const override {
+        if (!index.isValid() || role!=Qt::DisplayRole) return {};
+        const auto cell = rows.property(index.row()).property(index.column());
+        return cell.isObject() ? cell.property("value").toString() : QString{};
+    }
+};
+
 struct Result {
     QString kind;
     QString text;
@@ -187,9 +235,7 @@ Result readPreview(const Remote& source, bool view, const Progress& progress = {
             return {kind,{},{},{},QUrl::fromLocalFile(file.path)};
         }
         if ((source.base.scheme()!="http" && source.base.scheme()!="https") || file.id.isEmpty()) return {"failed"};
-        auto url = source.base;
-        url.setPath(url.path()+"/get/"+file.id);
-        url.setQuery("play=1");
+        const auto url = source.readUrl("play");
         return {kind,{},{},{},url};
     }
     if (file.bytes<0 || file.sha.isEmpty()) return {"failed"};
@@ -410,7 +456,7 @@ void Preview::advance(int direction)
 }
 
 Preview::Preview(Controller& controller)
-    : QQuickImageProvider(QQuickImageProvider::Image), controller(controller)
+    : QQuickImageProvider(QQuickImageProvider::Image), controller(controller), table(new CellModel(this))
 {
     nextFrame.setSingleShot(true);
     connect(&nextFrame,&QTimer::timeout,this,[this] {
@@ -430,9 +476,10 @@ void Preview::open(const QString& key, const QString& savedPath)
 }
 
 void Preview::saveText(const QString& id, const QString& sha, const QString& value,
-                       const QUrl& destination, const QString& expected, bool reload)
+                       const QUrl& destination, const QString& expected, bool reload, bool tableDraft)
 {
-    controller.saveText({id,sha,value,{},expected,reload,false,text,editPrefix},destination);
+    // A cell can gain or lose lines without changing subsequent record endings.
+    controller.saveText({id,sha,value,{},expected,reload,false,tableDraft ? value : original,editPrefix},destination);
 }
 
 void Preview::copyFile(const QString& key, const QString& savedPath)
@@ -500,6 +547,7 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
         }
         Q_EMIT readProgress(-1);
         text = std::move(result->text);
+        original = text;
         editPrefix = result->prefix;
         boundaries = std::move(result->boundaries);
         if (result->kind=="pdf") {
@@ -533,7 +581,35 @@ void Preview::cancelRead()
 
 QString Preview::markupFor(const QString& name) const
 {
-    return text.isEmpty() ? QString{} : markupType(name);
+    return markupType(name);
+}
+
+void Preview::highlight(QQuickTextDocument* document, const QString& type, const QJSValue& lexer, bool dark)
+{
+    delete highlighter.data();
+    if (!document || type.isEmpty() || !lexer.isCallable()) return;
+    highlighter = new CodeHighlighter(document->textDocument(),type,lexer,dark);
+    highlighter->rehighlight();
+}
+
+void Preview::setTable(const QJSValue& grid)
+{
+    static_cast<CellModel*>(table)->reset(grid);
+}
+
+int Preview::setDraft(const QString& value)
+{
+    text = value;
+    edits.clear();
+    boundaries = pageBoundaries(text);
+    return std::max(1,int(boundaries.size())-1);
+}
+
+bool Preview::modified(const QString& value) const
+{
+    if (value==original) return false;
+    auto normalize = [](QString s) { return s.replace("\r\n","\n").replace('\r','\n'); };
+    return normalize(value)!=normalize(original);
 }
 
 void Preview::showPdfPage(int index)
@@ -587,9 +663,10 @@ bool Preview::startRenderer()
     return true;
 }
 
-void Preview::render(const QString& type, const QFont& font, QColor color, QRect view, qreal scale)
+void Preview::render(const QString& type, const QFont& font, QColor color, QRect view, qreal scale,
+                     const QString& draft)
 {
-    if (painting || text.isEmpty() || view.isEmpty()) return;
+    if (painting || view.isEmpty()) return;
     if (renderer && type=="svg") return;
     const auto visible = view.intersected(QRect({},extent));
     if (lastView.size()==view.size() && !visible.isEmpty() && area.contains(visible)) return;
@@ -597,11 +674,11 @@ void Preview::render(const QString& type, const QFont& font, QColor color, QRect
     lastView = view;
     painting = true;
     Q_EMIT renderingChanged();
-    // Section boundaries can fall inside a quoted field or a JSON token.
+    // Section boundaries can fall inside a quoted field.
     const bool structured = type!="markdown" && type!="html" && type!="svg";
     const auto whole = stream && extent.isEmpty() && (type=="svg" || structured)
         ? std::make_shared<Remote>(stream->source) : nullptr;
-    QMetaObject::invokeMethod(renderer,[worker=renderer,source=text,type,font,color,view,scale,whole,structured] {
+    QMetaObject::invokeMethod(renderer,[worker=renderer,source=stream ? text : draft,type,font,color,view,scale,whole,structured] {
         if (whole) {
             if (structured && whole->file.bytes>2*1024*1024) return Q_EMIT worker->painted("limited");
             const auto result = readPreview(*whole,false);
@@ -685,6 +762,9 @@ void Preview::copyAll()
 
 void Preview::clear()
 {
+    delete highlighter.data();
+    setTable({});
+    original.clear();
     cancelRead();
     cancelRender();
     stream.reset();

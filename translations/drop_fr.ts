@@ -280,8 +280,104 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Copier le texte</translation>
     </message>
     <message>
-        <source>找不到源文件</source>
-        <translation>Fichier source introuvable</translation>
+        <source>源文件已删除</source>
+        <translation>Source supprimée</translation>
+    </message>
+    <message>
+        <source>文件已替换，等待确认</source>
+        <translation>Fichier remplacé, confirmation requise</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Lecteurs %1</translation>
+    </message>
+    <message>
+        <source>查看正在读取此文件的 IP 和连接信息</source>
+        <translation>Afficher les IP et les connexions des lecteurs</translation>
+    </message>
+    <message>
+        <source>确认分享</source>
+        <translation>Confirmer le partage</translation>
+    </message>
+    <message>
+        <source>本地已修改</source>
+        <translation>Modifié en local</translation>
+    </message>
+    <message>
+        <source>本地不可用</source>
+        <translation>Copie indisponible</translation>
+    </message>
+    <message>
+        <source>正在核对</source>
+        <translation>Vérification</translation>
+    </message>
+    <message>
+        <source>有新版本</source>
+        <translation>Nouvelle version</translation>
+    </message>
+    <message>
+        <source>重新下载，保留本地文件</source>
+        <translation>Télécharger à nouveau et conserver la copie locale</translation>
+    </message>
+    <message>
+        <source>正在读取 · %1</source>
+        <translation>Lecture en cours · %1</translation>
+    </message>
+    <message>
+        <source>当前没有读取端</source>
+        <translation>Aucun lecteur actif</translation>
+    </message>
+    <message>
+        <source>桌面端</source>
+        <translation>Bureau</translation>
+    </message>
+    <message>
+        <source>网页端</source>
+        <translation>Navigateur</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Lire</translation>
+    </message>
+    <message>
+        <source>预览</source>
+        <translation>Aperçu</translation>
+    </message>
+    <message>
+        <source>%1 个连接</source>
+        <translation>Connexions : %1</translation>
+    </message>
+    <message>
+        <source>刚刚读取</source>
+        <translation>Lecture récente</translation>
+    </message>
+    <message>
+        <source>%1 开始</source>
+        <translation>Depuis %1</translation>
+    </message>
+    <message>
+        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
+        <translation>Les connexions sont regroupées par IP et restent visibles brièvement après chaque requête partielle.</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <source>分享此路径下的新文件？</source>
+        <translation>Partager le nouveau fichier à cet emplacement ?</translation>
+    </message>
+    <message>
+        <source>确认后，接收端可以读取新内容。</source>
+        <translation>Après confirmation, les destinataires pourront lire le nouveau contenu.</translation>
+    </message>
+    <message>
+        <source>文件已更新，原下载已停止</source>
+        <translation>Fichier modifié. Téléchargement arrêté.</translation>
+    </message>
+    <message>
+        <source>下载最新版本</source>
+        <translation>Télécharger la dernière version</translation>
     </message>
 </context>
 <context>
@@ -612,6 +708,50 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <source>强制保存</source>
         <translation>Forcer l’enregistrement</translation>
     </message>
+    <message>
+        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
+        <translation>Enregistrer interrompra la lecture sur %1 appareils. Continuer ?</translation>
+    </message>
+    <message>
+        <source>继续保存</source>
+        <translation>Enregistrer quand même</translation>
+    </message>
+    <message>
+        <source>%1 个读取端</source>
+        <translation>Lecteurs %1</translation>
+    </message>
+    <message>
+        <source>查看读取端详情</source>
+        <translation>Détails des lecteurs</translation>
+    </message>
+    <message>
+        <source>文件已更新，当前播放已停止</source>
+        <translation>Fichier modifié. Lecture arrêtée.</translation>
+    </message>
+    <message>
+        <source>源文件已删除</source>
+        <translation>Source supprimée</translation>
+    </message>
+    <message>
+        <source>源文件已替换</source>
+        <translation>Source remplacée</translation>
+    </message>
+    <message>
+        <source>连接中断，等待重新连接…</source>
+        <translation>Connexion perdue. En attente de reconnexion…</translation>
+    </message>
+    <message>
+        <source>分享已到期</source>
+        <translation>Partage expiré</translation>
+    </message>
+    <message>
+        <source>分享已取消</source>
+        <translation>Partage annulé</translation>
+    </message>
+    <message>
+        <source>打开最新版本</source>
+        <translation>Ouvrir la dernière version</translation>
+    </message>
 </context>
 <context>
     <name>Relay</name>
@@ -654,10 +794,6 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>读取中断</source>
         <translation>Lecture interrompue</translation>
-    </message>
-    <message>
-        <source>临时磁盘空间不足或无法写入</source>
-        <translation>Espace temporaire insuffisant ou écriture impossible</translation>
     </message>
     <message>
         <source>已添加</source>
@@ -1425,6 +1561,18 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>文件已更改或无法移入回收站</source>
         <translation>Le fichier a changé ou ne peut pas être mis à la corbeille</translation>
+    </message>
+    <message>
+        <source>下载已停止，文件已更新</source>
+        <translation>Téléchargement arrêté, le fichier a changé</translation>
+    </message>
+    <message>
+        <source>下载已停止，分享已到期</source>
+        <translation>Téléchargement arrêté, le partage a expiré</translation>
+    </message>
+    <message>
+        <source>下载已停止，源文件已删除或替换</source>
+        <translation>Téléchargement arrêté, la source a été supprimée ou remplacée</translation>
     </message>
 </context>
 <context>

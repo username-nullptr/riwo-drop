@@ -10,6 +10,7 @@ AbstractButton {
     property string kind: "plain"
     property int glyphSize: 18
     property int textSize: 14
+    property int labelWidth: 0
     readonly property bool hot: enabled && hovered
     property color baseFill: kind==="primary" ? Theme.brand :
         kind==="note" ? (Theme.dark ? Theme.target.hover : Theme.target.panel) :
@@ -55,6 +56,10 @@ AbstractButton {
                 id: label
                 visible: !!control.text && !control.iconOnly
                 anchors.verticalCenter: parent.verticalCenter
+                width: control.labelWidth || implicitWidth
+                horizontalAlignment: Text.AlignHCenter
+                fontSizeMode: control.labelWidth ? Text.HorizontalFit : Text.FixedSize
+                minimumPixelSize: 9
                 text: control.text
                 color: control.ink
                 font.pixelSize: control.textSize
@@ -83,5 +88,5 @@ AbstractButton {
             }
         }
     }
-    HoverHandler { enabled: control.enabled; cursorShape: Qt.PointingHandCursor }
+    Theme.ButtonCursor {}
 }

@@ -33,6 +33,7 @@ class Controller final : public QObject {
     Q_PROPERTY(QVariantMap session READ session NOTIFY sessionChanged)
     Q_PROPERTY(QVariantList addressOptions READ addresses NOTIFY addressesChanged)
     Q_PROPERTY(QVariantList shared READ shared NOTIFY filesChanged)
+    Q_PROPERTY(QVariantMap readers READ readers NOTIFY readersChanged)
     Q_PROPERTY(QStringList history READ history NOTIFY historyChanged)
     Q_PROPERTY(QVariantList events READ events NOTIFY historyChanged)
     Q_PROPERTY(QString remaining READ remaining NOTIFY tick)
@@ -72,6 +73,7 @@ public:
     Q_INVOKABLE void refreshAutoStart();
     QVariantMap session() const;
     QVariantList shared() const { return outgoing; }
+    QVariantMap readers() const;
     QStringList history() const;
     QVariantList events() const;
     QString remaining() const;
@@ -94,6 +96,7 @@ public:
     void saveText(TextEdit edit, const QUrl& destination);
     Q_INVOKABLE void saveNote(const QString& id, const QString& sha, const QString& text, const QUrl& destination = {});
     Q_INVOKABLE void remove(const QString& id);
+    Q_INVOKABLE void approve(const QString& id, const QString& sha) { relay.approve(id,sha); }
     Q_INVOKABLE void show(const QString& id);
     Q_INVOKABLE QUrl suggestedPath(const QString& name) const;
     Q_INVOKABLE void copy(const QString& value, bool link = false);
@@ -110,6 +113,7 @@ Q_SIGNALS:
     void sessionChanged();
     void addressesChanged();
     void filesChanged();
+    void readersChanged();
     void historyChanged();
     void tick();
     void notice(QString text, bool error);

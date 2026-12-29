@@ -12,7 +12,14 @@ struct Remote {
     NetworkOptions network;
     // Only for saved video previews. Validate this on the file worker.
     qint64 savedModified = -1;
-    QString key() const { return host+"/"+file.id+"/"+file.sha; }
+    QString identity() const { return host+"/"+file.id; }
+    QString key() const { return identity()+"/"+file.sha; }
+    QUrl readUrl(const QString& mode = {}) const {
+        auto url = base;
+        url.setPath(url.path()+"/get/"+file.id);
+        url.setQuery("v="+file.sha+"&app=1"+(mode.isEmpty() ? QString{} : "&"+mode+"=1"));
+        return url;
+    }
     bool operator==(const Remote&) const = default;
 };
 
