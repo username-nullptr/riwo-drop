@@ -18,7 +18,7 @@ Sheet {
                                       phase==="prepareFailed" || (ready && problems.length>0)
     readonly property bool error: phase==="manual" || (hasProblem && problems.some(
         p => !["preview","empty","notFound"].includes(p.reason)))
-    signal installRequested()
+    signal installRequested(bool restart)
     function problemText(reason, detail) {
         const extra = detail ? " · "+detail : ""
         switch (reason) {
@@ -40,6 +40,8 @@ Sheet {
         case "locked": return qsTr("程序仍在运行或正在更新，请稍后重试。")
         case "disk": return qsTranslate("drop::Downloads","无法保存，请检查磁盘空间和目录权限")+extra
         case "start": return qsTr("无法启动安装程序。")+extra
+        case "denied": return qsTr("未获得安装权限，更新已取消。")
+        case "checkInstalled": return qsTr("新版未通过运行时自检，请重新安装。")+extra
         case "version": return qsTr("安装包版本与发行标签不一致。")+extra
         case "runtime": return qsTr("运行时自检失败，已回滚。")+extra
         case "replace": return qsTr("无法替换文件，请检查文件占用和写入权限。")+extra
@@ -66,8 +68,10 @@ Sheet {
         case "preparing": return qsTr("正在解压…")
         case "ready":
             if (blocked) return qsTr("请先暂停下载再安装。")
-            return (bridge.session.running ? qsTr("安装时将自动停止分享。")+" " : "")
-                + (info.portable ? qsTr("安装后将重新启动 Riwo Drop。") : qsTr("将退出 Riwo Drop 并打开安装包。"))
+            return [bridge.session.running ? qsTr("安装时将自动停止分享。") : "",
+                    info.portable ? "" : Qt.platform.os==="windows" ?
+                        qsTr("将自动覆盖安装。如系统请求权限，请确认。") :
+                        qsTr("请按系统提示完成安装。")].filter(Boolean).join(" ")
         default: return ""
         }
     }
@@ -122,6 +126,28 @@ Sheet {
                     onLinkActivated: link => { if (/^https?:\/\//i.test(link)) Qt.openUrlExternally(link) }
                     HoverHandler { cursorShape: notes.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
                 }
+            }
+        }
+        Rectangle {
+            visible: sheet.ready
+            Layout.fillWidth: true
+            implicitHeight: restartHint.implicitHeight + 24
+            color: Theme.tint
+            radius: 9
+            Glyph {
+                anchors.left: parent.left; anchors.leftMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                name: "Rotate"; extent: 19; tint: Theme.accent
+            }
+            UiText {
+                id: restartHint
+                objectName: "updateRestartHint"
+                anchors.left: parent.left; anchors.leftMargin: 42
+                anchors.right: parent.right; anchors.rightMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("更新已下载，需要重启 Riwo Drop 才能生效。")
+                wrapMode: Text.Wrap
+                font.weight: Font.DemiBold
             }
         }
         Rectangle {
@@ -206,13 +232,22 @@ Sheet {
                 onClicked: { updater.cancel(); if (!sheet.info.version) sheet.close() }
             }
             AppButton {
+                objectName: "restartLater"
+                visible: sheet.ready
+                kind: "border"; text: qsTr("稍后手动重启")
+                onClicked: {
+                    sheet.installRequested(false)
+                    sheet.close()
+                }
+            }
+            AppButton {
                 objectName: "updateAction"
                 visible: !sheet.busy && !["manual","current","ahead"].includes(sheet.phase)
                 enabled: !sheet.ready || !sheet.blocked
                 kind: "primary"
-                text: sheet.ready ? qsTr("退出并安装") : sheet.info.version ? qsTr("下载更新") : qsTranslate("TopBar","检查更新")
+                text: sheet.ready ? qsTr("自动重启") : sheet.info.version ? qsTr("下载更新") : qsTranslate("TopBar","检查更新")
                 onClicked: {
-                    if (sheet.ready) sheet.installRequested()
+                    if (sheet.ready) sheet.installRequested(true)
                     else if (sheet.info.version) updater.download()
                     else updater.check()
                 }

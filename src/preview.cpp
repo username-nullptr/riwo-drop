@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QImageReader>
 #include <QElapsedTimer>
+#include <QNetworkReply>
 #include <optional>
 #include <QStringConverter>
 #include <QThread>
@@ -16,6 +17,28 @@
 namespace drop {
 namespace {
 constexpr qsizetype pageSize = 64*1024;
+
+// The lifetime of this connection follows the sheet, independently of the
+// worker fetching the file or prefetching the next text section.
+void keepPreviewOpen(QNetworkAccessManager* manager, const QUrl& url, const QByteArray& fingerprint, int delay = 1000)
+{
+    QNetworkRequest request(url);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
+    request.setTransferTimeout(15000);
+    auto reply = manager->get(request);
+    verifyPeer(reply,fingerprint);
+    QObject::connect(reply,&QNetworkReply::readyRead,reply,[reply] { reply->readAll(); });
+    QObject::connect(reply,&QNetworkReply::finished,manager,[manager,reply,url,fingerprint,delay] {
+        reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        // Older peers and revoked or superseded files have no active view.
+        if (status && status!=200 && status!=409 && status<500) return;
+        const int wait = status==200 ? 1000 : delay;
+        QTimer::singleShot(wait,manager,[manager,url,fingerprint,wait] {
+            keepPreviewOpen(manager,url,fingerprint,std::min(30000,wait*2));
+        });
+    });
+}
 
 // A TextArea stays plain text. Formatting its document never changes its
 // source, selection or undo stack. Use the receiver's lexer on changed lines.
@@ -35,7 +58,11 @@ public:
         const auto count = tokens.property("length").toUInt();
         if (!count) return;
         setCurrentBlockState(tokens.property(0).toInt());
-        for (uint i=1; i+2<count; i+=3) {
+        // A minified line can generate thousands of QTextLayout ranges. Qt
+        // reshapes them on the GUI thread even when hiding the source tab.
+        // Limit only the decoration, preserving both the text and lexer state.
+        constexpr uint maxSpansPerBlock = 256;
+        for (uint i=1; i+2<count && i<1+3*maxSpansPerBlock; i+=3) {
             const uint index = tokens.property(i+2).toUInt();
             if (index<5) setFormat(tokens.property(i).toInt(),tokens.property(i+1).toInt(),colors[dark][index]);
         }
@@ -458,6 +485,9 @@ void Preview::advance(int direction)
 Preview::Preview(Controller& controller)
     : QQuickImageProvider(QQuickImageProvider::Image), controller(controller), table(new CellModel(this))
 {
+    connect(this,&Preview::ready,this,[this](const QString& kind) {
+        if (kind=="failed" || kind=="unsupported") viewConnection.reset();
+    });
     nextFrame.setSingleShot(true);
     connect(&nextFrame,&QTimer::timeout,this,[this] {
         if (renderer) QMetaObject::invokeMethod(renderer,&PreviewRenderer::nextFrame,Qt::QueuedConnection);
@@ -500,6 +530,13 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
     // of abandoned jobs and detach late replies from the current preview.
     if (findChildren<QThread*>().size()>=4) return failed("failed");
     const auto& file = source.file;
+    if (action==Action::View && file.path.isEmpty() && file.versioned) {
+        viewConnection = std::make_unique<QNetworkAccessManager>();
+        configureProxy(*viewConnection,source.network);
+        auto url = source.readUrl();
+        url.setPath(url.path()+"/view");
+        keepPreviewOpen(viewConnection.get(),url,source.fingerprint);
+    }
     const auto block = file.path.isEmpty() ? networkFirst : sectionSize;
     const bool editing = !file.note.isEmpty() && !file.id.isEmpty() && !file.path.isEmpty();
     if (action==Action::View && file.bytes>block && !file.sha.isEmpty() &&
@@ -531,7 +568,7 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
     connect(worker,&QThread::finished,this,[this,worker,result,action] {
         worker->deleteLater();
         if (active!=worker) return;
-        cancelRead();
+        active = nullptr;
         if (action==Action::Copy) {
             if (result->kind=="text") controller.copy(result->text);
             else Q_EMIT controller.notice(tr("无法读取或复制文本"),true);
@@ -569,6 +606,7 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
 
 void Preview::cancelRead()
 {
+    viewConnection.reset();
     if (copying) {
         copying->requestInterruption();
         copying = nullptr;

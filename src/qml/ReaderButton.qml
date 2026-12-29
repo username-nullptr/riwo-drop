@@ -4,12 +4,12 @@ import QtQuick.Layouts
 AppButton {
     required property int count
     visible: count>0
-    glyph: "Eye"
+    glyph: "Nodes"
     text: String(count)
-    tip: qsTranslate("FilePane","%1 个读取端").arg(count)+"\n"+
-         qsTranslate("FilePane","查看正在读取此文件的 IP 和连接信息")
+    tip: qsTranslate("FilePane","%1 个节点正在访问").arg(count)
     Accessible.name: tip
-    kind: "pale"
+    ink: iconTint
+    hoverFill: "transparent"
     textSize: 13
     // Keep the icon and count centered on fixed columns as counts change.
     labelWidth: 20

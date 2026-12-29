@@ -143,6 +143,7 @@ void browserDownload(BrowserRoute route, bool secure)
         const auto cmd = QJsonDocument::fromJson(text.toUtf8()).object();
         const auto request = cmd["request"].toString().toLatin1();
         if (cmd["type"]=="desktop") {
+            check(cmd["node"]==drop::Remote::accessNode(),"direct and relayed downloads use the same node");
             ticket = request;
             nonce = cmd["nonce"].toString();
             secureInvite = cmd["secure"].toBool();
@@ -226,19 +227,61 @@ void editWhileReading()
     const auto url = drop::Remote{item,QUrl(state.link),"publisher"}.readUrl("play");
     QNetworkAccessManager client;
     client.setProxy(QNetworkProxy::NoProxy);
+    const auto viewPath = "http://127.0.0.1:"+QString::number(state.lan.first().port)+"/lan/"+
+                          state.discoveryId+"/get/"+item.id+"/view?v=";
+    const auto tab = "&node="+QString(32,'a');
+    QNetworkRequest view(QUrl(viewPath+item.sha+tab));
+    view.setRawHeader("Origin","http://127.0.0.1:8080");
+    auto first = client.get(view);
+    auto second = client.get(view);
+    check(QTest::qWaitFor([&] {
+        const auto rows = state.readers.value(item.id);
+        return rows.size()==1 && rows.first().toObject()["connections"]==2 &&
+               rows.first().toObject()["ports"].toArray().size()==2 &&
+               rows.first().toObject()["client"]=="web" && first->bytesAvailable() && second->bytesAvailable();
+    }) && first->rawHeader("Access-Control-Allow-Origin")=="*","two ports on one tab share one node");
+    first->abort();
+    check(QTest::qWaitFor([&] {
+        const auto rows = state.readers.value(item.id);
+        return rows.size()==1 && rows.first().toObject()["connections"]==1 &&
+               rows.first().toObject()["ports"].toArray().size()==1 &&
+               rows.first().toObject()["mode"]=="preview" && !second->isFinished();
+    }),"closing one preview leaves the other active");
+    auto otherTab = client.get(QNetworkRequest(QUrl(viewPath+item.sha+"&node="+QString(32,'b'))));
     auto reply = client.get(QNetworkRequest(url));
-    check(QTest::qWaitFor([&] { return reply->bytesAvailable()>0 && !state.readers.isEmpty(); }),
-          "active reading event");
+    check(QTest::qWaitFor([&] {
+        const auto rows = state.readers.value(item.id);
+        int apps = 0, tabs = 0;
+        for (const auto& entry : rows) {
+            const auto row = entry.toObject();
+            if (row["ip"]!="127.0.0.1") return false;
+            if (row["client"]=="app") ++apps;
+            if (row["client"]=="web") ++tabs;
+        }
+        return reply->bytesAvailable()>0 && otherTab->bytesAvailable() && apps==1 && tabs==2;
+    }),"a desktop and two tabs on the same IP are separate nodes");
     check(original.open(QIODevice::ReadWrite) && original.seek(bytes.size()-1) && original.write("X",1)==1,
           "edit while reading");
     original.close();
     check(QTest::qWaitFor([&] {
-        return reply->isFinished() && state.readers.isEmpty() && state.items.first().sha!=item.sha;
-    }),"external edit aborts the active response and updates the manifest");
+        return reply->isFinished() && second->isFinished() && otherTab->isFinished() &&
+               state.readers.isEmpty() && state.items.first().sha!=item.sha;
+    }),"external edit aborts the transfer and preview and updates the manifest");
     check(reply->readAll().size()<bytes.size(),"never finish the old response with changed bytes");
     auto head = client.head(QNetworkRequest(url));
     check(QTest::qWaitFor([&] { return head->isFinished(); }) &&
           head->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()==412,"reject stale final HEAD");
+    auto stale = client.get(view);
+    check(QTest::qWaitFor([&] { return stale->isFinished(); }) &&
+          stale->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()==412,"reject stale preview");
+    const QNetworkRequest legacy(QUrl(viewPath+state.items.first().sha));
+    auto current = client.get(legacy);
+    auto another = client.get(legacy);
+    check(QTest::qWaitFor([&] { return state.readers.value(item.id).size()==2; }),
+          "without node IDs separate source ports count individually");
+    relay.remove(item.id);
+    check(QTest::qWaitFor([&] { return current->isFinished() && another->isFinished() && state.readers.isEmpty(); }),
+          "withdrawing a share cancels the preview");
 }
 
 int main(int argc, char** argv)

@@ -288,14 +288,6 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Archivo sustituido, falta confirmar</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>Lectores %1</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>Ver direcciones IP y conexiones de los lectores</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>Confirmar uso compartido</translation>
     </message>
@@ -320,14 +312,6 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Descargar de nuevo y conservar la copia local</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>Leyendo · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>No hay lectores activos</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>Escritorio</translation>
     </message>
@@ -348,16 +332,8 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Conexiones: %1</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>Lectura reciente</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>Desde las %1</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>Las conexiones se agrupan por IP y se muestran brevemente tras cada solicitud parcial.</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -378,6 +354,22 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
     <message>
         <source>下载最新版本</source>
         <translation>Descargar última versión</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>Nodos con acceso activo · %1</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>Ningún nodo está accediendo al archivo</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>Acceso reciente</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>La aplicación de escritorio y cada pestaña del navegador cuentan como nodos independientes. Los puertos de cada nodo se agrupan.</translation>
     </message>
 </context>
 <context>
@@ -565,9 +557,25 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>Haz doble clic en un texto, imagen o vídeo o elige «Ver en línea» para previsualizarlo. Los vídeos se reproducen solos. En «En curso», el doble clic pausa o reanuda la descarga.</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>La actualización se instalará al salir. Luego, abre Riwo Drop manualmente.</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>Compartido desde este dispositivo</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>Descargado · Archivo local</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>Archivo remoto · Acceso por red</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>Renderizando…</translation>
@@ -607,10 +615,6 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
     <message>
         <source>表格预览</source>
         <translation>Tabla</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>Con formato</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -673,10 +677,6 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>No se pudo cargar el reproductor.</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>Editar</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>Guardar como</translation>
     </message>
@@ -709,20 +709,8 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Forzar guardado</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>Guardar interrumpirá la lectura en %1 dispositivos. ¿Continuar?</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>Guardar de todos modos</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>Lectores %1</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>Ver detalles de los lectores</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -751,6 +739,10 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
     <message>
         <source>打开最新版本</source>
         <translation>Abrir última versión</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>Guardar interrumpirá el acceso de los nodos activos (%1). ¿Quieres continuar?</translation>
     </message>
 </context>
 <context>
@@ -1295,24 +1287,12 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Pausa las descargas antes de instalar.</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>Riwo Drop se reiniciará tras la instalación.</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>Se cerrará Riwo Drop y se abrirá el instalador.</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>Ver versión</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>Omitir versión</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>Salir e instalar</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1413,6 +1393,34 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>Tu versión es más reciente que la versión publicada %1.</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>Reiniciar automáticamente</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>Sigue las instrucciones del sistema para completar la instalación.</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>Actualización descargada. Reinicia Riwo Drop para aplicarla.</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>Reiniciar manualmente después</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>No se autorizó la instalación. Se canceló la actualización.</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>La nueva versión no superó la comprobación de ejecución. Vuelve a instalarla.</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>La versión actual se reemplazará automáticamente. Concede permiso si el sistema lo solicita.</translation>
     </message>
 </context>
 <context>

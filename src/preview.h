@@ -11,6 +11,8 @@
 #include <QPointer>
 #include <memory>
 
+class QNetworkAccessManager;
+
 namespace drop {
 class Controller;
 class PreviewRenderer;
@@ -70,6 +72,7 @@ private:
     Controller& controller;
     QThread* active = nullptr;
     QThread* copying = nullptr;
+    std::unique_ptr<QNetworkAccessManager> viewConnection;
     std::unique_ptr<PreviewStream> stream;
     void loadSection(int index);
     void displaySection(int index);

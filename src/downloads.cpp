@@ -191,7 +191,7 @@ Result directBrowser(const Remote& remote,QFile& part,TransferState& progress)
     auto req = request(remote.base,"/connect/"+remote.file.id);
     req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
     const QJsonObject offer{{"nonce",nonce},{"port",int(server.serverPort())},{"secure",secure},
-                            {"start",part.pos()},{"sha256",remote.file.sha}};
+                            {"node",Remote::accessNode()},{"start",part.pos()},{"sha256",remote.file.sha}};
     QEventLoop loop;
     QTimer timeout,cancel;
     Result result = Result::Network;

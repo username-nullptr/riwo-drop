@@ -1,9 +1,11 @@
 #include "updates.h"
 #include "updatefiles.h"
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLibraryInfo>
 #include <QNetworkReply>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -84,15 +86,15 @@ public:
     }
 };
 
-const QString asset = "RiwoDrop-Windows-x64.exe";
+const QString asset = "test-package.deb";
 const QByteArray package("test payload");
 const QByteArray digest = QCryptographicHash::hash(package,QCryptographicHash::Sha256).toHex()
                           +"  "+asset.toUtf8()+"\n";
-Response release(QString version="v99.10.0",bool preview=false,bool complete=true)
+Response release(QString version="v99.10.0",bool preview=false,bool complete=true,QString name=asset)
 {
-    QJsonArray assets{QJsonObject{{"name",asset},{"browser_download_url","https://example.org/unsafe"}},
-                      QJsonObject{{"name",asset+".sha256.sig"}}};
-    if (complete) assets.append(QJsonObject{{"name",asset+".sha256"}});
+    QJsonArray assets{QJsonObject{{"name",name},{"browser_download_url","https://example.org/unsafe"}},
+                      QJsonObject{{"name",name+".sha256.sig"}}};
+    if (complete) assets.append(QJsonObject{{"name",name+".sha256"}});
     return {200,QJsonDocument(QJsonObject{{"tag_name",version},{"prerelease",preview},
                  {"assets",assets},{"body","changes"}}).toJson()};
 }
@@ -104,6 +106,14 @@ void waitFor(drop::Updates& client,const char* phase)
         throw std::runtime_error(phase);
     }
 }
+
+class Installer : public QObject {
+    Q_OBJECT
+public:
+    QList<QUrl> opened;
+public Q_SLOTS:
+    void open(const QUrl& url) { opened.append(url); }
+};
 
 void polling(QSettings& prefs)
 {
@@ -166,6 +176,24 @@ void polling(QSettings& prefs)
     waitFor(client,"ready");
     tick();
     check(net.urls.size()==10 && client.info()["phase"]=="ready","polling preserves the verified package");
+
+    Installer installer;
+    QDesktopServices::setUrlHandler("file",&installer,"open");
+    client.installOnExit();
+    client.installOnExit();
+    tick();
+    check(installer.opened.isEmpty() && net.urls.size()==10 && client.info()["phase"]=="ready",
+          "deferring keeps the verified package without starting installation");
+    QTimer::singleShot(0,QCoreApplication::instance(),&QCoreApplication::quit);
+    QCoreApplication::exec();
+    QDesktopServices::unsetUrlHandler("file");
+    check(installer.opened.size()==1 && installer.opened.first().fileName()==asset,
+          "a normal exit starts the deferred installer exactly once");
+    const QFileInfo staged(installer.opened.first().toLocalFile());
+    check(staged.size()==package.size() && staged.dir().exists(".complete"),"deferred installer remains available");
+    QFile::remove(staged.filePath());
+    staged.dir().remove(".complete");
+    QDir().rmdir(staged.absolutePath());
 }
 
 void previewChecks(QSettings& prefs)
@@ -372,6 +400,108 @@ void requests(QSettings& prefs)
     waitFor(pinned,"ready");
 }
 
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+#ifdef Q_OS_WIN
+const QString appName = "RiwoDrop.exe", helperName = "RiwoUpdater.exe";
+#else
+const QString appName = "RiwoDrop", helperName = "RiwoUpdater";
+#endif
+
+// Use the test executable as an offline stand-in for the installed application.
+void restartModes()
+{
+    const QDir bin(QCoreApplication::applicationDirPath());
+    for (bool manual : {true,false}) {
+        QTemporaryDir temp;
+        const QDir work(temp.path()), target(work.filePath("target")), payload(work.filePath("payload/app"));
+        check(temp.isValid() && work.mkpath("payload/app") && work.mkdir("target"),"stage restart test");
+        for (const auto& root : {target,payload}) {
+            check(QFile::copy(bin.filePath(helperName),root.filePath(helperName)) &&
+                  QFile::copy(QCoreApplication::applicationFilePath(),root.filePath(appName)) &&
+                  QFile(root.filePath("qt.conf")).open(QIODevice::WriteOnly),"stage offline app");
+        }
+        check(QFile(payload.filePath("new-version")).open(QIODevice::WriteOnly),"stage version marker");
+        QProcess parent;
+        parent.start(QCoreApplication::applicationFilePath(),{"--update-parent"});
+        check(parent.waitForStarted(),"start simulated app");
+        QStringList args{target.path(),QString::number(parent.processId()),"v" DROP_VERSION,work.path()};
+        if (manual) args.append("--no-restart");
+        QProcess helper;
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("PATH",bin.path()+QDir::listSeparator()+env.value("PATH"));
+        helper.setProcessEnvironment(env);
+        helper.start(payload.filePath(helperName),args);
+        check(helper.waitForStarted() && parent.waitForFinished() && helper.waitForFinished() &&
+              helper.exitStatus()==QProcess::NormalExit && !helper.exitCode() &&
+              target.exists("new-version") && work.exists(".complete"),"apply update after parent exit");
+        check(QTest::qWaitFor([&]{ return target.exists("relaunched"); },manual ? 500 : 3000)!=manual,
+              "only automatic mode relaunches the app");
+    }
+}
+#endif
+
+#ifdef Q_OS_WIN
+// Exercise the real download, staging and exit paths with an offline EXE that
+// records the NSIS arguments instead of modifying the machine's installation.
+const QString setupName = "RiwoDrop-Windows-x64.exe";
+
+int installedClient(bool manual)
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const QDir dir(QCoreApplication::applicationDirPath());
+    QCoreApplication::setApplicationName(QFileInfo(dir.absoluteFilePath("..")).canonicalFilePath().section('/',-1));
+    QSettings prefs(dir.filePath("prefs.ini"),QSettings::IniFormat);
+    const drop::NetworkOptions opts{"direct"};
+    Network net;
+    QFile self(QCoreApplication::applicationFilePath());
+    check(self.open(QIODevice::ReadOnly),"read mock installer");
+    const auto bytes = self.readAll();
+    const auto sha = QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex();
+    net.replies = {release("v99.10.0",false,true,setupName),{200,sha+"  "+setupName.toUtf8()+"\n"},{200,bytes}};
+    check(drop::Updates::nativePackage()==setupName,"identify installed Windows app");
+    drop::Updates client(prefs,opts,{{false,"one/drop"}},setupName,{},&net);
+    client.start();
+    client.check();
+    waitFor(client,"available");
+    client.download();
+    waitFor(client,"ready");
+    client.installOnExit();
+    if (!manual) check(client.launch(),"switch deferred installation to automatic");
+    QTest::qWait(250);
+    check(!dir.exists("new-version"),"do not overwrite an app that is still running");
+    QTimer::singleShot(0,QCoreApplication::instance(),&QCoreApplication::quit);
+    QCoreApplication::exec();
+    return prefs.value("updates/failed").toBool() ? 1 : 0;
+}
+
+void silentInstall()
+{
+    const QDir bin(QCoreApplication::applicationDirPath());
+    for (bool manual : {true,false}) {
+        QTemporaryDir temp;
+        const QDir target(temp.filePath("自定义 Riwo Drop"));
+        const QDir qt(QLibraryInfo::path(QLibraryInfo::BinariesPath));
+        check(temp.isValid() && QDir().mkpath(target.path()) &&
+              QFile::copy(bin.filePath(helperName),target.filePath(helperName)) &&
+              QFile::copy(QCoreApplication::applicationFilePath(),target.filePath(appName)) &&
+              QFile::copy(qt.filePath("Qt6Core.dll"),target.filePath("Qt6Core.dll")) &&
+              QFile(target.filePath("qt.conf")).open(QIODevice::WriteOnly) &&
+              QFile(target.filePath("Uninstall.exe")).open(QIODevice::WriteOnly),"stage Windows installation");
+        QProcess client;
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("PATH",bin.path()+QDir::listSeparator()+env.value("PATH"));
+        env.insert("RIWODROP_TEST_TARGET",target.path());
+        client.setProcessEnvironment(env);
+        client.start(target.filePath(appName),{"--installed-client",manual ? "manual" : "auto"});
+        check(client.waitForFinished(10000) && !client.exitCode(),"start silent installation");
+        check(QTest::qWaitFor([&]{return target.exists("checked");},7000),
+              "install in place silently, then validate the requested version");
+        check(QTest::qWaitFor([&]{return target.exists("relaunched");},manual ? 500 : 3000)!=manual,
+              "installed app only restarts in automatic mode");
+    }
+}
+#endif
+
 void replace(const QDir& dir)
 {
     auto write = [&](QString name,QByteArray data) {
@@ -391,15 +521,28 @@ void replace(const QDir& dir)
     write("new/lib/same","identical");
     write("old/lib/same","identical");
     const QDir from(dir.filePath("new")), to(dir.filePath("old"));
-    const auto installed = [&] { return read("old/lib/one")=="new" && read("old/lib/two")=="second"; };
+    const auto installed = [&](const QDir& root) {
+        return read(root.filePath("lib/one"))=="new" && read(root.filePath("lib/two"))=="second";
+    };
+    check(dir.mkpath("old/translations"),"translation directory");
+    write("old/translations/qt_zh_CN.qm","old translation");
+    int checks = 0;
+    check(drop::replaceFiles(from,to,QDir(dir.filePath("backup")),[&](const QDir& root) {
+        ++checks;
+        return root.exists("translations/qt_zh_CN.qm");
+    })==drop::InstallResult::Restored && checks==1 && read("old/lib/one")=="old" &&
+          !dir.exists("backup/lib/one") && !dir.exists("old/lib/two") &&
+          read("old/translations/qt_zh_CN.qm")=="old translation",
+          "an old translation cannot mask an incomplete update before installation");
     bool tested = false;
-    check(drop::replaceFiles(from,to,QDir(dir.filePath("backup")),[&] {
-        tested = installed();
+    check(drop::replaceFiles(from,to,QDir(dir.filePath("backup")),[&](const QDir& root) {
+        if (root==from) return installed(root);
+        tested = root==to && installed(root);
         return false;
     })==drop::InstallResult::Restored && tested && read("old/lib/one")=="old" &&
        !dir.exists("old/lib/two") && read("old/user")=="user","rollback after runtime check failure");
     check(drop::replaceFiles(from,to,QDir(dir.filePath("retry")),installed)==drop::InstallResult::Installed &&
-          installed() && read("old/user")=="user" && !dir.exists("retry/lib/same"),
+          installed(to) && read("old/user")=="user" && !dir.exists("retry/lib/same"),
           "upgrade preserves unrelated files and skips identical files");
     check(dir.mkdir("new/user"),"conflicting payload directory");
     QString failedFile;
@@ -448,7 +591,8 @@ void linuxLibraries()
         for (const bool commit : {false,true}) {
             bool validated = false;
             const QDir backup(dir.filePath(commit ? "retry" : "backup"));
-            const auto result = drop::replaceFiles(from,to,backup,[&] {
+            const auto result = drop::replaceFiles(from,to,backup,[&](const QDir& root) {
+                if (root==from) return matches(from.filePath(soname),"new",newName);
                 validated = matches(dest,"new",newName) &&
                             matches(to.filePath(http),"http-new","libriwo.http.so.2.0.0") &&
                             matches(to.filePath(soname+".0.0"),"old",{});
@@ -481,7 +625,7 @@ void linuxLibraries()
             write((inPayload ? to : from).filePath(soname),"regular");
             bool validated = false;
             QString failed;
-            const auto result = drop::replaceFiles(from,to,QDir(dir.filePath("backup")),[&] {
+            const auto result = drop::replaceFiles(from,to,QDir(dir.filePath("backup")),[&](const QDir&) {
                 validated = true;
                 return true;
             },&failed);
@@ -497,6 +641,30 @@ int main(int argc,char** argv)
 try {
     QCoreApplication app(argc,argv);
 #ifdef Q_OS_WIN
+    if (app.arguments().contains("--installed-client")) return installedClient(app.arguments().last()=="manual");
+    if (QFileInfo(app.applicationFilePath()).fileName()==setupName) {
+        const QDir target(qEnvironmentVariable("RIWODROP_TEST_TARGET"));
+        if (target.isRoot() || !target.exists("Uninstall.exe") ||
+            app.arguments().mid(1).join(' ')!="/S /D="+QDir::toNativeSeparators(target.path())) return 2;
+        return QFile(target.filePath("new-version")).open(QIODevice::WriteOnly | QIODevice::NewOnly) ? 0 : 3;
+    }
+#endif
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+    if (app.arguments().contains("--update-parent")) {
+        QTest::qSleep(250);
+        return 0;
+    }
+    if (QFileInfo(app.applicationFilePath()).fileName()==appName) {
+        const QDir dir(app.applicationDirPath());
+        if (app.arguments().contains("--check-runtime")) {
+            if (argc==3 && (app.arguments().last()!="--expect-version=99.10.0" || !dir.exists("new-version") ||
+                            !QFile(dir.filePath("checked")).open(QIODevice::WriteOnly))) return 9;
+            return dir.exists("new-version") ? 0 : 1;
+        }
+        return QFile(dir.filePath("relaunched")).open(QIODevice::WriteOnly) ? 0 : 1;
+    }
+#endif
+#ifdef Q_OS_WIN
     if (app.arguments().contains("--hold")) {
         QTimer::singleShot(1500,&app,&QCoreApplication::quit);
         return app.exec();
@@ -507,6 +675,7 @@ try {
         return drop::Updates::otherInstance()==second.processId();
     },1200),"detect instance in the same installation");
     check(second.waitForFinished() && !drop::Updates::otherInstance(),"retry after instance exits");
+    silentInstall();
 #endif
     QStandardPaths::setTestModeEnabled(true);
     QTemporaryDir temp;
@@ -515,6 +684,9 @@ try {
     polling(prefs);
     previewChecks(prefs);
     requests(prefs);
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+    restartModes();
+#endif
     replace(QDir(temp.path()));
 #ifdef Q_OS_LINUX
     linuxLibraries();
@@ -524,3 +696,5 @@ try {
     std::cerr << e.what() << '\n';
     return 1;
 }
+
+#include "update_test.moc"

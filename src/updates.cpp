@@ -190,6 +190,16 @@ void Updates::start()
     if (started) return;
     started = true;
     schedule();
+    connect(QCoreApplication::instance(),&QCoreApplication::aboutToQuit,this,[this] {
+        if (!deferred || launching || phase!="ready") return;
+        if (!launch(false)) {
+            const auto problem = problems.value(0).toMap();
+            settings.setValue("updates/failed",true);
+            settings.setValue("updates/failureReason",problem.value("reason"));
+            settings.setValue("updates/failureDetail",problem.value("detail"));
+            settings.sync();
+        }
+    });
     QTimer::singleShot(5000,this,[] {
         if (cacheRoot().isEmpty()) return;
         const QDir root(cacheRoot());
@@ -247,6 +257,7 @@ void Updates::schedule()
 
 void Updates::setPhase(QString value)
 {
+    if (value!="ready") deferred = false;
     if (value!="downloading") resetProgress();
     if (value!="checkFailed" && value!="downloadFailed" && value!="prepareFailed") problems.clear();
     phase = std::move(value);
@@ -650,7 +661,12 @@ qint64 Updates::otherInstance()
 #endif
 }
 
-bool Updates::launch()
+void Updates::installOnExit()
+{
+    if (phase=="ready" && !launching) deferred = true;
+}
+
+bool Updates::launch(bool restart)
 {
     if (phase!="ready" || launching) return false;
     launching = true;
@@ -664,11 +680,44 @@ bool Updates::launch()
         if (!writable.open()) return launchFailed("disk",writable.errorString());
         QProcess helper;
         helper.setProgram(root+"/"+helperName());
-        helper.setArguments({app,QString::number(QCoreApplication::applicationPid()),tag,work->path()});
+        QStringList args{app,QString::number(QCoreApplication::applicationPid()),tag,work->path()};
+        if (!restart) args.append("--no-restart");
+        helper.setArguments(args);
         helper.setWorkingDirectory(root);
         if (!helper.startDetached()) return launchFailed("start",helper.errorString());
-    } else {
+    }
+#ifdef Q_OS_WIN
+    else if (package=="RiwoDrop-Windows-x64.exe") {
+        // Both restart choices must release the installed EXE, helper and DLLs
+        // before the silent installer starts writing to the existing directory.
+        const QDir app(QCoreApplication::applicationDirPath());
+        if (!app.exists("Uninstall.exe") || !app.exists("qt.conf") ||
+            !app.exists(helperName()) || !app.exists("Qt6Core.dll")) return launchFailed("missing");
+        QTemporaryDir stage(work->filePath("install-XXXXXX"));
+        if (!stage.isValid()) return launchFailed("disk",stage.errorString());
+        for (const auto& name : app.entryList({helperName(),"Qt6Core.dll","msvcp140*.dll","vcruntime140*.dll"},QDir::Files)) {
+            if (!QFile::copy(app.filePath(name),stage.filePath(name))) return launchFailed("disk",name);
+        }
+        QStringList args{"--install",app.path(),QString::number(QCoreApplication::applicationPid()),
+                         Version::parse(tag).text,QString::fromLatin1(checksum.left(64).toLower())};
+        if (!restart) args.append("--no-restart");
+        QProcess helper;
+        helper.setProgram(stage.filePath(helperName()));
+        helper.setArguments(args);
+        helper.setWorkingDirectory(stage.path());
+        if (!helper.startDetached()) return launchFailed("start",helper.errorString());
+        stage.setAutoRemove(false);
+    }
+#endif
+    else {
         if (!QDesktopServices::openUrl(QUrl::fromLocalFile(file.fileName()))) return launchFailed("start");
+#ifdef Q_OS_LINUX
+        const QDir app(QCoreApplication::applicationDirPath());
+        const auto helper = app.filePath(helperName());
+        const QStringList args{"--restart-installed",app.path(),Version::parse(tag).text};
+        if (restart && !QProcess::startDetached(helper,args,QFileInfo(helper).absolutePath()))
+            return launchFailed("start");
+#endif
         QFile done(work->filePath(".complete"));
         done.open(QIODevice::WriteOnly);
     }

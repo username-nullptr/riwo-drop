@@ -287,14 +287,6 @@
         <translation>Файл заменён, нужно подтверждение</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>Читают %1</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>Показать IP-адреса и подключения читателей</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>Открыть доступ</translation>
     </message>
@@ -319,14 +311,6 @@
         <translation>Скачать ещё раз и сохранить локальный файл</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>Читают · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>Сейчас никто не читает</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>Приложение</translation>
     </message>
@@ -347,16 +331,8 @@
         <translation>Подключений: %1</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>Только что</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>С %1</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>Подключения с одного IP объединены и видны ещё некоторое время после запроса фрагмента.</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -377,6 +353,22 @@
     <message>
         <source>下载最新版本</source>
         <translation>Скачать новую версию</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>Узлов с активным доступом · %1</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>Сейчас ни один узел не обращается к файлу</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>Недавний доступ</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>Приложение на компьютере и каждая вкладка браузера считаются отдельными узлами. Порты одного узла объединяются.</translation>
     </message>
 </context>
 <context>
@@ -564,9 +556,25 @@
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>Чтобы открыть текст, изображение или видео, дважды щёлкните по файлу или выберите «Просмотр». Видео начнёт воспроизводиться автоматически. Во вкладке «Загрузка» двойной щелчок приостанавливает или возобновляет загрузку таких файлов.</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>Обновление установится при выходе. Затем запустите Riwo Drop вручную.</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>Общий доступ с этого устройства</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>Загружено · Локальный файл</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>Удалённый файл · Доступ по сети</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>Отрисовка…</translation>
@@ -606,10 +614,6 @@
     <message>
         <source>表格预览</source>
         <translation>Таблица</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>С форматированием</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -672,10 +676,6 @@
         <translation>Не удалось загрузить проигрыватель.</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>Изменить</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>Сохранить как</translation>
     </message>
@@ -708,20 +708,8 @@
         <translation>Сохранить принудительно</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>Сохранение прервёт чтение на устройствах (%1). Продолжить?</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>Всё равно сохранить</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>Читают %1</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>Кто читает файл</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -750,6 +738,10 @@
     <message>
         <source>打开最新版本</source>
         <translation>Открыть новую версию</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>Сохранение прервёт доступ активных узлов (%1). Продолжить?</translation>
     </message>
 </context>
 <context>
@@ -1294,24 +1286,12 @@
         <translation>Приостановите загрузки перед установкой.</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>После установки Riwo Drop перезапустится.</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>Riwo Drop закроется и запустит установщик.</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>Страница выпуска</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>Пропустить версию</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>Выйти и установить</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1412,6 +1392,34 @@
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>Ваша версия новее опубликованной версии %1.</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>Перезапустить автоматически</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>Следуйте подсказкам системы, чтобы завершить установку.</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>Обновление загружено. Перезапустите Riwo Drop, чтобы применить его.</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>Перезапустить вручную позже</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>Установка не разрешена. Обновление отменено.</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>Новая версия не прошла проверку запуска. Установите её заново.</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>Текущая версия будет заменена автоматически. Если система запросит разрешение, подтвердите установку.</translation>
     </message>
 </context>
 <context>

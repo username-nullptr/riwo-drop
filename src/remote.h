@@ -2,6 +2,7 @@
 #include "relay.h"
 #include <QIODevice>
 #include <QUrl>
+#include <QUuid>
 
 namespace drop {
 struct Remote {
@@ -14,10 +15,15 @@ struct Remote {
     qint64 savedModified = -1;
     QString identity() const { return host+"/"+file.id; }
     QString key() const { return identity()+"/"+file.sha; }
+    // One temporary node per process, shared by the player, preview and range workers.
+    static const QString& accessNode() {
+        static const QString node = QUuid::createUuid().toString(QUuid::Id128);
+        return node;
+    }
     QUrl readUrl(const QString& mode = {}) const {
         auto url = base;
         url.setPath(url.path()+"/get/"+file.id);
-        url.setQuery("v="+file.sha+"&app=1"+(mode.isEmpty() ? QString{} : "&"+mode+"=1"));
+        url.setQuery("v="+file.sha+"&app=1&node="+accessNode()+(mode.isEmpty() ? QString{} : "&"+mode+"=1"));
         return url;
     }
     bool operator==(const Remote&) const = default;

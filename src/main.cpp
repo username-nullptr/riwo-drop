@@ -3,6 +3,8 @@
 #include "instance.h"
 #include "traymenu.h"
 #include <QApplication>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
 #include <QLibraryInfo>
@@ -21,10 +23,26 @@
 static int checkRuntime()
 {
     QStandardPaths::setTestModeEnabled(true);
+    // CPack supplies the source directory. An installed copy must still be
+    // able to check itself without access to a checkout.
+    const auto args = QCoreApplication::arguments();
+    const bool installed = args.size()==3 && args.last().startsWith("--expect-version=");
+    if (args.size()==3 && !installed) {
+        const QDir source(args.last());
+        for (const auto name : {"receive.html","browser-share.js","structured-preview.js"}) {
+            QFile bundled(QStringLiteral(":/")+name), input(source.filePath(name));
+            if (!bundled.open(QIODevice::ReadOnly) || !input.open(QIODevice::ReadOnly) ||
+                bundled.readAll()!=input.readAll()) {
+                qWarning() << "Missing or outdated web resource" << name;
+                return 8;
+            }
+        }
+    }
     QTemporaryDir config;
     if (!config.isValid()) return 1;
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,config.path());
     drop::Controller controller({[] { return QList<drop::nearby::Network>{}; }});
+    if (installed && args.last()!="--expect-version="+controller.versions()["app"].toString()) return 9;
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{"visible",false}});
     controller.load(engine);
@@ -50,7 +68,7 @@ static int checkRuntime()
 
 int main(int argc, char** argv)
 {
-    const bool check = argc==2 && qstrcmp(argv[1],"--check-runtime")==0;
+    const bool check = (argc==2 || argc==3) && qstrcmp(argv[1],"--check-runtime")==0;
     if (check) qputenv("QT_QPA_PLATFORM","offscreen");
     QApplication app(argc,argv);
     app.setApplicationName("RiwoDrop");

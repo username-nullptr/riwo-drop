@@ -98,7 +98,7 @@ bool copyFile(const QString& from,const QString& to)
 }
 
 InstallResult replaceFiles(const QDir& payload, const QDir& target, const QDir& backup,
-                           const std::function<bool()>& validate, QString* failedFile)
+                           const std::function<bool(const QDir&)>& validate, QString* failedFile)
 {
     if (failedFile) failedFile->clear();
     QStringList paths;
@@ -116,7 +116,9 @@ InstallResult replaceFiles(const QDir& payload, const QDir& target, const QDir& 
         }
         if (src.isFile()) paths.append(name);
     }
-    if (paths.isEmpty()) return InstallResult::Restored;
+    // An old translation or plugin could mask a missing file in the update.
+    // Check the isolated payload after inspecting its paths, before any writes.
+    if (paths.isEmpty() || !validate(payload)) return InstallResult::Restored;
 
     QStringList written;
     bool complete = true;
@@ -135,7 +137,7 @@ InstallResult replaceFiles(const QDir& payload, const QDir& target, const QDir& 
         }
         written.prepend(path);
     }
-    if (complete && validate()) return InstallResult::Installed;
+    if (complete && validate(target)) return InstallResult::Installed;
     bool restored = true;
     for (const auto& path : written) {
         const auto old = backup.filePath(path);

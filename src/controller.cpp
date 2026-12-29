@@ -86,10 +86,23 @@ QString loginCommand()
 QVariantMap palette(const Theme& t)
 {
     const auto scene = t.scene==Scene::Day ? "day" : t.scene==Scene::Dusk ? "dusk" : "night";
-    return {{"scene",scene},{"dark",t.dark()},{"base",t.base},{"panel",t.panel},{"field",t.field},
-            {"line",t.line},{"border",t.border},{"tint",t.tint},{"hover",t.hover},
-            {"ink",t.ink},{"text",t.text},{"muted",t.muted},{"accent",t.accent},
-            {"focus",t.focus},{"brand",t.brand}};
+    QVariantMap colors{{"scene",scene},{"dark",t.dark()},{"base",t.base},{"panel",t.panel},{"field",t.field},
+                       {"line",t.line},{"border",t.border},{"tint",t.tint},{"hover",t.hover},
+                       {"ink",t.ink},{"text",t.text},{"muted",t.muted},{"accent",t.accent},
+                       {"focus",t.focus},{"brand",t.brand}};
+    auto addProtection = [&](const QString& level, const ProtectionColors& button) {
+        const auto& fill = button.fill;
+        colors.insert(level+"Fill",fill);
+        colors.insert(level+"Ink",button.ink);
+        colors.insert(level+"Hover",t.dark() ? fill.lighter(110) : fill.darker(109));
+        // Bright buttons need a stronger outline on pastel panels and selected rows.
+        colors.insert(level+"Border",t.dark() ? fill.lighter(108) :
+                      fill.darker(button.ink.lightness()<128 ? 165 : 112));
+    };
+    addProtection("notice",t.notice);
+    addProtection("warning",t.warning);
+    addProtection("danger",t.danger);
+    return colors;
 }
 
 QJsonObject webTheme(const QString& name)
@@ -294,8 +307,12 @@ void Controller::startUpdates()
     }
 }
 
-void Controller::installUpdate()
+void Controller::installUpdate(bool restart)
 {
+    if (!restart) {
+        updates.installOnExit();
+        return;
+    }
     const auto progress = downloads.progress();
     if (progress["busy"].toBool() || progress["waiting"].toBool()) return;
     // Leave the share intact if the updater cannot start.

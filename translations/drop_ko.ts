@@ -287,14 +287,6 @@
         <translation>파일 교체됨, 확인 필요</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>읽는 기기 %1대</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>읽는 기기의 IP 및 연결 정보 보기</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>공유 확인</translation>
     </message>
@@ -319,14 +311,6 @@
         <translation>로컬 파일을 유지하고 다시 다운로드</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>읽는 중 · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>읽는 기기가 없습니다</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>데스크톱</translation>
     </message>
@@ -347,16 +331,8 @@
         <translation>연결 %1개</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>방금 읽음</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>%1 시작</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>같은 IP의 연결을 함께 표시합니다. 구간 요청이 끝난 뒤에도 잠시 표시됩니다.</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -377,6 +353,22 @@
     <message>
         <source>下载最新版本</source>
         <translation>최신 버전 다운로드</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>노드 %1개가 접근 중</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>접근 중인 노드가 없습니다</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>방금 접근함</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>데스크톱 앱과 각 브라우저 탭은 각각 하나의 노드로 계산됩니다. 같은 노드의 포트는 묶어서 표시됩니다.</translation>
     </message>
 </context>
 <context>
@@ -564,9 +556,25 @@
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>텍스트, 이미지, 동영상을 두 번 클릭하거나 미리 보기를 선택하세요. 동영상은 자동으로 재생됩니다. 다운로드 중 탭에서 해당 파일을 두 번 클릭하면 다운로드를 일시 중지하거나 재개할 수 있습니다.</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>종료할 때 업데이트가 설치됩니다. 설치 후 Riwo Drop을 직접 실행하세요.</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>이 기기에서 공유</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>다운로드됨 · 로컬 파일</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>원격 파일 · 네트워크 접근</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>렌더링 중…</translation>
@@ -606,10 +614,6 @@
     <message>
         <source>表格预览</source>
         <translation>표 보기</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>서식 보기</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -672,10 +676,6 @@
         <translation>플레이어를 불러올 수 없습니다.</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>편집</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>다른 이름으로 저장</translation>
     </message>
@@ -708,20 +708,8 @@
         <translation>강제 저장</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>저장하면 기기 %1대의 읽기가 중단됩니다. 저장할까요?</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>계속 저장</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>읽는 기기 %1대</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>읽는 기기 세부 정보</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -750,6 +738,10 @@
     <message>
         <source>打开最新版本</source>
         <translation>최신 버전 열기</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>노드 %1개가 접근 중입니다. 저장하면 접근이 중단됩니다. 계속하시겠습니까?</translation>
     </message>
 </context>
 <context>
@@ -1294,24 +1286,12 @@
         <translation>설치하기 전에 다운로드를 일시 중지하세요.</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>설치 후 Riwo Drop이 다시 시작됩니다.</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>Riwo Drop을 종료하고 설치 파일을 엽니다.</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>릴리스 페이지</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>이 버전 건너뛰기</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>종료 후 설치</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1412,6 +1392,34 @@
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>현재 버전이 공개 버전 %1보다 최신입니다.</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>자동으로 다시 시작</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>시스템 안내에 따라 설치를 완료하세요.</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>업데이트를 다운로드했습니다. 적용하려면 Riwo Drop을 다시 시작해야 합니다.</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>나중에 직접 다시 시작</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>설치 권한이 없어 업데이트가 취소되었습니다.</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>새 버전의 실행 환경 검사에 실패했습니다. 다시 설치하세요.</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>기존 버전을 자동으로 덮어씁니다. 시스템에서 권한을 요청하면 허용하세요.</translation>
     </message>
 </context>
 <context>

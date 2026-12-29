@@ -288,14 +288,6 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Arquivo substituído, confirme</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>Leitores %1</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>Ver IPs e conexões dos leitores</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>Confirmar compartilhamento</translation>
     </message>
@@ -320,14 +312,6 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Baixar de novo e manter a cópia local</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>Lendo agora · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>Nenhum leitor ativo</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>Desktop</translation>
     </message>
@@ -348,16 +332,8 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Conexões: %1</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>Leitura recente</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>Desde %1</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>As conexões são agrupadas por IP e ficam visíveis por alguns instantes após cada solicitação parcial.</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -378,6 +354,22 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>下载最新版本</source>
         <translation>Baixar versão mais recente</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>Nós acessando o arquivo · %1</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>Nenhum nó está acessando o arquivo</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>Acesso recente</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>O aplicativo para computador e cada aba do navegador contam como nós distintos. As portas de um mesmo nó são agrupadas.</translation>
     </message>
 </context>
 <context>
@@ -565,9 +557,25 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>Clique duas vezes em textos, imagens ou vídeos ou use “Ver online” para abrir a prévia. Os vídeos começam automaticamente. Em “Em curso”, um clique duplo pausa ou retoma o download.</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>A atualização será instalada ao sair. Depois, abra o Riwo Drop manualmente.</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>Compartilhado neste dispositivo</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>Baixado · Arquivo local</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>Arquivo remoto · Acesso pela rede</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>Renderizando…</translation>
@@ -607,10 +615,6 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>表格预览</source>
         <translation>Tabela</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>Formatado</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -673,10 +677,6 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Não foi possível carregar o reprodutor.</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>Editar</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>Salvar como</translation>
     </message>
@@ -709,20 +709,8 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Forçar salvamento</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>Salvar interromperá a leitura em %1 dispositivos. Continuar?</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>Salvar mesmo assim</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>Leitores %1</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>Ver detalhes dos leitores</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -751,6 +739,10 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>打开最新版本</source>
         <translation>Abrir versão mais recente</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>Salvar interromperá o acesso dos nós ativos (%1). Continuar?</translation>
     </message>
 </context>
 <context>
@@ -1295,24 +1287,12 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
         <translation>Pause os downloads antes de instalar.</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>O Riwo Drop será reiniciado após a instalação.</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>O Riwo Drop será fechado e o instalador será aberto.</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>Ver versão</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>Pular esta versão</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>Sair e instalar</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1413,6 +1393,34 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>Sua versão é mais recente que a versão publicada %1.</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>Reiniciar automaticamente</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>Siga as instruções do sistema para concluir a instalação.</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>Atualização baixada. Reinicie o Riwo Drop para aplicá-la.</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>Reiniciar manualmente depois</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>A instalação não foi autorizada. A atualização foi cancelada.</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>A nova versão falhou na verificação de execução. Instale-a novamente.</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>A versão atual será substituída automaticamente. Autorize a instalação se o sistema solicitar.</translation>
     </message>
 </context>
 <context>

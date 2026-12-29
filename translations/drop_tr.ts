@@ -288,14 +288,6 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Dosya değiştirildi, onay bekliyor</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>Okuyan %1</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>Okuyanların IP ve bağlantı bilgilerini göster</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>Paylaşımı onayla</translation>
     </message>
@@ -320,14 +312,6 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Yerel dosyayı koruyarak tekrar indir</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>Okuyanlar · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>Şu anda okuyan yok</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>Masaüstü</translation>
     </message>
@@ -348,16 +332,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Bağlantı sayısı: %1</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>Az önce okudu</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>Başlangıç %1</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>Aynı IP’den gelen bağlantılar birlikte gösterilir. Parça isteğinden sonra kısa süre görünür kalırlar.</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -378,6 +354,22 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>下载最新版本</source>
         <translation>Son sürümü indir</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>Dosyaya erişen düğüm sayısı · %1</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>Şu anda dosyaya erişen düğüm yok</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>Az önce erişti</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>Masaüstü uygulaması ve her tarayıcı sekmesi ayrı birer düğüm sayılır. Aynı düğümün bağlantı noktaları birlikte gösterilir.</translation>
     </message>
 </context>
 <context>
@@ -565,9 +557,25 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>Önizlemek için metne, resme veya videoya çift tıklayın ya da “Çevrimiçi görüntüle”yi seçin. Videolar otomatik oynatılır. “İndiriliyor” sekmesinde çift tıklamak indirmeyi duraklatır veya sürdürür.</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>Güncelleme çıkışta yüklenecek. Ardından Riwo Drop’u elle başlatın.</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>Bu cihazdan paylaşıldı</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>İndirildi · Yerel dosya</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>Uzak dosya · Ağ erişimi</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>Görüntü hazırlanıyor…</translation>
@@ -607,10 +615,6 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>表格预览</source>
         <translation>Tablo</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>Biçimlendirilmiş</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -673,10 +677,6 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Oynatıcı yüklenemedi.</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>Düzenle</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>Farklı kaydet</translation>
     </message>
@@ -709,20 +709,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Zorla kaydet</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>Kaydetmek %1 cihazın okumasını durduracak. Devam edilsin mi?</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>Yine de kaydet</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>Okuyan %1</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>Okuyanların ayrıntıları</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -751,6 +739,10 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>打开最新版本</source>
         <translation>Son sürümü aç</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>Kaydetme işlemi etkin düğümlerin (%1) erişimini kesecek. Devam edilsin mi?</translation>
     </message>
 </context>
 <context>
@@ -1295,24 +1287,12 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Yüklemeden önce indirmeleri duraklatın.</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>Kurulumdan sonra Riwo Drop yeniden başlayacak.</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>Riwo Drop kapanacak ve yükleyici açılacak.</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>Sürüm sayfası</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>Bu sürümü atla</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>Çık ve yükle</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1413,6 +1393,34 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>Kullandığınız sürüm, yayımlanan %1 sürümünden daha yeni.</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>Otomatik yeniden başlat</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>Kurulumu tamamlamak için sistem yönergelerini izleyin.</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>Güncelleme indirildi. Uygulamak için Riwo Drop’u yeniden başlatın.</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>Daha sonra elle yeniden başlat</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>Kurulum izni verilmedi. Güncelleme iptal edildi.</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>Yeni sürüm çalışma zamanı denetiminden geçemedi. Lütfen yeniden yükleyin.</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>Mevcut sürüm otomatik olarak değiştirilecek. Sistem izin isterse onaylayın.</translation>
     </message>
 </context>
 <context>

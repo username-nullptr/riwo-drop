@@ -41,8 +41,10 @@ function receiver(readyState, navigator = {}, screen = {}, protocol = 'http:') {
   elements.preview.close = function() { this.open = false; this.onclose(); };
   elements.qrDialog.showModal = function() { this.open = true; };
   elements.qrDialog.close = function() { this.open = false; };
-  elements.editConflict.showModal = function() { assert.ok(!this.open); this.open = true; };
-  elements.editConflict.close = function() { this.open = false; };
+  for (const dialog of [elements.editConflict,elements.editWarning]) {
+    dialog.showModal = function() { assert.ok(!this.open); this.open = true; };
+    dialog.close = function() { this.open = false; };
+  }
   elements.nameConflict.showModal = function() { assert.ok(!this.open); this.open = true; };
   elements.nameConflict.close = function(value) { this.open = false; this.returnValue = value; this.onclose(); };
   const pickers = Array.from(html.matchAll(/<button data-picker="([^"]+)"([^>]*)>/g),
@@ -272,6 +274,7 @@ test('menu and double-click preview text and images without saving or sharing cr
   await first.children[3].children[1].onclick();
   assert.equal(preview.open,true);
   assert.equal(previewTitle.textContent,file.name);
+  assert.equal(page.elements.previewOrigin.textContent,'远程文件 · 网络访问');
   assert.equal(previewBody.children[0].tag,'pre');
   assert.equal(previewBody.children[0].textContent,text);
   previewClose.onclick();
@@ -660,8 +663,11 @@ test('the browser edits its own note and exports a separate copy without replaci
   assert.equal(editor.wrap,'off');
   editor.value = '修改后的文字\n换行';
   editor.oninput();
-  page.confirm = () => false;
   page.elements.previewClose.onclick();
+  assert.ok(page.elements.editWarning.open);
+  assert.equal(page.elements.acceptEditWarning.attributes['data-protection'],'danger');
+  page.elements.cancelEditWarning.onclick();
+  assert.ok(!page.elements.editWarning.open);
   assert.ok(page.elements.preview.open);
   assert.equal(previewSave.textContent,'保存');
   await previewSave.onclick();
@@ -1586,6 +1592,63 @@ test('upload speed spans parts, excludes the restored prefix and resets after pa
   assert.equal(page.interval,null);
 });
 
+test('protection colors distinguish an interruption from overwriting a newer share',async () => {
+  const page = receiver(1);
+  const {preview,previewBody,previewSave,editWarning,editWarningTitle,acceptEditWarning,cancelEditWarning,
+    editConflict,forceEdit} = page.elements;
+  const own = {...file,mine:true,textFile:true,name:'shared.txt'};
+  page.fetch = async url => url.endsWith('/files') ?
+    {ok:true,json:async()=>({host:'pc',uploads:true,files:[own]})} :
+    new Response('test',{headers:{'Content-Length':4}});
+  await page.refresh();
+  await page.showPreview(own);
+  const editor = previewBody.children[0];
+  editor.value = 'draft';
+  editor.oninput();
+  const uploads = [];
+  page.upload = async input => { uploads.push(input); return true; };
+  page.socket.onmessage({data:JSON.stringify({type:'readers',id:own.id,rows:[
+    {ip:'192.168.1.5',connections:2},{ip:'192.168.1.6',connections:0}
+  ]})});
+  await previewSave.onclick();
+  assert.ok(editWarning.open);
+  assert.match(editWarningTitle.textContent,/1 个节点正在访问.*中断访问/);
+  assert.equal(acceptEditWarning.attributes['data-protection'],'warning');
+  cancelEditWarning.onclick();
+  assert.ok(preview.open && !editWarning.open);
+  assert.equal(uploads.length,0);
+  await previewSave.onclick();
+  page.updateFiles([{...own,sha256:'new'}]);
+  assert.ok(editWarning.open && !editConflict.open);
+  await acceptEditWarning.onclick();
+  assert.ok(editConflict.open && !editWarning.open);
+  assert.equal(uploads.length,0);
+  await forceEdit.onclick();
+  assert.ok(editWarning.open);
+  assert.equal(acceptEditWarning.attributes['data-protection'],'danger');
+  await acceptEditWarning.onclick();
+  assert.equal(uploads.length,1);
+  assert.equal(uploads[0].replace.sha256,'new');
+  assert.equal(await uploads[0].files[0].text(),'draft');
+  assert.ok(!preview.open && !editWarning.open);
+
+  page.updateFiles([own]);
+  await page.showPreview(own);
+  const next = previewBody.children[0];
+  next.value = 'keep';
+  next.oninput();
+  await previewSave.onclick();
+  page.updateFiles([]);
+  await acceptEditWarning.onclick();
+  assert.ok(preview.open && !editWarning.open);
+  assert.equal(next.value,'keep');
+  assert.equal(uploads.length,1);
+  assert.match(page.elements.previewError.textContent,/分享已失效/);
+  page.elements.previewClose.onclick();
+  acceptEditWarning.onclick();
+  assert.ok(!preview.open && !editWarning.open);
+});
+
 test('an externally changed shared draft offers reload or force save and marks only actual edits',async () => {
   const page = receiver(1);
   const {previewBody,previewSave,editStar,editConflict,reloadEdit,forceEdit} = page.elements;
@@ -1644,6 +1707,7 @@ test('owned CSV edits preserve source formatting and serve only the current cont
   await settle();
   await page.showPreview(page.files[0]);
   const {previewBody,previewSave,previewSourceTab,previewRenderedTab,previewRendered,previewFrame} = page.elements;
+  assert.equal(page.elements.previewOrigin.textContent,'本机分享');
   assert.equal(previewSave.textContent,'保存到分享');
   assert.ok(previewFrame.hidden && previewSave.disabled);
   function changeCell(row,col,value) {
@@ -1835,9 +1899,10 @@ test('a changed final HEAD prevents saving even when every body byte was correct
   const sha256 = Buffer.from(await webcrypto.subtle.digest('SHA-256',bytes)).toString('hex');
   let saved = false, checked = false;
   page.downloadFile = () => { saved=true; };
+  const expected = page.readURL({...file,sha256,versioned:true});
   page.fetch = async (url,init) => {
     if (url.endsWith('/files')) return {ok:true,json:async()=>({files:[],uploads:true})};
-    assert.equal(url,'/s/key/get/abc?v='+sha256);
+    assert.equal(url,expected);
     if (init.method==='HEAD') {
       checked = true;
       return new Response(null,{status:200,headers:{'Content-Length':'4','X-File-SHA256':'b'.repeat(64)}});
@@ -1868,12 +1933,62 @@ test('playing media releases the old source on replacement, and deletion stops t
   page.updateFiles([latest]);
   assert.ok(video.paused && video.released);
   assert.match(previewError.textContent,/已更新/);
+  assert.equal(previewBody.children[0].attributes['data-protection'],'notice');
   await previewBody.children[0].onclick();
   const second = previewBody.children[0];
   assert.equal(second.src,'/s/key/get/abc?play=1&v='+latest.sha256);
   page.updateFiles([],[{host:latest.host,id:latest.id,reason:'deleted'}]);
   assert.ok(second.paused && second.released);
   assert.match(previewError.textContent,/已删除/);
+});
+
+test('an open note holds a versioned reader until close, even after a reconnect',async () => {
+  const page = receiver(1);
+  await settle();
+  const note = {...file,note:'text',versioned:true,sha256:'a'.repeat(64)};
+  const node = new URL(page.readURL(note),'http://localhost').searchParams.get('node');
+  assert.match(node,/^[0-9a-f]{32}$/);
+  assert.notEqual(page.readURL(note),receiver(1).readURL(note),'each tab is a separate node');
+  const views = [];
+  let reads = 0;
+  page.fetch = async (url,options) => {
+    if (url.includes('/view?')) {
+      const view = {url,options};
+      views.push(view);
+      return new Response(new ReadableStream({start(stream) {
+        view.stream = stream;
+        stream.enqueue(new Uint8Array([10]));
+        options.signal.addEventListener('abort',() => stream.error(Error('closed')));
+      }}));
+    }
+    ++reads;
+    assert.equal(new URL(url,'http://localhost').searchParams.get('node'),node);
+    return new Response('text',{headers:{'Content-Length':4,'X-File-SHA256':note.sha256}});
+  };
+  await page.showPreview(note);
+  assert.equal(views.length,1);
+  assert.equal(views[0].url,'/s/key/get/abc/view?v='+note.sha256+'&node='+node);
+  assert.ok(!views[0].options.signal.aborted && page.elements.preview.open);
+  views[0].stream.close();
+  await settle();
+  await page.tick(1000);
+  assert.equal(views.length,2);
+  assert.equal(views[1].url,views[0].url);
+  assert.equal(reads,1);
+  page.elements.previewClose.onclick();
+  assert.ok(views[1].options.signal.aborted);
+  await page.showPreview({...note,mine:true});
+  assert.equal(views.length,2,'the publisher does not count its own preview');
+  const url = 'http://192.168.1.6:9876/lan/source/get/abc';
+  await page.showPreview({...note,url});
+  assert.equal(views[2].url,url+'/view?v='+note.sha256+'&node='+node);
+  assert.equal(views[2].options.credentials,'omit');
+  assert.equal(views[2].options.referrerPolicy,'no-referrer');
+  assert.equal(views[2].options.headers,undefined);
+  page.events.pagehide();
+  assert.ok(views[2].options.signal.aborted);
+  await settle();
+  assert.equal(page.timers.size,0);
 });
 
 test('publisher sees live reader counts in the list and preview, with IP details',async () => {
@@ -1887,15 +2002,32 @@ test('publisher sees live reader counts in the list and preview, with IP details
   const msg = rows => page.socket.onmessage({data:JSON.stringify({type:'readers',id:own.id,rows})});
   msg([{ip:'192.168.0.22',mode:'play',client:'app',since:1000,connections:3}]);
   assert.ok(!btn.hidden);
-  const eye = btn.children[0];
-  assert.equal(eye.tag,'svg');
+  const glyph = btn.children[0];
+  assert.equal(glyph.tag,'svg');
   assert.equal(btn.textContent,'1');
-  assert.match(btn.title,/1 个读取端\n.*IP/);
+  assert.equal(btn.title,'1 个节点正在访问');
   assert.equal(btn.attributes['aria-label'],btn.title);
   btn.onclick();
+  assert.equal(page.elements.readerTitle.textContent,btn.title);
   const info = page.elements.readerList.children[0];
   assert.equal(info.children[0].textContent,'192.168.0.22');
   assert.match(info.children[1].textContent,/播放.*3 个连接/);
+  const sameIP = {ip:'192.168.0.22',client:'web',mode:'preview',since:1000,connections:1,ports:[5050]};
+  const tab = {...sameIP,node:'a'.repeat(32)};
+  msg([tab,{...sameIP,node:'b'.repeat(32)}]);
+  assert.equal(btn.title,'2 个节点正在访问','different tabs can also share one HTTP/2 socket');
+  assert.equal(page.elements.readerTitle.textContent,btn.title);
+  assert.equal(page.elements.readerList.children[0].children[0].textContent,'192.168.0.22:5050');
+  const direct = page.track({...tab,id:own.id,type:'offer',preview:true},{close() {}});
+  direct.touch();
+  assert.equal(btn.textContent,'2','a direct transfer and its preview stream share a node');
+  assert.match(page.elements.readerList.children[0].textContent,/2 个连接/);
+  direct.close();
+  msg([]);
+  assert.equal(page.elements.readerTitle.textContent,'当前没有节点访问');
+  assert.ok(btn.hidden);
+  msg([{...tab,ports:[5050,5051],connections:2}]);
+  assert.equal(page.elements.readerList.children[0].children[0].textContent,'192.168.0.22:5050, 5051');
   page.elements.closeReaders.onclick();
   await page.showPreview(own);
   assert.ok(!page.elements.previewReaders.hidden);
@@ -1906,9 +2038,69 @@ test('publisher sees live reader counts in the list and preview, with IP details
   assert.ok(btn.hidden && page.elements.previewReaders.hidden);
   msg([{ip:'192.168.0.22',connections:1},{ip:'192.168.0.23',connections:1}]);
   assert.ok(!btn.hidden && !page.elements.previewReaders.hidden);
-  assert.equal(btn.children[0],eye);
+  assert.equal(btn.children[0],glyph);
   assert.equal(btn.textContent,'2');
   assert.equal(page.elements.previewReaders.textContent,'2');
+});
+
+test('a slow file list cannot hide or resurrect live visitors on a web share',async () => {
+  const page = receiver(1);
+  await settle();
+  const own = {...file,mine:true};
+  const visitor = {ip:'192.168.0.22',client:'app',mode:'preview',since:1000,connections:1};
+  const delayedRefresh = async (rows,older) => {
+    let respond;
+    page.fetch = () => new Promise(resolve => { respond = resolve; });
+    const pending = page.refresh();
+    page.socket.onmessage({data:JSON.stringify({type:'readers',id:own.id,rows})});
+    respond({ok:true,json:async () => ({files:[own],uploads:true,readers:older})});
+    await pending;
+  };
+  await delayedRefresh([visitor],{});
+  page.elements.tabs.children[0].onclick();
+  const count = () => page.elements.files.children[0].children[0].children[1].children[0];
+  assert.equal(count().title,'1 个节点正在访问');
+  page.elements.multiSelect.onclick();
+  assert.equal(count().tag,'span');
+  assert.ok(!count().hidden && !count().onclick);
+  await delayedRefresh([],{[own.id]:[visitor]});
+  assert.ok(count().hidden);
+  page.elements.endSelection.onclick();
+  assert.equal(count().tag,'button');
+  assert.ok(count().hidden);
+});
+
+test('short desktop downloads remain briefly visible without blocking edits',async () => {
+  const page = receiver(1);
+  await settle();
+  const own = {...file,mine:true,onDemand:true};
+  page.updateFiles([own]);
+  const command = {...own,type:'desktop',node:'c'.repeat(32),ip:'192.168.0.11',port:5088};
+  const start = () => page.track(command,{close() {}});
+  const rows = () => page.readersFor(own.id);
+  start().close();
+  assert.equal(rows().length,0,'an unused connection is not a visit');
+  const transfer = start();
+  transfer.touch();
+  transfer.close();
+  assert.equal(rows().length,1);
+  assert.equal(rows()[0].connections,0);
+  page.showReaders(own.id);
+  assert.match(page.elements.readerList.textContent,/192\.168\.0\.11:5088.*桌面端.*下载.*刚刚访问/);
+  const next = start();
+  next.touch();
+  assert.equal(rows().length,1);
+  assert.equal(rows()[0].connections,1);
+  await page.tick(1400);
+  assert.equal(rows()[0].connections,1);
+  next.close();
+  await page.tick(1400);
+  assert.equal(rows().length,0);
+  const last = start();
+  last.touch();
+  last.close();
+  page.stopServing(own.id);
+  assert.equal(rows().length,0,'removing the share clears recent visits immediately');
 });
 
 test('download requests disjoint chunks, retries only a missing range and verifies assembled bytes',async () => {

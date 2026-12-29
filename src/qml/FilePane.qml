@@ -699,7 +699,9 @@ Card {
                                     objectName: actionsColumn.local ? "approveShare"+row.index : ""
                                     anchors { verticalCenter: parent.verticalCenter; right: parent.right }
                                     visible: actionsColumn.local && !!row.modelData.review && !page.selecting
-                                    text: qsTr("确认分享"); kind: "pale"
+                                    text: qsTr("确认分享"); kind: "warning"
+                                    tip: qsTr("分享此路径下的新文件？")
+                                    textSize: 13
                                     onClicked: { approval.file = row.modelData; approval.open() }
                                 }
                                 AppButton {
@@ -793,11 +795,13 @@ Card {
         ColumnLayout {
             anchors.fill: parent; spacing: 12
             UiText {
-                text: qsTr("正在读取 · %1").arg(readerDetails.rows.length)
+                objectName: "readerTitle"
+                text: readerDetails.rows.length ? qsTr("%1 个节点正在访问").arg(readerDetails.rows.length)
+                                                : qsTr("当前没有节点访问")
+                Layout.fillWidth: true; wrapMode: Text.Wrap
                 font.pixelSize: 18; font.weight: Font.DemiBold
             }
             UiText { text: readerDetails.fileName; Layout.fillWidth: true; elide: Text.ElideMiddle; color: Theme.muted }
-            UiText { visible: !readerDetails.rows.length; text: qsTr("当前没有读取端"); Layout.topMargin: 12 }
             DesktopList {
                 objectName: "readerList"
                 Layout.fillWidth: true
@@ -808,18 +812,22 @@ Card {
                     required property var modelData
                     width: ListView.view.width; height: 64; spacing: 5
                     Rectangle { height: 1; width: parent.width; color: Theme.line }
-                    UiText { text: modelData.ip; font.weight: Font.DemiBold; color: Theme.accent }
+                    UiText {
+                        width: parent.width; elide: Text.ElideRight
+                        text: modelData.ip + (modelData.ports?.length ? ":"+modelData.ports.join(", ") : "")
+                        font.weight: Font.DemiBold; color: Theme.accent
+                    }
                     UiText {
                         font.pixelSize: 12; color: Theme.muted
                         text: [modelData.client==="app" ? qsTr("桌面端") : qsTr("网页端"),
                                modelData.mode==="play" ? qsTr("播放") : modelData.mode==="preview" ? qsTr("预览") : qsTr("下载"),
-                               modelData.connections ? qsTr("%1 个连接").arg(modelData.connections) : qsTr("刚刚读取"),
+                               modelData.connections ? qsTr("%1 个连接").arg(modelData.connections) : qsTr("刚刚访问"),
                                qsTr("%1 开始").arg(Qt.formatTime(new Date(modelData.since),"hh:mm:ss"))].join("  ·  ")
                     }
                 }
             }
             UiText {
-                text: qsTr("同一 IP 合并显示，分片请求结束后短暂保留。")
+                text: qsTr("桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。")
                 font.pixelSize: 12; color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true
             }
             AppButton { objectName: "closeReaders"; text: qsTr("关闭"); kind: "border"; Layout.alignment: Qt.AlignRight; onClicked: readerDetails.close() }
@@ -831,17 +839,18 @@ Card {
         property var file: ({})
         ColumnLayout {
             anchors.fill: parent; spacing: 16
-            UiText { text: qsTr("分享此路径下的新文件？"); font.pixelSize: 17 }
+            UiText { text: qsTr("分享此路径下的新文件？"); font.pixelSize: 17; Layout.fillWidth: true; wrapMode: Text.Wrap }
             UiText {
                 Layout.fillWidth: true; wrapMode: Text.WrapAnywhere
                 text: (approval.file.path || "")+"\n"+(approval.file.size || "")
             }
-            UiText { text: qsTr("确认后，接收端可以读取新内容。") }
+            UiText { text: qsTr("确认后，接收端可以读取新内容。"); Layout.fillWidth: true; wrapMode: Text.Wrap }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 AppButton { text: qsTr("取消"); onClicked: approval.close() }
                 AppButton {
-                    text: qsTr("确认分享"); kind: "primary"
+                    objectName: "confirmShare"
+                    text: qsTr("确认分享"); kind: "warning"
                     onClicked: { bridge.approve(approval.file.id,approval.file.sha); approval.close() }
                 }
             }
@@ -879,7 +888,8 @@ Card {
                 Layout.alignment: Qt.AlignRight
                 AppButton { text: qsTr("取消"); onClicked: newer.close() }
                 AppButton {
-                    text: qsTr("下载最新版本"); kind: "primary"; enabled: !!newer.latest
+                    objectName: "downloadLatest"
+                    text: qsTr("下载最新版本"); kind: "notice"; enabled: !!newer.latest
                     onClicked: { downloads.start(newer.latest.key,newer.jobs[0].folder); newer.close() }
                 }
             }

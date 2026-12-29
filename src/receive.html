@@ -39,7 +39,7 @@ header{margin-bottom:20px;font-size:22px;font-weight:700;letter-spacing:-.5px;wh
 #showQr img{width:82px;height:82px;image-rendering:pixelated}
 #qrDialog{width:min(92vw,362px);padding:16px;border:1px solid var(--border);border-radius:18px;
   background:var(--panel);color:var(--ink)}
-#qrDialog .row{justify-content:space-between;margin:-6px -6px 10px 0}
+.dialog-heading{justify-content:space-between;margin:-6px -6px 10px 0}
 #qrDialog img{display:block;width:100%;max-width:60vh;margin:auto;border-radius:10px;image-rendering:pixelated}
 #qrDialog p{text-align:center;margin:14px 0 0}
 section{background:var(--panel);border:1px solid var(--line);border-radius:18px;margin-bottom:16px}
@@ -126,7 +126,7 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
 #pager span:first-child{margin-right:auto}
 #pager button{background:var(--tint);color:var(--accent);font-size:13px;padding:0 10px}
 #panel{padding:0 20px}
-#batch,#taskBar,#errorBar{gap:5px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+#batch,#taskBar,#errorBar{gap:5px;flex-wrap:wrap;justify-content:flex-end;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
 #taskBar{padding:8px 14px;background:var(--panel);border-radius:18px 18px 0 0}
 #taskBar:not([hidden])+#transfers{border-radius:0 0 18px 18px}
 #transferCount,.task-summary,#errorCount{margin-right:auto}
@@ -144,7 +144,7 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
 :is(#multiSelect,#multiTasks,#multiErrors) .icon{width:16px;height:16px}
 :is(#batch,#taskBar,#errorBar) :is(#multiSelect,#multiTasks,#multiErrors):enabled:is(:hover,:focus-visible){
   background:var(--tint);color:var(--accent)}
-#batch #endSelection,#taskBar #endTasks{background:transparent}
+#batch #endSelection,#taskBar #endTasks,#errorBar #endErrors{background:transparent}
 .selectable,.file,#transfers .row{user-select:none}
 .selectable{cursor:pointer}
 .selectable::before{content:"";flex:none;box-sizing:border-box;width:20px;height:20px;border-radius:6px;
@@ -165,13 +165,16 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
 .file{padding:15px 0;border-bottom:1px solid var(--line)}
 .file:last-child{border:0}
 .file .reader-meta:has(.reader-count:not([hidden])){display:grid;grid-template-columns:minmax(0,9ch) 62px;gap:8px;align-items:center}
-.reader-count{color:var(--accent);background:var(--tint);font-size:13px;font-variant-numeric:tabular-nums;
+.reader-count{color:var(--muted);background:transparent;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;
   width:62px;min-height:32px;padding:0;gap:5px;border-radius:9px}
 .reader-count .icon{width:18px;height:18px}
 .reader-count span{min-width:20px;text-align:center}
-.reader-count:focus-visible,.reader-count:hover{background:var(--hover)}
-#readerDialog{width:min(420px,92vw);border:0;padding:20px;border-radius:18px;background:var(--panel);color:var(--ink)}
-#readerList{max-height:55vh;overflow:auto;margin:12px 0}
+span.reader-count{display:inline-flex;align-items:center;justify-content:center}
+button.reader-count:focus-visible,button.reader-count:hover{color:var(--accent)}
+#readerDialog{width:min(420px,92vw);border:1px solid var(--border);padding:16px;border-radius:18px;background:var(--panel);color:var(--ink)}
+#readerDialog[open]{display:flex;flex-direction:column;max-height:92vh;max-height:92dvh}
+#readerDialog>p{margin:12px 0 0}
+#readerList{max-height:55vh;overflow:auto;overflow-wrap:anywhere}
 #readerList div{border-top:1px solid var(--line);padding:12px 0}
 #readerList p{margin:5px 0 0;font-size:13px}
 .detail{min-width:0;flex:1;overflow-wrap:anywhere}
@@ -182,7 +185,7 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
 .file p{margin:0;line-height:1.5;font-size:12px;font-variant-numeric:tabular-nums}
 .quick,#pager button{background:var(--tint);color:var(--accent);gap:6px}
 .quick{padding:0 14px}
-.quick.unshare,.actions summary,#previewClose,#qrClose{color:var(--muted);background:none;padding:0;width:44px;height:44px}
+.quick.unshare,.actions summary,.quick.dialog-close{color:var(--muted);background:none;padding:0;width:44px;height:44px}
 .actions{position:relative;flex:none}
 .actions summary{display:flex;align-items:center;justify-content:center;list-style:none;border-radius:11px;letter-spacing:1px;font-size:14px}
 .actions summary::-webkit-details-marker{display:none}
@@ -204,15 +207,29 @@ nav button.selected::after{content:"";position:absolute;bottom:-1px;width:32px;h
 #preview[open]{display:flex;flex-direction:column}
 #preview>.row{flex:none}
 dialog::backdrop{background:#08081999}
-#nameConflict,#editConflict{width:min(94vw,500px);padding:20px;border:1px solid var(--border);border-radius:18px;
+#nameConflict,#editConflict,#editWarning{width:min(94vw,500px);padding:20px;border:1px solid var(--border);border-radius:18px;
   background:var(--panel);color:var(--ink);font:inherit}
 #conflictPath{margin:16px 0;overflow-wrap:anywhere}
 #applyConflict{display:flex;align-items:center;gap:8px;margin-bottom:18px;font-size:14px;cursor:pointer}
 #applyToBatch{flex:none;accent-color:var(--brand);width:18px;height:18px;margin:0}
-#nameConflict .row,#editConflict .row{justify-content:flex-end;gap:8px;flex-wrap:wrap}
-#nameConflict button,#editConflict button{padding:0 12px}
-#nameConflict button:not(:last-child),#editConflict #forceEdit{color:var(--ink);border:1px solid var(--border);background:var(--field)}
+.dialog-actions{justify-content:flex-end;gap:8px;flex-wrap:wrap}
+:is(#nameConflict,#editConflict,#editWarning) button{padding:0 12px}
+#editWarning .row{margin-top:18px}
+#cancelConflict,#cancelEditWarning{color:var(--ink);border:1px solid var(--border);background:var(--field)}
+button[data-protection]{gap:6px;transition:none;box-shadow:inset 0 0 0 1px var(--action-border)}
+button[data-protection]::before{content:"!";content:"!" / "";display:grid;place-items:center;flex:none;
+  width:17px;height:17px;box-sizing:border-box;border:1.8px solid currentColor;border-radius:50%;font:800 12px/1 system-ui}
+button[data-protection=notice]{background:var(--noticeFill);color:var(--noticeInk);
+  --action-hover:var(--noticeHover);--action-border:var(--noticeBorder)}
+button[data-protection=warning]{background:var(--warningFill);color:var(--warningInk);
+  --action-hover:var(--warningHover);--action-border:var(--warningBorder)}
+button[data-protection=danger]{background:var(--dangerFill);color:var(--dangerInk);
+  --action-hover:var(--dangerHover);--action-border:var(--dangerBorder)}
+button[data-protection]:enabled:is(:hover,:active){background:var(--action-hover)}
+button[data-protection]:disabled{background:var(--field);color:var(--muted);--action-border:var(--border);opacity:1}
 #fileHeading{min-width:0;display:flex;align-items:center;gap:5px;flex:1}
+#previewName{display:grid;grid-template-columns:minmax(0,auto) auto;min-width:0;gap:2px 4px}
+#previewOrigin{grid-column:1/-1;color:var(--muted);font-size:13px}
 #previewTitle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #editStar{color:var(--accent);font-weight:bold}
 #previewSave{background:var(--brand);color:white}
@@ -238,6 +255,7 @@ dialog::backdrop{background:#08081999}
 #previewBody[aria-busy=true],#previewHint,#previewMediaStatus{
   display:flex;align-items:center;gap:8px}
 #previewBody[aria-busy=true]{justify-content:center;min-height:110px;color:var(--muted)}
+#previewBody>button[data-protection]{display:flex;margin-left:auto}
 #previewMediaStatus{position:absolute;z-index:2;top:12px;left:50%;transform:translateX(-50%);
   padding:8px 14px;border-radius:24px;color:white;background:#10161dd9;
   pointer-events:none;font-size:13px;white-space:nowrap}
@@ -326,7 +344,7 @@ dialog::backdrop{background:#08081999}
   .file>.quick,.file>.actions{grid-row:1;margin:-6px 0}
   .file .copy{grid-column:3}
   .file a,.file .unshare{grid-column:4}
-  .file .actions{grid-column:5}
+  .file .actions,.file>.quick:last-child{grid-column:5}
   .file .quick{width:44px;height:44px;padding:0;position:relative;background:none;color:var(--muted)}
   .file a.quick{color:var(--accent)}
   .file a.quick .icon{width:34px;height:34px;padding:7px;background:var(--tint);border-radius:11px}
@@ -338,9 +356,9 @@ dialog::backdrop{background:#08081999}
   #preview>.row:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   #fileHeading{grid-area:1/1/2/-1;margin-right:44px}
   #previewClose{grid-area:1/2;justify-self:end;margin-right:-6px}
-  #previewCopy{grid-area:2/1/3/-1}
-  #previewSave{grid-area:2/2}
-  #previewSave:not([hidden])+#previewCopy{grid-column:1}
+  #previewCopy,#previewSave{grid-row:2}
+  #previewSave{grid-column:2}
+  #preview>.row:has(#previewSave[hidden]) #previewCopy{grid-column:1/-1}
   #previewFrame,#previewRendered{margin-top:8px}
   #previewBody{max-height:60vh;max-height:60dvh}
   #imageTools,#previewPager{gap:6px}
@@ -468,9 +486,9 @@ Riwo Drop <span id="status" role="status">正在连接</span>
 <footer>断网恢复后自动继续传输，保存位置由浏览器管理</footer>
 </main>
 <dialog id="qrDialog" aria-labelledby="qrTitle">
-  <div class="row">
+  <div class="row dialog-heading">
     <h1 id="qrTitle">分享二维码</h1>
-    <button id="qrClose" aria-label="关闭">✕</button>
+    <button class="quick dialog-close" id="qrClose" aria-label="关闭">✕</button>
   </div>
   <img id="largeQr" alt="电脑端当前分享链接的二维码">
   <p>其他设备连接同一网络后，扫码打开此分享页</p>
@@ -479,32 +497,47 @@ Riwo Drop <span id="status" role="status">正在连接</span>
   <h1 id="conflictTitle">存在同名文件</h1>
   <div id="conflictPath"></div>
   <label id="applyConflict"><input id="applyToBatch" type="checkbox">对本批次后续所有重名文件执行相同操作</label>
-  <div class="row">
+  <div class="row dialog-actions">
     <button id="cancelConflict">取消</button>
-    <button id="overwriteConflict">覆盖</button>
+    <button id="overwriteConflict" data-protection="danger">覆盖</button>
     <button id="numberConflict" autofocus>自动编号</button>
   </div>
 </dialog>
 <dialog id="editConflict" aria-labelledby="editConflictTitle">
   <h1 id="editConflictTitle">分享内容已更改</h1>
   <p>重新加载会放弃当前编辑并读取最新内容。强制保存会用当前编辑覆盖分享中的版本。</p>
-  <div class="row">
-    <button id="reloadEdit" autofocus>重新加载</button>
-    <button id="forceEdit">强制保存</button>
+  <div class="row dialog-actions">
+    <button id="reloadEdit" data-protection="warning" autofocus>重新加载</button>
+    <button id="forceEdit" data-protection="danger">强制保存</button>
+  </div>
+</dialog>
+<dialog id="editWarning" aria-labelledby="editWarningTitle">
+  <h1 id="editWarningTitle"></h1>
+  <div class="row dialog-actions">
+    <button id="cancelEditWarning" autofocus>取消</button>
+    <button id="acceptEditWarning"></button>
   </div>
 </dialog>
 <dialog id="readerDialog" aria-labelledby="readerTitle">
-  <h1 id="readerTitle">正在读取</h1>
+  <div class="row dialog-heading">
+    <h1 id="readerTitle"></h1>
+    <button class="quick dialog-close" id="closeReaders" aria-label="关闭">✕</button>
+  </div>
   <div id="readerList"></div>
-  <p>同一 IP 合并显示。分片请求结束后短暂保留。</p>
-  <button class="quick" id="closeReaders">关闭</button>
+  <p>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</p>
 </dialog>
 <dialog id="preview" aria-labelledby="previewTitle">
   <div class="row">
-    <div id="fileHeading"><strong id="previewTitle"></strong><span id="editStar" hidden>*</span><button class="reader-count" id="previewReaders" hidden></button></div>
-    <button class="quick" id="previewSave" hidden>保存</button>
+    <div id="fileHeading">
+      <div id="previewName">
+        <strong id="previewTitle"></strong><span id="editStar" hidden>*</span>
+        <span id="previewOrigin"></span>
+      </div>
+      <button class="reader-count" id="previewReaders" hidden></button>
+    </div>
     <button class="quick" id="previewCopy" hidden>复制全文</button>
-    <button class="quick" id="previewClose" aria-label="关闭">✕</button>
+    <button class="quick" id="previewSave" hidden>保存</button>
+    <button class="quick dialog-close" id="previewClose" aria-label="关闭">✕</button>
   </div>
   <div id="previewModes" role="tablist" aria-label="查看方式" hidden>
     <button id="previewSourceTab" role="tab" aria-controls="previewFrame">纯文本</button>
@@ -564,6 +597,8 @@ function node(tag, text, cls) {
 function randomId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
 }
+// A fresh, non-secret ID for this page, independent of the publisher credential.
+const accessNode = randomId();
 // The client credential stays in this origin. Never send it to a discovered peer.
 const identity = (() => {
   const id = randomId();
@@ -776,25 +811,36 @@ function mediaStatus(text = '') {
 }
 let readerRows = {}, readerSelection, previewFile, mediaSession;
 const readerButtons = new Map();
+function readerKey(row) {
+  return row.node ? row.ip+'/'+row.client+'/'+row.node : row.ip;
+}
 function readersFor(id) {
-  const ips = new Map();
-  for (const row of readerRows[id] || []) ips.set(row.ip,{...row});
+  const nodes = new Map();
+  for (const entry of recentDownloads.values())
+    if (entry.id===id) nodes.set(readerKey(entry.row),{...entry.row});
+  for (const row of readerRows[id] || []) nodes.set(readerKey(row),{...row,ports:[...(row.ports || [])]});
   for (const stream of outgoing) {
     if (id!==stream.id || !stream.since || !stream.ip) continue;
-    const row = ips.get(stream.ip) || {ip:stream.ip,mode:stream.mode,client:stream.client,since:stream.since,connections:0};
+    const node = readerKey(stream);
+    const row = nodes.get(node) || {ip:stream.ip,mode:stream.mode,client:stream.client,since:stream.since,connections:0,ports:[]};
+    if (!row.connections) row.ports = [];
+    if (stream.port && !row.ports.includes(stream.port)) row.ports.push(stream.port);
     row.connections++;
-    ips.set(row.ip,row);
+    nodes.set(node,row);
   }
-  return [...ips.values()];
+  return [...nodes.values()];
+}
+function accessTitle(count) {
+  return count ? count+' 个节点正在访问' : '当前没有节点访问';
 }
 function setReaderCount(button,id) {
   const count = readersFor(id).length;
   button.hidden = count===0;
   if (!count) return;
   if (!button.children.length)
-    button.append(icon('M2 12C7 3 17 3 22 12C17 21 7 21 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'),node('span'));
+    button.append(icon('M10.5 7.6l-4 7.8M13.5 7.6l4 7.8M8 18h8M15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0'),node('span'));
   button.children[1].textContent = String(count);
-  button.title = count+' 个读取端\n查看正在读取此文件的 IP 和连接信息';
+  button.title = accessTitle(count);
   button.setAttribute('aria-label',button.title);
 }
 
@@ -803,13 +849,15 @@ function paintReaders() {
   if (previewFile?.mine) setReaderCount($('previewReaders'),previewFile.id);
   if (!$('readerDialog').open || !readerSelection) return;
   const list = $('readerList'), rows = readersFor(readerSelection);
-  list.textContent = rows.length ? '' : '当前没有读取端';
+  $('readerTitle').textContent = accessTitle(rows.length);
+  list.textContent = '';
   for (const row of rows) {
     const line = node('div');
     const mode = row.mode==='play' ? '播放' : row.mode==='preview' ? '预览' : '下载';
     const detail = [row.client==='app' ? '桌面端' : '网页端',mode,
-      row.connections ? row.connections+' 个连接' : '刚刚读取',new Date(row.since).toLocaleTimeString()+' 开始'];
-    line.append(node('strong',row.ip),node('p',detail.join(' · ')));
+      row.connections ? row.connections+' 个连接' : '刚刚访问',new Date(row.since).toLocaleTimeString()+' 开始'];
+    const address = row.ports.length ? row.ip+':'+row.ports.join(', ') : row.ip;
+    line.append(node('strong',address),node('p',detail.join(' · ')));
     list.append(line);
   }
 }
@@ -857,6 +905,8 @@ function clearPreview() {
   checkEditConflict = null;
   $('editStar').hidden = true;
   if ($('editConflict').open) $('editConflict').close();
+  if ($('editWarning').open) $('editWarning').close();
+  $('acceptEditWarning').onclick = null;
   $('reloadEdit').onclick = $('forceEdit').onclick = null;
   $('previewSave').hidden = true;
   $('previewSave').onclick = null;
@@ -878,7 +928,26 @@ window.addEventListener('beforeunload',event => {
     event.returnValue = '';
   }
 });
-function canClose() { return !saving && (!dirty || confirm('放弃未保存的修改？')); }
+function warnEdit(message,action,level,accept) {
+  const dialog = $('editWarning'), button = $('acceptEditWarning');
+  if (dialog.open) return;
+  $('editWarningTitle').textContent = message;
+  button.textContent = action;
+  button.setAttribute('data-protection',level);
+  button.onclick = () => {
+    if (!dialog.open) return;
+    dialog.close();
+    return accept();
+  };
+  dialog.showModal();
+}
+$('cancelEditWarning').onclick = () => $('editWarning').close();
+function canClose() {
+  if (saving) return false;
+  if (!dirty) return true;
+  warnEdit('放弃未保存的修改？','放弃修改','danger',() => previewDialog.close());
+  return false;
+}
 $('previewClose').onclick = () => { if (canClose()) previewDialog.close(); };
 previewDialog.oncancel = event => { if (!canClose()) event.preventDefault(); };
 previewDialog.onclose = () => { if (!previewDialog.open) clearPreview(); };
@@ -1574,10 +1643,33 @@ async function readFile(file,request = new AbortController()) {
 
 function readURL(file,mode = '') {
   const url = file.url || base+'/get/'+file.id;
+  if (mode==='view') return url+'/view?v='+file.sha256+'&node='+accessNode;
   const query = [];
   if (mode==='play' || (mode && resumable(file))) query.push(mode+'=1');
   if (resumable(file)) query.push('v='+file.sha256);
+  if (file.versioned) query.push('node='+accessNode);
   return url+(query.length ? '?'+query.join('&') : '');
+}
+
+// Keep one cancellable response open even after the last file range finishes.
+// A lost connection can be retried without reloading the preview itself.
+async function keepPreviewOpen(file,signal) {
+  if (file.mine || !file.versioned || !resumable(file)) return;
+  let attempt = 0;
+  while (!signal.aborted) {
+    try {
+      const response = await fetch(readURL(file,'view'),{
+        credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal
+      });
+      if (response.status===409 || response.status>=500) throw Error();
+      if (!response.ok) return;
+      const reader = response.body.getReader();
+      while (!(await reader.read()).done) attempt = 0;
+    } catch {
+      if (signal.aborted) return;
+    }
+    await backoff(attempt++,signal);
+  }
 }
 
 async function readPreviewBytes(file,request,progress) {
@@ -1719,9 +1811,11 @@ function editText(file,text,offsets,prefix) {
   if (!file.note && !localOnly) $('previewError').textContent = '仅更新网页中的分享副本，设备上的原文件保持不变。';
   save.disabled = true;
   const dialog = $('editConflict');
+  const currentShare = () => files.find(f => f.mine && f.host===file.host && f.id===file.id);
   checkEditConflict = () => {
     if (!dirty || saving || localOnly || !previewDialog.open) return false;
-    const latest = files.find(f => f.mine && f.host===file.host && f.id===file.id);
+    if ($('editWarning').open) return true;
+    const latest = currentShare();
     if (!latest || latest.sha256===file.sha256) return false;
     if (dialog.open) return true;
     $('reloadEdit').onclick = () => {
@@ -1752,10 +1846,23 @@ function editText(file,text,offsets,prefix) {
     checkEditConflict();
   }
   save.onclick = () => { if (!checkEditConflict()) return saveVersion(file); };
-  async function saveVersion(version) {
+  async function saveVersion(version,confirmed = false) {
     if (saving || save.disabled) return;
     const reading = readersFor(file.id).filter(row => row.connections).length;
-    if (!localOnly && reading && !confirm('当前有 '+reading+' 个读取端，保存将中断读取。继续保存？')) return;
+    if (!localOnly && reading && !confirmed) {
+      const level = version.sha256===file.sha256 ? 'warning' : 'danger';
+      warnEdit(accessTitle(reading)+'。保存会中断访问，是否继续？','继续保存',level,() => {
+        // The live listing can change while a non-blocking dialog is open.
+        const latest = currentShare();
+        if (!latest) {
+          $('previewError').textContent = '分享已失效，未保存修改。请先复制草稿。';
+          return;
+        }
+        if (latest.sha256!==version.sha256 && checkEditConflict()) return;
+        return saveVersion(version,true);
+      });
+      return;
+    }
     saving = save.disabled = editor.readOnly = true;
     $('previewRendered').inert = true;
     try {
@@ -1826,7 +1933,8 @@ function suspendPlayback(reason,latest) {
     expired:'分享已到期或链接已失效',deleted:'源文件已删除',replaced:'源文件已替换',revoked:'分享已取消'};
   $('previewError').textContent = messages[reason] || messages.revoked;
   if (latest) {
-    const open = node('button','打开最新版本','quick');
+    const open = node('button','打开最新版本');
+    open.setAttribute('data-protection','notice');
     open.onclick = () => showPreview(latest);
     previewBody.append(open);
   }
@@ -1834,6 +1942,8 @@ function suspendPlayback(reason,latest) {
 
 function previewVideo(file,audio = false,resumeAt = 0,paused = false) {
   mediaSession = {file,position:resumeAt};
+  const request = previewRequest = new AbortController();
+  keepPreviewOpen(file,request.signal);
   const video = activeVideo = node(audio ? 'audio' : 'video');
   const resume = $('videoResume');
   video.controls = video.playsInline = true;
@@ -1865,6 +1975,7 @@ function previewVideo(file,audio = false,resumeAt = 0,paused = false) {
   video.setAttribute('aria-label',file.name);
   video.onerror = () => {
     if (activeVideo!==video) return;
+    request.abort();
     mediaStatus();
     resume.hidden = true;
     if (video.error?.code===2) { suspendPlayback('offline'); refresh(); return; }
@@ -1902,6 +2013,7 @@ async function showPreview(file) {
   $('previewReaders').onclick = () => showReaders(file.id);
   paintReaders();
   $('previewTitle').textContent = file.name;
+  $('previewOrigin').textContent = localBlob(file) ? '本机分享' : '远程文件 · 网络访问';
   if (!previewDialog.open) previewDialog.showModal();
   if (isAudio(file)) return previewVideo(file,true);
   if (isVideo(file)) return previewVideo(file);
@@ -1911,6 +2023,7 @@ async function showPreview(file) {
   };
   message('正在加载…',true);
   const request = previewRequest = new AbortController();
+  keepPreviewOpen(file,request.signal);
   const slow = setTimeout(() => {
     if (previewRequest===request) message('读取较慢，可随时关闭预览',true);
   },1500);
@@ -1959,6 +2072,7 @@ async function showPreview(file) {
       };
       picture.onerror = () => {
         if (previewRequest===request) {
+          request.abort();
           mediaStatus();
           previewBody.className = '';
           message('图片损坏或格式不受支持');
@@ -1975,6 +2089,7 @@ async function showPreview(file) {
       const job = {type:'text',data};
       ({text,offsets} = data.length>65536 ? await previewJob(job,request.signal) : preparePreview(job));
     } catch {
+      request.abort();
       if (previewRequest===request) message('文件损坏或格式不受支持');
       return;
     }
@@ -2574,6 +2689,7 @@ function startDownload(file,batch = false,folder = null,conflicts = null) {
     status.textContent = invalid;
     toggle.hidden = !latest;
     toggle.textContent = '下载最新版本';
+    toggle.setAttribute('data-protection','notice');
     toggle.onclick = () => { if (latest) { stop(); startDownload(latest,false,folder); } };
     cancel.textContent = '关闭';
   }
@@ -2906,12 +3022,12 @@ function render() {
     detail.append(title,node('p',size(f.size)+(f.mine ? '' : ' · '+f.source)),fileMark(type));
     if (!f.mine && [...completedDownloads].some(k => k.startsWith(f.host+'/'+f.id+'/') && k!==downloadKey(f)) &&
         !completedDownloads.has(downloadKey(f))) detail.children[1].append(node('span',' · 有新版本'));
-    if (f.mine && !state.active) {
-      const button = node('button','','reader-count');
+    if (f.mine) {
+      const button = node(state.active ? 'span' : 'button','','reader-count');
       detail.children[1].className = 'reader-meta';
       setReaderCount(button,f.id);
       readerButtons.set(f.id,button);
-      button.onclick = () => showReaders(f.id);
+      if (!state.active) button.onclick = () => showReaders(f.id);
       detail.children[1].append(button);
     }
     const previewable = type!=='other';
@@ -3015,6 +3131,7 @@ function refresh() {
 
 async function readManifest(request) {
   const timeout = setTimeout(() => request.abort(),10000);
+  const previousReaders = {...readerRows};
   let delay = 5000;
   try {
     const res = await fetch(base+'/files',{cache:'no-store',signal:request.signal,headers});
@@ -3040,7 +3157,12 @@ async function readManifest(request) {
       maxTransfers = data.maxTransfers;
       scheduleDownloads();
     }
-    readerRows = data.readers || {};
+    // Live updates can arrive while /files is in flight, including an empty
+    // list when the last viewer closes. Keep those newer per-file rows.
+    const snapshot = data.readers || {};
+    for (const [id,rows] of Object.entries(readerRows))
+      if (rows!==previousReaders[id]) snapshot[id] = rows;
+    readerRows = snapshot;
     updateFiles(data.files,data.removed || []);
     paintReaders();
     if (onDemand) {

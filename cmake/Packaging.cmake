@@ -15,6 +15,8 @@ if(WIN32)
     set(CPACK_GENERATOR ZIP)
     set(CPACK_PACKAGE_FILE_NAME "RiwoDrop-Windows-x64")
     set(CPACK_NSIS_DISPLAY_NAME "Riwo Drop")
+    # In-app updates overwrite the original directory. Never run the old uninstaller first.
+    set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL OFF)
     set(CPACK_PACKAGE_INSTALL_DIRECTORY "RiwoDrop")
     set(CPACK_NSIS_EXECUTABLES_DIRECTORY ".")
     set(CPACK_PACKAGE_EXECUTABLES "RiwoDrop" "Riwo Drop")

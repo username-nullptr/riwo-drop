@@ -288,14 +288,6 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Fichier remplacé, confirmation requise</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>Lecteurs %1</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>Afficher les IP et les connexions des lecteurs</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>Confirmer le partage</translation>
     </message>
@@ -320,14 +312,6 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Télécharger à nouveau et conserver la copie locale</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>Lecture en cours · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>Aucun lecteur actif</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>Bureau</translation>
     </message>
@@ -348,16 +332,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Connexions : %1</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>Lecture récente</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>Depuis %1</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>Les connexions sont regroupées par IP et restent visibles brièvement après chaque requête partielle.</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -378,6 +354,22 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>下载最新版本</source>
         <translation>Télécharger la dernière version</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>Nœuds accédant au fichier · %1</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>Aucun nœud n’accède au fichier</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>Accès récent</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>L’application de bureau et chaque onglet du navigateur comptent chacun pour un nœud. Les ports d’un même nœud sont regroupés.</translation>
     </message>
 </context>
 <context>
@@ -565,9 +557,25 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>Double-cliquez sur un texte, une image ou une vidéo ou choisissez « Aperçu en ligne ». Les vidéos démarrent automatiquement. Dans « En cours », un double clic suspend ou reprend le téléchargement.</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>La mise à jour sera installée à la fermeture. Relancez ensuite Riwo Drop manuellement.</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>Partagé depuis cet appareil</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>Téléchargé · Fichier local</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>Fichier distant · Accès réseau</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>Rendu en cours…</translation>
@@ -607,10 +615,6 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>表格预览</source>
         <translation>Tableau</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>Avec mise en forme</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -673,10 +677,6 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Impossible de charger le lecteur.</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>Modifier</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>Enregistrer sous</translation>
     </message>
@@ -709,20 +709,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Forcer l’enregistrement</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>Enregistrer interrompra la lecture sur %1 appareils. Continuer ?</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>Enregistrer quand même</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>Lecteurs %1</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>Détails des lecteurs</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -751,6 +739,10 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>打开最新版本</source>
         <translation>Ouvrir la dernière version</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>L’enregistrement interrompra l’accès des nœuds actifs (%1). Continuer&#xa0;?</translation>
     </message>
 </context>
 <context>
@@ -1295,24 +1287,12 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Suspendez les téléchargements avant l’installation.</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>Riwo Drop redémarrera après l’installation.</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>Riwo Drop se fermera et le programme d’installation s’ouvrira.</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>Voir la version</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>Ignorer cette version</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>Quitter et installer</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1413,6 +1393,34 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>Votre version est plus récente que la version publiée %1.</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>Redémarrer automatiquement</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>Suivez les instructions du système pour terminer l’installation.</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>Mise à jour téléchargée. Redémarrez Riwo Drop pour l’appliquer.</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>Redémarrer manuellement plus tard</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>L’installation n’a pas été autorisée. La mise à jour a été annulée.</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>La nouvelle version a échoué au test de fonctionnement. Réinstallez-la.</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>La version actuelle sera remplacée automatiquement. Autorisez l’installation si le système vous le demande.</translation>
     </message>
 </context>
 <context>

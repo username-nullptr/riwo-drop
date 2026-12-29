@@ -426,8 +426,10 @@ struct Relay::Impl {
     std::map<QString, WebShare> owners;
     std::map<QString, std::set<Exchange*>> transfers;
     struct Reader {
-        QString ip, mode, client;
+        QString ip, mode, client, node;
+        quint16 port = 0;
         qint64 since = 0;
+        QString key() const { return ip+"/"+client+"/"+node; }
     };
     std::map<Exchange*,Reader> reading;
     std::set<QString> versionRequired;
@@ -684,6 +686,8 @@ struct Relay::Impl {
         }
     }
 
+    enum class Resource { File, View };
+
     void syncLan(const QStringList& addresses)
     {
         // Keep healthy listeners (and their transfers) running during hotplug or web changes.
@@ -706,6 +710,8 @@ struct Relay::Impl {
                     [this](Exchange& e) { return manifest(e,true); });
                 listener->on_request<http::method::get, http::method::head>("/lan/{peer}/get/{id}",
                     [this](Exchange& e) { return download(e,true); });
+                listener->on_request<http::method::get>("/lan/{peer}/get/{id}/view",
+                    [this](Exchange& e) { return download(e,true,Resource::View); });
                 listener->on_request<http::method::post>("/lan/{peer}/connect/{id}",
                     [this](Exchange& e) { return negotiate(e,true); });
                 listener->on_default(missing).start();
@@ -777,6 +783,8 @@ struct Relay::Impl {
         });
         server->on_request<http::method::get, http::method::head>("/s/{key}/get/{id}",
             [this](Exchange& e) { return download(e); });
+        server->on_request<http::method::get>("/s/{key}/get/{id}/view",
+            [this](Exchange& e) { return download(e,false,Resource::View); });
         server->on_request<http::method::post>("/s/{key}/publish",
             [this](Exchange& e) { return publishBrowser(e); });
         server->on_request<http::method::post>("/s/{key}/connect/{id}",
@@ -1023,6 +1031,14 @@ struct Relay::Impl {
         co_return std::move(pending.data);
     }
 
+    // An access node is only a grouping hint, never a publisher credential.
+    // Older clients without this hint can only be distinguished by endpoint.
+    static QString accessNode(Exchange& e, std::string_view value)
+    {
+        const auto id = clientId(value);
+        return id.isEmpty() ? QString::number(e.remote_port()) : id;
+    }
+
     awaitable<void> negotiate(Exchange& e,bool lan)
     {
         if (!(lan ? validPeer(e) : valid(e))) {
@@ -1055,6 +1071,7 @@ struct Relay::Impl {
                        {"port",port},{"nonce",nonce},{"start",start},{"secure",secure}};
         }
         command.insert("ip",QString::fromStdString(e.remote_address()));
+        command.insert("node",accessNode(e,data["node"].toString().toStdString()));
         auto result = co_await askBrowser(item,std::move(command),4);
         http::response_head head{result.isEmpty() ? Status::service_unavailable : Status::ok};
         if (lan) head.headers.add("Access-Control-Allow-Origin","*");
@@ -1063,11 +1080,11 @@ struct Relay::Impl {
         co_await e.respond(std::move(head),riwo::buffer(result.constData(),result.size()),use_awaitable);
     }
 
-    // One row per source IP, even when the downloader opens four parallel ranges.
-    // Keep a short grace period across adjacent requests and player seeks.
+    // Different tabs can share a socket, and a single node can open several.
+    // Keep the port once per active request (including HTTP/2 streams).
     struct Activity {
         Reader reader;
-        int count = 0;
+        std::multiset<quint16> ports;
         Clock::time_point until;
     };
     QMap<QString,QMap<QString,Activity>> activity;
@@ -1080,16 +1097,21 @@ struct Relay::Impl {
             QMap<QString,QJsonArray> next;
             bool cooling = false;
             for (auto f=activity.begin(); f!=activity.end();) {
-                auto& ips = f.value();
-                for (auto i=ips.begin(); i!=ips.end();) {
+                auto& nodes = f.value();
+                for (auto i=nodes.begin(); i!=nodes.end();) {
                     const auto& a = i.value();
-                    if (!a.count && a.until<=Clock::now()) { i=ips.erase(i); continue; }
-                    cooling |= !a.count;
-                    next[f.key()].append(QJsonObject{{"ip",i.key()},{"mode",a.reader.mode},
-                        {"client",a.reader.client},{"since",a.reader.since},{"connections",a.count}});
+                    if (a.ports.empty() && a.until<=Clock::now()) { i=nodes.erase(i); continue; }
+                    cooling |= a.ports.empty();
+                    QJsonArray ports;
+                    for (auto port : a.ports)
+                        if (ports.isEmpty() || ports.last().toInt()!=port) ports.append(port);
+                    if (ports.isEmpty()) ports.append(a.reader.port);
+                    next[f.key()].append(QJsonObject{{"ip",a.reader.ip},{"ports",ports},{"node",a.reader.node},
+                        {"mode",a.reader.mode},{"client",a.reader.client},{"since",a.reader.since},
+                        {"connections",int(a.ports.size())}});
                     ++i;
                 }
-                if (ips.isEmpty()) f=activity.erase(f);
+                if (nodes.isEmpty()) f=activity.erase(f);
                 else ++f;
             }
             if (next!=state.readers) {
@@ -1111,18 +1133,18 @@ struct Relay::Impl {
         });
     }
 
-    void beginRead(Exchange& e, const QString& id, bool lan, bool playing)
+    void beginRead(Exchange& e, const QString& id, bool lan, const QString& mode)
     {
-        const auto ip = QString::fromStdString(e.remote_address());
-        auto& a = activity[id][ip];
-        const auto mode = playing ? "play" : e.query_parameter("preview") ? "preview" : "download";
-        const auto app = e.query_parameter("app").has_value() || (lan && !e.request().header("Origin"));
-        if (!a.reader.since) a.reader.since = QDateTime::currentMSecsSinceEpoch();
-        a.reader.ip = ip;
-        a.reader.client = app ? "app" : "web";
-        a.reader.mode = mode;
-        ++a.count;
-        reading[&e] = a.reader;
+        const auto parameter = e.query_parameter("node");
+        const auto node = accessNode(e,parameter ? std::string_view(parameter->to_string()) : std::string_view{});
+        const bool app = e.query_parameter("app").has_value() ||
+                         (!parameter && lan && !e.request().header("Origin"));
+        Reader reader{QString::fromStdString(e.remote_address()),mode,app ? "app" : "web",node,e.remote_port()};
+        auto& a = activity[id][reader.key()];
+        reader.since = a.reader.since ? a.reader.since : QDateTime::currentMSecsSinceEpoch();
+        a.reader = reader;
+        a.ports.insert(reader.port);
+        reading[&e] = reader;
         updateReaders();
     }
 
@@ -1130,12 +1152,14 @@ struct Relay::Impl {
     {
         auto it = reading.find(&e);
         if (it==reading.end()) return;
-        auto& a = activity[id][it->second.ip];
-        if (!--a.count) a.until = Clock::now()+std::chrono::milliseconds(1400);
+        const auto key = it->second.key();
+        auto& a = activity[id][key];
+        a.ports.erase(a.ports.find(it->second.port));
         reading.erase(it);
-        if (a.count) {
+        if (a.ports.empty()) a.until = Clock::now()+std::chrono::milliseconds(1400);
+        else {
             for (auto other : transfers.at(id))
-                if (auto r=reading.find(other); r!=reading.end() && r->second.ip==a.reader.ip) {
+                if (auto r=reading.find(other); r!=reading.end() && r->second.key()==key) {
                     a.reader = r->second;
                     break;
                 }
@@ -1174,7 +1198,7 @@ struct Relay::Impl {
         co_return bytes.mid(offset,length);
     }
 
-    awaitable<void> streamBlocks(Exchange& e,const Item& item,http::response_head head,Source direct,bool lan,bool playing)
+    awaitable<void> streamBlocks(Exchange& e,const Item& item,http::response_head head,Source direct,bool lan,const QString& mode)
     {
         const auto size = uint64_t(item.bytes);
         http::resolved_byte_range range{0,size};
@@ -1209,7 +1233,7 @@ struct Relay::Impl {
                                http::body_spec::empty(),use_awaitable);
             co_return;
         }
-        beginRead(e,item.id,lan,playing);
+        beginRead(e,item.id,lan,mode);
         asio::steady_timer pace(io);
         bool started = false;
         // A 512 KiB web block exceeds the default 256 KiB HTTP/2 stream
@@ -1262,14 +1286,35 @@ struct Relay::Impl {
             range.length -= length;
         }
         co_await e.response_body().finish({},use_awaitable);
-        if (direct && !playing && !e.query_parameter("preview")) {
+        if (direct && mode=="download") {
             const auto message = e.request().header("Range") ? QT_TRANSLATE_NOOP("Relay","已发送片段") :
                 QT_TRANSLATE_NOOP("Relay","已发送");
             update(state,QString::fromUtf8(message)+" · "+item.name,false);
         }
     }
 
-    awaitable<void> download(Exchange& e, bool lan = false)
+    // A preview can outlive every byte range, including when the browser serves
+    // the file directly. The viewer cancels this stream when its sheet closes.
+    awaitable<void> holdPreview(Exchange& e, bool lan)
+    {
+        http::response_head head{Status::ok};
+        head.headers.add("Cache-Control","no-store");
+        head.headers.add("Content-Type","application/octet-stream");
+        if (lan) head.headers.add("Access-Control-Allow-Origin","*");
+        co_await e.respond(std::move(head),http::body_spec::streaming(),use_awaitable);
+        asio::steady_timer pulse(io);
+        while (reading.contains(&e)) {
+            // Periodic writes detect an abandoned HTTP/1 connection even when
+            // the viewer hasn't requested another page.
+            auto [error,written] = co_await e.response_body().write(
+                riwo::buffer("\n",1),asio::as_tuple(use_awaitable));
+            if (error || !written) co_return;
+            pulse.expires_after(std::chrono::seconds(1));
+            co_await pulse.async_wait(use_awaitable);
+        }
+    }
+
+    awaitable<void> download(Exchange& e, bool lan = false, Resource resource = Resource::File)
     {
         QString id = parameter(e, "id");
         auto it = std::ranges::find(state.items, id, &Item::id);
@@ -1278,6 +1323,7 @@ struct Relay::Impl {
             co_return;
         }
         const Item item = *it;
+        const bool viewing = resource==Resource::View;
         const auto direct = item.path.isEmpty() ? Source{} : local.at(id);
         const auto version = e.query_parameter("v");
         if (item.missing || item.review) {
@@ -1285,7 +1331,7 @@ struct Relay::Impl {
             else co_await missing(e);
             co_return;
         }
-        if (version ? *version!=item.sha.toStdString() : versionRequired.contains(id)) {
+        if (version ? *version!=item.sha.toStdString() : viewing || versionRequired.contains(id)) {
             co_await respond(e,Status::precondition_failed,"文件已更新，请刷新后重试","text/plain; charset=utf-8",lan);
             co_return;
         }
@@ -1301,10 +1347,16 @@ struct Relay::Impl {
             active.erase(&e);
             if (active.empty()) transfers.erase(id);
         });
+        const auto media = item.playbackType();
+        const bool playing = !media.isEmpty() && (viewing || e.query_parameter("play"));
+        const QString mode = playing ? "play" : (viewing || e.query_parameter("preview")) ? "preview" : "download";
+        if (viewing) {
+            beginRead(e,id,lan,mode);
+            co_await holdPreview(e,lan);
+            co_return;
+        }
         http::file_response_options options;
         options.cache_control = "no-store";
-        const auto media = item.playbackType();
-        const bool playing = !media.isEmpty() && e.query_parameter("play").has_value();
         options.content_type = playing ? media.toStdString() : "application/octet-stream";
         // Some mobile download managers only read the ASCII filename parameter.
         static const QRegularExpression nonPortable("[^A-Za-z0-9._-]+");
@@ -1342,14 +1394,14 @@ struct Relay::Impl {
             head.headers.add("Access-Control-Expose-Headers","Content-Range, X-File-SHA256");
         }
         if (blocks) {
-            co_await streamBlocks(e,item,std::move(head),direct,lan,playing);
+            co_await streamBlocks(e,item,std::move(head),direct,lan,mode);
             co_return;
         }
         if (!source->has_body()) {
             co_await e.respond(std::move(head), http::body_spec::empty(), use_awaitable);
             co_return;
         }
-        beginRead(e,id,lan,playing);
+        beginRead(e,id,lan,mode);
         const bool part = head.status.code() == 206;
         const bool get = e.request().method.known() == http::method::get;
         auto [error] = co_await e.respond(std::move(head), PacedFile(std::move(*source),io,outgoing), asio::as_tuple(use_awaitable));

@@ -288,14 +288,6 @@
         <translation>檔案已替換，等待確認</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>%1 個讀取端</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>查看讀取此檔案的 IP 和連線資訊</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>確認分享</translation>
     </message>
@@ -320,14 +312,6 @@
         <translation>重新下載並保留本機檔案</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>正在讀取 · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>目前沒有讀取端</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>桌面版</translation>
     </message>
@@ -348,16 +332,8 @@
         <translation>%1 個連線</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>剛剛讀取</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>%1 開始</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>相同 IP 合併顯示，分段請求結束後短暫保留。</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -378,6 +354,22 @@
     <message>
         <source>下载最新版本</source>
         <translation>下載最新版本</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>%1 個節點正在存取</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>目前沒有節點存取</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>剛剛存取</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>桌面用戶端和每個瀏覽器分頁各算一個節點。同一節點的多個連接埠會合併顯示。</translation>
     </message>
 </context>
 <context>
@@ -565,9 +557,25 @@
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>按兩下文字、圖片或影片，或選擇「線上檢視」即可預覽。影片開啟後會自動播放。在「正在下載」頁面按兩下這類檔案可暫停或繼續下載。</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>將在結束時安裝更新，請稍後手動啟動 Riwo Drop。</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>本機分享</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>已下載 · 本機檔案</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>遠端檔案 · 網路存取</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>正在算繪…</translation>
@@ -607,10 +615,6 @@
     <message>
         <source>表格预览</source>
         <translation>表格預覽</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>格式化預覽</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -673,10 +677,6 @@
         <translation>無法載入播放器</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>編輯</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>另存新檔</translation>
     </message>
@@ -709,20 +709,8 @@
         <translation>強制儲存</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>目前有 %1 個讀取端，儲存會中斷讀取。繼續儲存？</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>繼續儲存</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>%1 個讀取端</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>查看讀取端詳細資訊</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -751,6 +739,10 @@
     <message>
         <source>打开最新版本</source>
         <translation>開啟最新版本</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>%1 個節點正在存取。儲存會中斷存取，是否繼續？</translation>
     </message>
 </context>
 <context>
@@ -1295,24 +1287,12 @@
         <translation>請先暫停下載再安裝。</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>安裝後將重新啟動 Riwo Drop。</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>將結束 Riwo Drop 並開啟安裝程式。</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>發行頁面</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>略過此版本</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>結束並安裝</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1413,6 +1393,34 @@
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>目前版本高於已發行的 %1。</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>自動重新啟動</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>請依照系統提示完成安裝。</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>更新已下載，必須重新啟動 Riwo Drop 才會生效。</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>稍後手動重新啟動</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>未取得安裝權限，已取消更新。</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>新版未通過執行環境自我檢查，請重新安裝。</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>將自動覆蓋安裝。若系統要求權限，請確認。</translation>
     </message>
 </context>
 <context>

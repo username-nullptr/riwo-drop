@@ -10,9 +10,30 @@ if(CMAKE_HOST_WIN32)
     list(APPEND env "QT_QPA_FONTDIR=$ENV{SystemRoot}/Fonts" "PATH=$ENV{SystemRoot}/System32")
 else()
     set(executable "${root}${CPACK_PACKAGING_INSTALL_PREFIX}/bin/RiwoDrop")
+    if(CPACK_RIWODROP_UBUNTU_2404)
+        # Check the bundled libraries as well as the launcher. A newer Riwo
+        # build can raise the minimum glibc even if the executable did not.
+        find_program(readelf readelf REQUIRED)
+        set(app "${root}${CPACK_PACKAGING_INSTALL_PREFIX}/lib/riwodrop")
+        file(GLOB_RECURSE libraries LIST_DIRECTORIES false "${app}/*.so" "${app}/*.so.*")
+        execute_process(COMMAND "${readelf}" --version-info "${app}/RiwoDrop" "${app}/RiwoUpdater" ${libraries}
+            OUTPUT_VARIABLE versions COMMAND_ERROR_IS_FATAL ANY)
+        string(REGEX MATCHALL "GLIBC(XX)?_[0-9]+([.][0-9]+)+" symbols "${versions}")
+        list(REMOVE_DUPLICATES symbols)
+        foreach(symbol IN LISTS symbols)
+            if(symbol MATCHES "^GLIBC_(.+)$")
+                set(limit 2.39)
+            elseif(symbol MATCHES "^GLIBCXX_(.+)$")
+                set(limit 3.4.33)
+            endif()
+            if(CMAKE_MATCH_1 VERSION_GREATER limit)
+                message(FATAL_ERROR "${symbol} exceeds the Ubuntu 24.04 baseline. Rebuild the application and libraries on the target system.")
+            endif()
+        endforeach()
+    endif()
 endif()
 message(STATUS "Checking packaged runtime: ${executable}")
-execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${env} "${executable}" --check-runtime
+execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${env} "${executable}" --check-runtime "${CMAKE_CURRENT_LIST_DIR}/../src"
     WORKING_DIRECTORY "${root}" TIMEOUT 30 COMMAND_ERROR_IS_FATAL ANY)
 if(CMAKE_HOST_WIN32)
     # A successful default launch alone can hide a missing backup plugin.

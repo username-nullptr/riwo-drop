@@ -287,14 +287,6 @@
         <translation>File replaced, awaiting approval</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>Readers %1</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>View reader IP addresses and connections</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>Confirm sharing</translation>
     </message>
@@ -319,14 +311,6 @@
         <translation>Download again and keep the local copy</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>Reading now · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>No active readers</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>Desktop</translation>
     </message>
@@ -347,16 +331,8 @@
         <translation>Connections: %1</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>Just read</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>Started at %1</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>Requests from one IP are grouped. Entries remain briefly between ranges.</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -377,6 +353,22 @@
     <message>
         <source>下载最新版本</source>
         <translation>Download latest version</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>Nodes accessing this file · %1</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>No nodes are accessing this file</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>Just accessed</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>The desktop app and each browser tab count as separate nodes. Ports used by the same node are grouped together.</translation>
     </message>
 </context>
 <context>
@@ -564,9 +556,25 @@
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>Double-click text, images or videos, or choose Preview. Videos start playing automatically. In Downloading, double-click these files to pause or resume the download.</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>The update will install when you quit. Start Riwo Drop manually afterward.</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>Shared from this device</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>Downloaded · Local file</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>Remote file · Network access</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>Rendering…</translation>
@@ -606,10 +614,6 @@
     <message>
         <source>表格预览</source>
         <translation>Table</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>Formatted</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -672,10 +676,6 @@
         <translation>Could not load the player.</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>Edit</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>Save as</translation>
     </message>
@@ -708,20 +708,8 @@
         <translation>Force save</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>Saving will interrupt active readers (%1). Save anyway?</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>Save anyway</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>Readers %1</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>View reader details</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -750,6 +738,10 @@
     <message>
         <source>打开最新版本</source>
         <translation>Open latest version</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>Saving will interrupt access for the active nodes (%1). Save anyway?</translation>
     </message>
 </context>
 <context>
@@ -1294,24 +1286,12 @@
         <translation>Pause downloads before installing.</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>Riwo Drop will restart after installation.</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>Riwo Drop will quit and open the installer.</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>Release page</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>Skip this version</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>Quit and install</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1412,6 +1392,34 @@
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>Your version is newer than the published version %1.</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>Restart automatically</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>Follow the system prompts to finish installing.</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>Update downloaded. Restart Riwo Drop to apply it.</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>Restart manually later</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>Installation permission was not granted. The update was canceled.</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>The new version failed its runtime check. Please reinstall it.</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>The update will install in place. Approve the permission request if prompted.</translation>
     </message>
 </context>
 <context>

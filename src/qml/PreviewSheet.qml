@@ -26,6 +26,7 @@ Sheet {
     readonly property bool segmented: section>0 || more
     signal inspectReaders(var file)
     property string localId: ""
+    property bool savedCopy: false
     readonly property var readers: bridge.readers[localId] || []
     readonly property int activeReads: readers.filter(r => r.connections>0).length
     property string mediaKey: ""
@@ -83,7 +84,10 @@ Sheet {
     }
     Connections {
         target: videoPlayback
-        function onStateChanged() { sheet.resumeWhenReady() }
+        function onStateChanged() {
+            if (sheet.mediaKey && videoPlayback.failed) filePreview.cancelRead()
+            sheet.resumeWhenReady()
+        }
         function onPositionChanged() { sheet.resumeWhenReady() }
     }
     property bool isNote: false
@@ -190,7 +194,7 @@ Sheet {
     property string initialText: ""
     property bool dirty: false
     function checkConflict() {
-        if (!editing || !dirty || saving || discard.visible || saveDraft.visible || conflict.visible) return
+        if (!editing || !dirty || saving || confirming) return
         const row = bridge.shared.find(entry => entry.id===editId)
         const diskSha = row && (row.missing ? "missing" : row.sha)
         if (diskSha && diskSha!==originalSha && diskSha!==conflictSha) {
@@ -229,13 +233,14 @@ Sheet {
             anchors.fill: parent; spacing: 16
             UiText {
                 Layout.fillWidth: true; wrapMode: Text.Wrap
-                text: qsTr("当前有 %1 个读取端，保存将中断读取。继续保存？").arg(sheet.activeReads)
+                text: qsTr("%1 个节点正在访问。保存会中断访问，是否继续？").arg(sheet.activeReads)
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 AppButton { text: qsTr("取消"); onClicked: warnReaders.close() }
                 AppButton {
-                    text: qsTr("继续保存"); kind: "primary"
+                    objectName: "continueSave"
+                    text: qsTr("继续保存"); kind: warnReaders.digest ? "danger" : "warning"
                     onClicked: { warnReaders.close(); sheet.save(warnReaders.digest,false,"",true) }
                 }
             }
@@ -279,12 +284,12 @@ Sheet {
                 AppButton {
                     objectName: "reloadText"
                     visible: sheet.conflictSha!=="missing"
-                    text: qsTr("重新加载"); kind: "primary"
+                    text: qsTr("重新加载"); kind: "warning"
                     onClicked: { conflict.close(); sheet.save(sheet.conflictSha,true) }
                 }
                 AppButton {
                     objectName: "overwriteText"
-                    text: qsTr("强制保存"); kind: "border"
+                    text: qsTr("强制保存"); kind: "danger"
                     onClicked: { conflict.close(); sheet.save(sheet.conflictSha) }
                 }
             }
@@ -295,19 +300,21 @@ Sheet {
         if (dirty) discard.open()
         else close()
     }
-    Shortcut { sequence: "Ctrl+S"; enabled: sheet.opened && sheet.editing && !discard.visible && !conflict.visible && !saveDraft.visible; onActivated: sheet.save() }
-    Shortcut { sequence: "Escape"; enabled: sheet.opened && sheet.dirty && !discard.visible && !conflict.visible && !saveDraft.visible; onActivated: sheet.requestClose() }
+    readonly property bool confirming: discard.visible || conflict.visible || warnReaders.visible || saveDraft.visible
+    Shortcut { sequence: "Ctrl+S"; enabled: sheet.opened && sheet.editing && !sheet.confirming; onActivated: sheet.save() }
+    Shortcut { sequence: "Escape"; enabled: sheet.opened && sheet.dirty && !sheet.confirming; onActivated: sheet.requestClose() }
     Sheet {
         id: discard
-        width: 400
+        width: Math.max(400,discardActions.implicitWidth+2*padding)
         ColumnLayout {
             anchors.fill: parent; spacing: 18
-            UiText { text: qsTr("放弃未保存的修改？"); font.pixelSize: 17 }
+            UiText { text: qsTr("放弃未保存的修改？"); font.pixelSize: 17; Layout.fillWidth: true; wrapMode: Text.Wrap }
             RowLayout {
+                id: discardActions
                 Layout.alignment: Qt.AlignRight
                 AppButton { objectName: "keepEditing"; text: qsTr("继续编辑"); onClicked: discard.close() }
                 AppButton {
-                    objectName: "discardChanges"; text: qsTr("放弃修改"); kind: "border"
+                    objectName: "discardChanges"; text: qsTr("放弃修改"); kind: "danger"
                     onClicked: { discard.close(); sheet.close() }
                 }
             }
@@ -341,6 +348,7 @@ Sheet {
 
     function show(file) {
         localId = file.id || ""
+        savedCopy = !localId && !!file.path
         mediaKey = (file.videoType || file.audioType) && (localId || !file.path) ? localId || file.key : ""
         interruption = ""
         resumeAt = 0
@@ -494,15 +502,37 @@ Sheet {
         spacing: 14
         RowLayout {
             spacing: 12
-            UiText {
-                id: title
-                objectName: "previewTitle"
-                text: sheet.fileName+(sheet.dirty ? " *" : "")
+            ColumnLayout {
                 Layout.fillWidth: true
-                elide: Text.ElideMiddle
-                font.pixelSize: 18; font.weight: Font.DemiBold
+                spacing: 2
+                UiText {
+                    id: title
+                    objectName: "previewTitle"
+                    text: sheet.fileName+(sheet.dirty ? " *" : "")
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    font.pixelSize: 18; font.weight: Font.DemiBold
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    UiText {
+                        id: origin
+                        objectName: "previewOrigin"
+                        text: sheet.localId ? qsTr("本机分享") : sheet.savedCopy ?
+                              qsTr("已下载 · 本地文件") : qsTr("远程文件 · 网络访问")
+                        color: Theme.muted; font.pixelSize: 13
+                        elide: Text.ElideRight
+                        Layout.maximumWidth: implicitWidth
+                    }
+                    UiText {
+                        id: info
+                        visible: !sheet.dirty && parent.width>=origin.implicitWidth+implicitWidth+parent.spacing
+                        color: Theme.muted; font.pixelSize: 13
+                    }
+                    Item { Layout.fillWidth: true }
+                }
             }
-            UiText { id: info; visible: !sheet.dirty && !sheet.markup && sheet.width>750; color: Theme.muted; font.pixelSize: 13 }
             ReaderButton {
                 objectName: "previewReaders"
                 count: sheet.localId ? sheet.readers.length : 0
@@ -854,7 +884,7 @@ Sheet {
                     objectName: "openLatest"
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: !!sheet.latestMedia && !!(sheet.latestMedia.videoType || sheet.latestMedia.audioType || sheet.latestMedia.textFile || sheet.latestMedia.pdfFile || sheet.latestMedia.imageFile)
-                    text: qsTr("打开最新版本"); kind: "primary"
+                    text: qsTr("打开最新版本"); kind: "notice"
                     onClicked: sheet.show(sheet.latestMedia)
                 }
             }

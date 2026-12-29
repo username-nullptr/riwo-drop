@@ -1,6 +1,7 @@
 #include "controller.h"
 #include "preview.h"
 #include "previewrender.h"
+#include "themes.h"
 #include "videoplayback.h"
 #include <QBuffer>
 #include <QCryptographicHash>
@@ -11,6 +12,7 @@
 #include <QClipboard>
 #include <QElapsedTimer>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -39,6 +41,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
@@ -103,6 +106,17 @@ struct Desktop {
         auto it = find(name);
         if (!it) throw std::runtime_error("Missing QML item "+name.toStdString());
         return it;
+    }
+    void checkProtection(const QString& name,const QString& level)
+    {
+        auto button = item(name);
+        const auto colors = controller.palettes()[controller.theme()].toMap();
+        check(button->isVisible() && button->property("kind")==level && button->property("glyph")=="Alert" &&
+              button->property("baseFill")==colors[button->isEnabled() ? level+"Fill" : "field"] &&
+              button->property("ink")==colors[button->isEnabled() ? level+"Ink" : "muted"] &&
+              button->property("hoverFill")==colors[level+"Hover"] &&
+              button->property("iconTint")==button->property("ink") && !button->property("text").toString().isEmpty(),
+              "protection action has a circled exclamation and level-specific colors");
     }
     void click(const QString& name)
     {
@@ -575,6 +589,7 @@ void about()
     render();
     ui.shot("qml-update-progress");
     check(ui.item("updateStatus")->property("text").toString().endsWith("63%") &&
+          !ui.item("restartLater")->isVisible() && !ui.item("updateRestartHint")->isVisible() &&
           ui.item("updateProgress")->isVisible() && qFuzzyCompare(ui.item("updateProgress")->property("value").toDouble(),0.63) &&
           ui.item("updateSpeed")->property("text")=="↓ 3.2 MiB/s" && ui.item("updateAmount")->property("text")==update["amount"],
           "update progress and transfer rate");
@@ -585,10 +600,34 @@ void about()
           !ui.item("updateStatus")->property("text").toString().contains('%'),"unknown size");
     update["phase"] = "ready";
     render();
-    check(ui.item("updateAction")->property("text")=="Quit and install" && ui.item("updateAction")->isEnabled() &&
+    check(ui.item("updateAction")->property("text")=="Restart automatically" && ui.item("updateAction")->isEnabled() &&
+          ui.item("restartLater")->property("text")=="Restart manually later" &&
+          ui.item("updateRestartHint")->isVisible() &&
+          ui.item("updateRestartHint")->property("text").toString().contains("Restart Riwo Drop") &&
           !ui.item("updateSpeed")->isVisible() && c.session()["running"].toBool(),"install allowed during sharing");
-    c.installUpdate();
-    check(ui.link()==link,"failed launch does not stop share");
+    ui.shot("qml-update-restart");
+    for (const auto lang : {"ru","ja","ko","de","es","fr","it","pt_BR","tr","zh_TW","en"}) {
+        c.setLanguage(lang);
+        QTest::qWait(60);
+        const auto later = ui.item("restartLater"), now = ui.item("updateAction");
+        check(later->x()>=0 && later->x()+later->width()<=now->x() &&
+              now->x()+now->width()<=now->parentItem()->width()+1 &&
+              now->mapToScene({0,now->height()}).y()<=ui.window->height(),
+              "localized restart options fit the minimum window");
+    }
+    const auto sheet = ui.window->findChild<QObject*>("updateSheet");
+    QSignalSpy actions(sheet,SIGNAL(installRequested(bool)));
+    ui.click("restartLater");
+    QTest::qWait(animationWait);
+    check(actions.size()==1 && !actions.first().first().toBool() && !sheet->property("visible").toBool() &&
+          ui.link()==link && ui.item("updateBadge")->isVisible() &&
+          ui.item("toastText")->property("text").toString().contains("manually"),
+          "deferring the update keeps sharing and the verified offer available");
+    ui.click("updateBadge");
+    QTest::qWait(animationWait);
+    ui.click("updateAction");
+    check(actions.size()==2 && actions.last().first().toBool() && ui.link()==link,
+          "automatic restart requests installation, failed launch does not stop share");
     ui.click("closeUpdate");
     QTest::qWait(animationWait);
     ui.click("back");
@@ -623,7 +662,24 @@ void about()
     check(document->find("查看详情").charFormat().foreground().color()==c.palettes()["Aurora"].toMap()["accent"].value<QColor>(),
           "release links follow the dark theme");
     update["phase"] = "ready";
+    render();
+    ui.shot("qml-update-restart-zh");
+    check(ui.item("restartLater")->property("text")=="稍后手动重启" &&
+          ui.item("updateAction")->property("text")=="自动重启" &&
+          ui.item("updateRestartHint")->property("text")=="更新已下载，需要重启 Riwo Drop 才能生效。" &&
+          !ui.item("updateStatus")->property("text").toString().contains("重启"),"separate restart notice");
+    update["portable"] = false;
     update["notes"] = "更新测试";
+    render();
+    ui.shot("qml-update-installer-zh");
+#ifdef Q_OS_WIN
+    check(ui.item("updateStatus")->property("text").toString().contains("自动覆盖安装") &&
+          ui.item("updateStatus")->property("text").toString().contains("权限") &&
+#else
+    check(ui.item("updateStatus")->property("text").toString().contains("系统提示") &&
+#endif
+          ui.item("updateRestartHint")->isVisible(),"system installation instructions stay separate");
+    update["portable"] = true;
     render();
     check(document->toPlainText()=="更新测试","plain release notes");
     check(ui.item("updateAction")->isEnabled() &&
@@ -631,6 +687,7 @@ void about()
     update["problems"] = QVariantList{QVariantMap{{"reason","busy"},{"detail","12345"}}};
     render();
     check(ui.item("updateStatus")->property("text").toString().contains("12345") &&
+          ui.item("updateRestartHint")->isVisible() &&
           ui.item("updateAction")->isEnabled(),"busy instance can be retried without downloading again");
     ui.shot("qml-install-busy");
     if (shots) QTest::qWait(1100);
@@ -642,7 +699,8 @@ void about()
                                      QVariantMap{{"source","GitHub"},{"reason","notFound"}}};
     render();
     const auto previewOnly = ui.item("updateStatus")->property("text").toString();
-    check(!ui.item("updateNotesScroll")->isVisible() && previewOnly.contains("Gitee") && previewOnly.contains("预览版 v0.1.1") &&
+    check(!ui.item("restartLater")->isVisible() && !ui.item("updateRestartHint")->isVisible() &&
+          !ui.item("updateNotesScroll")->isVisible() && previewOnly.contains("Gitee") && previewOnly.contains("预览版 v0.1.1") &&
           previewOnly.contains("GitHub") && previewOnly.contains("404"),"explain both release sources");
     ui.shot("qml-preview-only");
     update["problems"] = QVariantList{QVariantMap{{"source","Gitee"},{"reason","timeout"}},
@@ -941,8 +999,11 @@ void listMotion(const QString& folder)
     ui.item("readerCount1")->setProperty("count",2);
     ui.item("readerCount2")->setProperty("count",3);
     QTest::qWait(100);
-    check(readers->isVisible() && readers->property("glyph")=="Eye" && readers->property("text")=="1" &&
-          readers->property("tip").toString().contains("1 个读取端"),"eye count has an explanatory tooltip");
+    check(readers->isVisible() && readers->property("glyph")=="Nodes" && readers->property("text")=="1" &&
+          readers->property("tip")=="1 个节点正在访问","node count has an explanatory tooltip");
+    check(!readers->property("baseFill").value<QColor>().alpha() &&
+          !readers->property("hoverFill").value<QColor>().alpha() &&
+          readers->property("ink")==readers->property("iconTint"),"subtle reader count has no fill");
     const auto left = [](QQuickItem* item) { return item->mapToScene({}).x(); };
     auto checkColumns = [&] {
         auto source = ui.item("fileSource0_0");
@@ -973,6 +1034,36 @@ void listMotion(const QString& folder)
     check(!readers->isVisible() && ui.item("fileSource0_0")->width()==ui.item("fileSource0_1")->width() &&
           left(ui.item("fileSource0_0"))+ui.item("fileSource0_0")->width()+14<=left(ui.item("fileActions0_0")),
           "text stays out of the action column even if both buttons are hidden");
+
+    check(QFile::rename(path,folder+"/original.png"),"move shared image aside");
+    check(QTest::qWaitFor([&]{return controller.shared().first().toMap()["missing"].toBool();}),
+          "source disappearance detected");
+    image.fill(Qt::blue);
+    check(image.save(path),"replace the shared image");
+    check(QTest::qWaitFor([&]{return ui.find("approveShare0") && ui.item("approveShare0")->isVisible();}),
+          "replacement requires confirmation");
+    ui.settle("qml-protection-row");
+    ui.checkProtection("approveShare0","warning");
+    auto checkGap = [&] {
+        auto source = ui.item("fileSource0_0");
+        auto approve = ui.item("approveShare0");
+        check(left(source)+source->width()+14<=left(approve) &&
+              left(approve)+approve->width()<left(ui.item("quickUnshare0")),"warning clears path and actions");
+    };
+    checkGap();
+    controller.setLanguage("pt_BR");
+    controller.setTheme("Light");
+    ui.settle("qml-protection-wide-label");
+    checkGap();
+    controller.setLanguage("zh_CN");
+    QTest::qWait(animationWait);
+    ui.click("approveShare0");
+    ui.settle("qml-protection-confirm");
+    ui.checkProtection("confirmShare","warning");
+    check(controller.shared().first().toMap()["review"].toBool(),"opening protection dialog keeps file private");
+    ui.click("confirmShare");
+    check(QTest::qWaitFor([&]{return !controller.shared().first().toMap()["review"].toBool();}) && !ui.warnings,
+          "only confirming publishes the replacement");
 }
 
 void selection(const QString& folder)
@@ -1146,7 +1237,9 @@ void selection(const QString& folder)
     check(ui.item("pauseSelected")->isEnabled(),"resume selected");
     ui.click("cancelSelected");
     check(QTest::qWaitFor([&]{return downloads.active().isEmpty();}),"cancel selection");
-    Q_EMIT downloads.saved("产品设计评审会议纪要与需求变更清单（含附件和交互说明）-2026-12-25.pdf");
+    // Keep the entry wider than the row even with narrow fallback glyphs.
+    Q_EMIT downloads.saved(QStringLiteral("产品设计评审会议纪要与需求变更清单（含附件和交互说明）-")+
+                           QStringLiteral("review-").repeated(12)+"2026-12-25.pdf");
     Q_EMIT downloads.saved("项目进度表.xlsx");
     tab(4);
     auto multi = ui.item("multiSelect4");
@@ -1193,6 +1286,7 @@ void selection(const QString& folder)
     checkHand("deleteCopies");
     ui.click("deleteCopies");
     ui.settle("qml-delete-confirm");
+    ui.checkProtection("confirm","danger");
     auto prompt = ui.window->findChild<QObject*>("prompt");
     check(prompt && prompt->property("message").toString().contains("2 个") &&
           downloads.finished().size()==2,"confirm count before deleting");
@@ -1388,7 +1482,10 @@ void mobileThemes()
         check(palette["name"]==name && palette["dark"].toBool()==expected["dark"].toBool(),"mobile mode");
         check(palette["scene"].toString()==expected["scene"].toString(),"same scene on phone");
         for (auto key : {"base","panel","field","line","border","tint","hover",
-                         "ink","text","muted","accent","focus","brand"})
+                         "ink","text","muted","accent","focus","brand",
+                         "noticeFill","noticeInk","noticeHover","noticeBorder",
+                         "warningFill","warningInk","warningHover","warningBorder",
+                         "dangerFill","dangerInk","dangerHover","dangerBorder"})
             check(palette[key].toString()==expected[key].value<QColor>().name(),"desktop color on phone");
         check(get("").contains("applyTheme("+QJsonDocument(palette).toJson(QJsonDocument::Compact)+");"),
               "initial page has current theme before refresh");
@@ -1468,6 +1565,78 @@ void languages()
           "restore system choice instead of freezing the detected language");
 }
 
+double contrast(QColor a, QColor b)
+{
+    auto linear = [](double c) { return c<=.04045 ? c/12.92 : std::pow((c+.055)/1.055,2.4); };
+    auto luminance = [&](QColor c) {
+        return .2126*linear(c.redF())+.7152*linear(c.greenF())+.0722*linear(c.blueF());
+    };
+    const auto first = luminance(a), second = luminance(b);
+    return (std::max(first,second)+.05)/(std::min(first,second)+.05);
+}
+
+void protectionThemes(Desktop& ui)
+{
+    // Keep the same buttons alive as themes change, just like an open dialog.
+    QQmlComponent sample(&ui.engine);
+    sample.setData(R"(
+        import QtQuick
+        Rectangle {
+            x: 24; y: 24; z: 1000; width: 536; height: 62
+            color: Theme.target.panel
+            property string caption
+            Row {
+                anchors.centerIn: parent; spacing: 12
+                Rectangle { width: 10; height: 10; radius: 5; y: 13; color: Theme.brand }
+                UiText { text: caption; width: 74; height: 36; font.weight: Font.DemiBold }
+                AppButton { objectName: "notice"; kind: "notice"; text: "打开最新版本" }
+                AppButton { objectName: "warning"; kind: "warning"; text: "确认分享" }
+                AppButton { objectName: "danger"; kind: "danger"; text: "强制保存" }
+            }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.target.line }
+        }
+    )",QUrl("qrc:/qml/ProtectionSample.qml"));
+    QScopedPointer<QObject> object(sample.create());
+    auto row = qobject_cast<QQuickItem*>(object.data());
+    check(row,"create protection button samples");
+    row->setParentItem(ui.window->contentItem());
+    QTest::mouseMove(ui.window,{10,10});
+    const auto palettes = ui.controller.palettes();
+    QImage gallery;
+    int y = 0;
+    for (const auto& theme : drop::themes) {
+        ui.controller.setTheme(theme.name);
+        const auto colors = palettes[theme.name].toMap();
+        auto color = [&](const QString& key) { return colors[key].value<QColor>(); };
+        check(color("noticeFill")==theme.notice.fill && color("warningFill")==theme.warning.fill &&
+              color("dangerFill")==theme.danger.fill,"use the selected theme's protection colors");
+        check(contrast(theme.muted,theme.field)>=4.5,"legible disabled actions");
+        for (const auto surface : {"panel","field","hover","tint"})
+            check(contrast(theme.focus,color(surface))>=3,"keyboard focus visible against active surface");
+        for (const QString level : {"notice","warning","danger"}) {
+            ui.checkProtection(level,level);
+            for (const QString state : {"Fill","Hover"})
+                check(contrast(color(level+"Ink"),color(level+state))>=4.5,"readable button label and icon");
+            for (const auto surface : {"panel","field","hover","tint"})
+                check(contrast(color(level+"Border"),color(surface))>=3,"button outlined against active surface");
+        }
+        ui.item("danger")->setEnabled(false);
+        ui.checkProtection("danger","danger");
+        ui.item("danger")->setEnabled(true);
+        if (shots) {
+            row->setProperty("caption",ui.item(theme.name)->property("text"));
+            QTest::qWait(50);
+            const auto frame = ui.window->grabWindow();
+            const auto scale = qreal(frame.width())/ui.window->width();
+            const auto strip = frame.copy(QRect((row->position()*scale).toPoint(),(row->size()*scale).toSize()));
+            if (gallery.isNull()) gallery = QImage(strip.width(),strip.height()*palettes.size(),QImage::Format_RGB32);
+            QPainter(&gallery).drawImage(0,y,strip);
+            y += strip.height();
+        }
+    }
+    if (shots) check(gallery.save("qml-protection-themes.png"),"save protection theme samples");
+}
+
 void themes()
 {
     {
@@ -1494,6 +1663,7 @@ void themes()
         check(ui.item("Dusk")->isVisible() && !ui.item("languagePicker")->isVisible() && !ui.item("autoStart")->isVisible() &&
               !ui.item("closeQuit")->isVisible() && !ui.item("defaultFolder")->isVisible(),"only themes on style tab");
         check(palettes.size()==12,"twelve style choices");
+        protectionThemes(ui);
         for (const QString scene : {"day","dusk","night"}) {
             int count = 0;
             for (const auto& palette : palettes) {
@@ -2467,10 +2637,20 @@ void filePreview(const QString& folder)
 
     const QByteArray table = "<table>"+QByteArray("<tr><td>Project</td><td>Release version</td><td>Changes</td><td>Result</td></tr>").repeated(800)+"</table>";
     openMarkup("rows.html",table);
+    auto sourceDoc = body->findChild<QTextDocument*>();
+    check(sourceDoc && !sourceDoc->firstBlock().layout()->formats().isEmpty() &&
+          sourceDoc->firstBlock().layout()->formats().size()<=256,
+          "dense HTML limits source decorations per line");
+    check(sheet->property("pageCount").toInt()>1 &&
+          body->property("text").toString().toUtf8()==table.left(16384),
+          "dense HTML retains the complete source page");
     QElapsedTimer switchTime;
     switchTime.start();
     ui.click("previewRenderedTab");
-    check(switchTime.elapsed()<500 && rendered(),"large table yields to the UI and renders");
+    const auto switchMs = switchTime.elapsed();
+    if (switchMs>=500) std::cerr << "Large HTML table tab switch took " << switchMs << " ms\n";
+    check(switchMs<500,"large table yields to the UI within 500 ms");
+    check(rendered(),"large table renders after switching tabs");
     auto view = renderedView->property("contentItem").value<QQuickItem*>();
     const auto height = view->property("contentHeight").toReal();
     check(height>view->height()*4 && formatted->height()<height/2,"only a band of the table is painted");
@@ -3038,7 +3218,8 @@ void previewFormats(const QString& folder)
         if (valid && data.size()<1024) {
             const auto old = c.shared().first().toMap();
             const auto title = ui.item("previewTitle");
-            check(title->property("text")==name,"clean file title");
+            check(title->property("text")==name && ui.item("previewOrigin")->property("text")=="本机分享",
+                  "clean file title and local publisher source");
             body->setProperty("text",raw.toString()+" ");
             check(title->property("text")==name+" *","dirty marker follows file name");
             body->setProperty("text",raw);
@@ -3049,7 +3230,9 @@ void previewFormats(const QString& folder)
                 check(QTest::qWaitFor([&] { return ui.find("overwriteText") && ui.item("overwriteText")->isVisible(); }) &&
                       ui.item("reloadText")->isVisible() && ui.item("overwriteText")->property("text")=="强制保存",
                       "external edit prompts before saving");
-                QTest::qWait(animationWait);
+                ui.settle("qml-protection-conflict");
+                ui.checkProtection("reloadText","warning");
+                ui.checkProtection("overwriteText","danger");
                 ui.click("overwriteText");
             } else QTest::keyClick(ui.window,Qt::Key_S,Qt::ControlModifier);
             check(QTest::qWaitFor([&] { return !sheet->property("visible").toBool(); }),"save structured file");
@@ -3147,7 +3330,26 @@ void previewFormats(const QString& folder)
     check(QTest::qWaitFor([&] {return ui.item("previewText")->property("text")=="other";}) &&
           ui.item("previewTitle")->property("text")=="reload.txt","reload discards draft and marker");
     QTest::qWait(animationWait);
-    close();
+    ui.startLan();
+    const auto row = c.shared().first().toMap();
+    QNetworkAccessManager viewer;
+    viewer.setProxy(QNetworkProxy::NoProxy);
+    auto connection = viewer.get(QNetworkRequest(QUrl(ui.link()+"/get/"+row["id"].toString()+"/view?v="+row["sha"].toString())));
+    check(QTest::qWaitFor([&]{return sheet->property("activeReads").toInt()==1;}),"live viewer in the editor");
+    ui.item("previewText")->setProperty("text","new draft");
+    ui.click("saveNote");
+    ui.settle("qml-protection-active");
+    ui.checkProtection("continueSave","warning");
+    QTest::keyClick(ui.window,Qt::Key_Escape);
+    QTest::qWait(animationWait);
+    check(sheet->property("dirty").toBool() && (!ui.find("continueSave") || !ui.item("continueSave")->isVisible()) &&
+          (!ui.find("discardChanges") || !ui.item("discardChanges")->isVisible()),"escape cancels only the warning");
+    ui.click("closePreview");
+    ui.settle("qml-protection-discard");
+    ui.checkProtection("discardChanges","danger");
+    ui.click("discardChanges");
+    check(QTest::qWaitFor([&]{return !sheet->property("visible").toBool();}),"discard closes the draft");
+    connection->abort();
     structured("split.json",QByteArray(135000,' ')+"[1,2,3]",true);
     structured("broken.json","{",false);
     structured("broken.csv","a,b\n1,\"unterminated",false);
@@ -3299,12 +3501,12 @@ void videoPreview(const QString& folder, const QString& fixture)
     reader.get(get);
     check(QTest::qWaitFor([&] {
         return ui.item("readerCount0")->property("text")=="1" &&
-               ui.item("readerCount0")->property("tip").toString().startsWith("1 个读取端");
-    }),"two ranges from one IP count as one reader");
+               ui.item("readerCount0")->property("tip")=="1 个节点正在访问";
+    }),"two ranges from one client count as one node");
     ui.click("readerCount0");
     QTest::qWait(animationWait);
     check(!ui.item("readerList")->property("interactive").toBool(),"reader details use desktop scrolling");
-    check(ui.item("closeReaders")->isVisible() &&
+    check(ui.item("closeReaders")->isVisible() && ui.item("readerTitle")->property("text")=="1 个节点正在访问" &&
           !c.readers().value(item.id).toList().first().toMap()["ip"].toString().isEmpty(),"open reader details");
     ui.settle("qml-readers");
     ui.click("closeReaders");
@@ -3315,7 +3517,7 @@ void videoPreview(const QString& folder, const QString& fixture)
     reader.get(get);
     check(QTest::qWaitFor([&] {
         return ui.item("previewReaders")->property("text")=="1" &&
-               ui.item("previewReaders")->property("glyph")=="Eye" &&
+               ui.item("previewReaders")->property("glyph")=="Nodes" &&
                ui.item("previewReaders")->property("tip")==ui.item("readerCount0")->property("tip");
     }),"preview displays the same reader count");
     ui.click("previewReaders");
@@ -3348,6 +3550,7 @@ void videoPreview(const QString& folder, const QString& fixture)
     newer.file.sha = QString(64,'b');
     c.downloads.setAvailable({newer});
     check(!player->videoSink() && ui.item("openLatest")->isVisible(),"updated media stops and offers explicit reopen");
+    ui.checkProtection("openLatest","notice");
     ui.click("closePreview");
     QTest::qWait(animationWait);
     QTcpServer stalled;
@@ -3452,8 +3655,16 @@ void nearby(const QString& folder)
           c.downloads.finished().isEmpty() && ui.item("previewText")->property("readOnly").toBool() &&
           !ui.item("saveNote")->isVisible() && ui.item("copyPreview")->isVisible(),
           "external notes are read-only and copyable");
+    check(ui.item("previewOrigin")->isVisible() && ui.item("previewOrigin")->property("text")=="远程文件 · 网络访问",
+          "preview identifies network access");
+    // The tiny note has finished transferring and the range grace period has elapsed.
+    QTest::qWait(1800);
+    const auto viewers = c.readers().value(id).toList();
+    check(viewers.size()==1 && viewers.first().toMap()["mode"]=="preview" &&
+          viewers.first().toMap()["connections"]==1,"open preview keeps the reader active after the GET");
     QTest::keyClick(ui.window,Qt::Key_Escape);
     QTest::qWait(animationWait);
+    check(QTest::qWaitFor([&] { return !c.readers().contains(id); }),"closing the sheet releases the reader");
     c.setLanguage("en");
     ui.click("more1_0");
     ui.settle("qml-download-english");
@@ -3481,7 +3692,11 @@ void nearby(const QString& folder)
     check(QTest::qWaitFor([&] { return ui.item("previewText")->property("text")=="same machine"; }) &&
           ui.item("previewText")->property("readOnly").toBool() && !ui.find("editText"),
           "downloaded external text remains read-only");
-    QTest::qWait(animationWait);
+    check(ui.item("previewOrigin")->isVisible() && ui.item("previewOrigin")->property("text")=="已下载 · 本地文件",
+          "external preview identifies a matching downloaded copy");
+    QTest::qWait(1800);
+    check(!c.readers().contains(id),"previewing the downloaded copy does not extend network access");
+    ui.shot("qml-cached-preview");
     ui.click("closePreview");
     QTest::qWait(animationWait);
     auto decide = [&](const char* action,bool batch = false,bool apply = false) {
@@ -3492,6 +3707,8 @@ void nearby(const QString& folder)
               ui.item("overwriteConflict")->property("text")=="覆盖" &&
               ui.item("applyToBatch")->isVisible()==batch && !ui.item("applyToBatch")->property("checked").toBool(),
               "destination and unchecked batch choice");
+        ui.checkProtection("overwriteConflict","danger");
+        check(ui.item("numberConflict")->property("kind")=="primary","safe alternatives keep normal styling");
         if (apply) ui.click("applyToBatch");
         ui.shot(batch ? "qml-batch-conflict" : "qml-download-conflict");
         ui.click(action);
@@ -3571,6 +3788,7 @@ void nearby(const QString& folder)
     ui.settle("qml-offline-preview");
     check(QTest::qWaitFor([&]{return ui.item("previewText")->property("text")=="same machine";}),
           "read saved copy after browser exit");
+    check(ui.item("previewOrigin")->property("text")=="已下载 · 本地文件","offline preview identifies local copy");
     ui.click("closePreview");
     QTest::qWait(animationWait);
     ui.click("more3_0");

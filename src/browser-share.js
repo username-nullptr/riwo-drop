@@ -1,6 +1,7 @@
 // The desktop brokers connections and requested ranges. File contents stay in this browser until requested.
 let onDemand = false;
 const outgoing = new Set();
+const recentDownloads = new Map();
 const webBlock = 512*1024;
 
 async function fileDigest(blob,signal,preparing = false) {
@@ -83,9 +84,9 @@ function advertise(published) {
   const ids = files.filter(localBlob).map(file => file.id);
   if (published && !ids.includes(published)) ids.push(published);
   socket.send(JSON.stringify(ids));
-  for (const transfer of outgoing) {
-    if (!files.some(f => f.mine && f.id===transfer.id && f.sha256===transfer.sha256)) transfer.close();
-  }
+  const stale = transfer => !files.some(f => f.mine && f.id===transfer.id && f.sha256===transfer.sha256);
+  for (const transfer of outgoing) if (stale(transfer)) transfer.close(false);
+  clearRecentDownloads(stale);
 }
 
 let idleSpeed;
@@ -103,16 +104,42 @@ function clearSendSpeed() {
   $('sending').hidden = true;
 }
 function stopServing(id) {
-  for (const transfer of outgoing) if (!id || transfer.id===id) transfer.close();
+  const matches = transfer => !id || transfer.id===id;
+  for (const transfer of outgoing) if (matches(transfer)) transfer.close(false);
+  clearRecentDownloads(matches);
   if (!id || !outgoing.size) clearSendSpeed();
+}
+
+function clearRecentDownloads(matches) {
+  let changed = false;
+  for (const [key,entry] of recentDownloads) {
+    if (!matches(entry)) continue;
+    clearTimeout(entry.timer);
+    recentDownloads.delete(key);
+    changed = true;
+  }
+  if (changed) paintReaders();
+}
+
+// A direct download can finish before the next paint. Match the relay's
+// grace period, without holding the connection or counting it as active.
+function rememberDownload({id,sha256,ip,client,node,port,since,mode}) {
+  const key = id+'/'+readerKey({ip,client,node});
+  clearTimeout(recentDownloads.get(key)?.timer);
+  const timer = setTimeout(() => {
+    recentDownloads.delete(key);
+    paintReaders();
+  },1400);
+  recentDownloads.set(key,{id,sha256,timer,row:{ip,client,node,since,mode,ports:port ? [port] : [],connections:0}});
 }
 
 // Track the lifetime of a direct connection independently of HTTP polling.
 function track(command,connection) {
-  const transfer = {id:command.id,ip:command.ip,sha256:command.sha256,
-    client:command.type==='desktop' ? 'app' : 'web',mode:command.preview ? 'preview' : 'download',close() {
+  const transfer = {id:command.id,ip:command.ip,node:command.node,port:command.port,sha256:command.sha256,
+    client:command.type==='desktop' ? 'app' : 'web',mode:command.preview ? 'preview' : 'download',close(retain = true) {
     if (!outgoing.delete(transfer)) return;
     clearTimeout(timer);
+    if (retain && transfer.since && transfer.ip && transfer.mode==='download') rememberDownload(transfer);
     connection.close();
     paintReaders();
   }};
@@ -263,7 +290,7 @@ function browserDownload(file,signal,meter) {
     timeout = setTimeout(close,4500);
     const sdp = await description(pc,await pc.createOffer());
     const url = file.url ? file.url.replace(/\/get\/[^/]+$/,'/connect/'+file.id) : base+'/connect/'+file.id;
-    const res = await fetch(url,{method:'POST',body:JSON.stringify({sdp,sha256:file.sha256,preview:!!file.preview}),
+    const res = await fetch(url,{method:'POST',body:JSON.stringify({sdp,sha256:file.sha256,preview:!!file.preview,node:accessNode}),
       credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:control.signal});
     if (!res.ok) throw Error();
     await pc.setRemoteDescription({type:'answer',sdp:await res.text()});

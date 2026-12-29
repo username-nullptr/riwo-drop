@@ -44,7 +44,8 @@ public:
     Q_INVOKABLE void skip();
     Q_INVOKABLE void download();
     Q_INVOKABLE void cancel();
-    bool launch();
+    void installOnExit();
+    bool launch(bool restart = true);
     static qint64 otherInstance();
 Q_SIGNALS:
     void changed();
@@ -74,6 +75,7 @@ private:
     QTimer timer{this};
     bool started = false;
     bool launching = false;
+    bool deferred = false;
     int source = 0;
     bool silent = false;
     bool includePreviews = false, preview = false, partialPreview = false;

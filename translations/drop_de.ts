@@ -288,14 +288,6 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Datei ersetzt, Bestätigung nötig</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>Leser %1</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>IP-Adressen und Verbindungen anzeigen</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>Freigabe bestätigen</translation>
     </message>
@@ -320,14 +312,6 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Erneut laden und lokale Datei behalten</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>Lesezugriffe · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>Keine aktiven Leser</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>Desktop</translation>
     </message>
@@ -348,16 +332,8 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Verbindungen: %1</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>Gerade gelesen</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>Seit %1</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>Verbindungen derselben IP werden zusammengefasst und bleiben nach Teilanfragen kurz sichtbar.</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -378,6 +354,22 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>下载最新版本</source>
         <translation>Neueste Version laden</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>Zugreifende Knoten · %1</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>Derzeit greift kein Knoten zu</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>Gerade zugegriffen</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>Die Desktop-App und jeder Browser-Tab zählen jeweils als ein Knoten. Ports desselben Knotens werden zusammen angezeigt.</translation>
     </message>
 </context>
 <context>
@@ -565,9 +557,25 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>Doppelklick auf Texte, Bilder oder Videos oder „Vorschau“ öffnet die Vorschau. Videos starten automatisch. Unter „Aktiv“ pausiert ein Doppelklick den Download oder setzt ihn fort.</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>Das Update wird beim Beenden installiert. Starten Sie Riwo Drop danach manuell.</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>Lokal geteilt</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>Heruntergeladen · Lokale Datei</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>Remote-Datei · Netzwerkzugriff</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>Darstellung wird vorbereitet…</translation>
@@ -607,10 +615,6 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>表格预览</source>
         <translation>Tabelle</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>Formatiert</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -673,10 +677,6 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Der Player konnte nicht geladen werden.</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>Bearbeiten</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>Speichern unter</translation>
     </message>
@@ -709,20 +709,8 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Speichern erzwingen</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>Speichern unterbricht die Lesezugriffe (%1). Trotzdem speichern?</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>Trotzdem speichern</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>Leser %1</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>Leser anzeigen</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -751,6 +739,10 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>打开最新版本</source>
         <translation>Neueste Version öffnen</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>Das Speichern unterbricht den Zugriff der aktiven Knoten (%1). Trotzdem speichern?</translation>
     </message>
 </context>
 <context>
@@ -1295,24 +1287,12 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Downloads vor der Installation pausieren.</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>Riwo Drop startet nach der Installation neu.</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>Riwo Drop wird beendet und das Installationsprogramm geöffnet.</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>Versionsseite</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>Version überspringen</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>Beenden und installieren</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1413,6 +1393,34 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>Die installierte Version ist neuer als die veröffentlichte Version %1.</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>Automatisch neu starten</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>Folgen Sie den Systemanweisungen, um die Installation abzuschließen.</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>Update heruntergeladen. Starten Sie Riwo Drop neu, um es anzuwenden.</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>Später manuell neu starten</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>Die Installation wurde nicht genehmigt. Das Update wurde abgebrochen.</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>Die neue Version hat die Laufzeitprüfung nicht bestanden. Bitte installieren Sie sie erneut.</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>Die vorhandene Version wird automatisch ersetzt. Bestätigen Sie bei Bedarf die Berechtigungsanfrage.</translation>
     </message>
 </context>
 <context>

@@ -43,7 +43,7 @@ public:
     explicit Controller(nearby::Config network = {}, QSettings* loginItems = nullptr);
     void load(QQmlApplicationEngine&);
     void startUpdates();
-    Q_INVOKABLE void installUpdate();
+    Q_INVOKABLE void installUpdate(bool restart = true);
     Remote previewSource(const QString& key, const QString& savedPath) const;
     Downloads downloads;
     int speedLimit() const { return limit; }

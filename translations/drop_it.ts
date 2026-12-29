@@ -288,14 +288,6 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>File sostituito, conferma necessaria</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>Lettori %1</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>Mostra IP e connessioni dei lettori</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>Conferma condivisione</translation>
     </message>
@@ -320,14 +312,6 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>Scarica di nuovo e conserva il file locale</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>In lettura · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>Nessun lettore attivo</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>Desktop</translation>
     </message>
@@ -348,16 +332,8 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>Connessioni: %1</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>Appena letto</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>Dalle %1</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>Le connessioni sono raggruppate per IP e restano visibili per poco dopo ogni richiesta parziale.</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -378,6 +354,22 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
     <message>
         <source>下载最新版本</source>
         <translation>Scarica ultima versione</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>Nodi che accedono al file · %1</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>Nessun nodo sta accedendo al file</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>Accesso recente</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>L’app desktop e ogni scheda del browser contano come nodi distinti. Le porte dello stesso nodo sono raggruppate.</translation>
     </message>
 </context>
 <context>
@@ -565,9 +557,25 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>Fai doppio clic su testo, immagini o video o scegli «Visualizza online» per l’anteprima. I video partono automaticamente. In «In corso», un doppio clic sospende o riprende il download.</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>L’aggiornamento verrà installato all’uscita. Poi avvia Riwo Drop manualmente.</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>Condiviso da questo dispositivo</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>Scaricato · File locale</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>File remoto · Accesso di rete</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>Rendering in corso…</translation>
@@ -607,10 +615,6 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
     <message>
         <source>表格预览</source>
         <translation>Tabella</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>Formattato</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -673,10 +677,6 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>Impossibile caricare il lettore.</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>Modifica</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>Salva con nome</translation>
     </message>
@@ -709,20 +709,8 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>Forza salvataggio</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>Il salvataggio interromperà la lettura su %1 dispositivi. Continuare?</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>Salva comunque</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>Lettori %1</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>Dettagli dei lettori</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -751,6 +739,10 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
     <message>
         <source>打开最新版本</source>
         <translation>Apri ultima versione</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>Il salvataggio interromperà l’accesso dei nodi attivi (%1). Continuare?</translation>
     </message>
 </context>
 <context>
@@ -1295,24 +1287,12 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
         <translation>Sospendi i download prima di installare.</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>Riwo Drop si riavvierà dopo l’installazione.</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>Riwo Drop si chiuderà e si aprirà il programma di installazione.</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>Vedi versione</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>Salta versione</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>Esci e installa</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1413,6 +1393,34 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>La tua versione è più recente della versione pubblicata %1.</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>Riavvia automaticamente</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>Segui le istruzioni del sistema per completare l’installazione.</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>Aggiornamento scaricato. Riavvia Riwo Drop per applicarlo.</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>Riavvia manualmente più tardi</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>Installazione non autorizzata. Aggiornamento annullato.</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>La nuova versione non ha superato il test di funzionamento. Reinstallala.</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>La versione attuale verrà sostituita automaticamente. Concedi l’autorizzazione se richiesta.</translation>
     </message>
 </context>
 <context>

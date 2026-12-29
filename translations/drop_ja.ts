@@ -287,14 +287,6 @@
         <translation>ファイルの置換を確認してください</translation>
     </message>
     <message>
-        <source>%1 个读取端</source>
-        <translation>読取中 %1 件</translation>
-    </message>
-    <message>
-        <source>查看正在读取此文件的 IP 和连接信息</source>
-        <translation>読み取り中の IP と接続情報を表示</translation>
-    </message>
-    <message>
         <source>确认分享</source>
         <translation>共有を許可</translation>
     </message>
@@ -319,14 +311,6 @@
         <translation>ローカルファイルを残して再ダウンロード</translation>
     </message>
     <message>
-        <source>正在读取 · %1</source>
-        <translation>読み取り中 · %1</translation>
-    </message>
-    <message>
-        <source>当前没有读取端</source>
-        <translation>読み取り中の端末はありません</translation>
-    </message>
-    <message>
         <source>桌面端</source>
         <translation>デスクトップ</translation>
     </message>
@@ -347,16 +331,8 @@
         <translation>接続数 %1</translation>
     </message>
     <message>
-        <source>刚刚读取</source>
-        <translation>直前に読取</translation>
-    </message>
-    <message>
         <source>%1 开始</source>
         <translation>%1 開始</translation>
-    </message>
-    <message>
-        <source>同一 IP 合并显示，分片请求结束后短暂保留。</source>
-        <translation>同じ IP の接続はまとめて表示され、範囲リクエストの終了後もしばらく残ります。</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -377,6 +353,22 @@
     <message>
         <source>下载最新版本</source>
         <translation>最新版をダウンロード</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问</source>
+        <translation>アクセス中のノード数 · %1</translation>
+    </message>
+    <message>
+        <source>当前没有节点访问</source>
+        <translation>アクセス中のノードはありません</translation>
+    </message>
+    <message>
+        <source>刚刚访问</source>
+        <translation>直前にアクセス</translation>
+    </message>
+    <message>
+        <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
+        <translation>デスクトップアプリとブラウザーの各タブをそれぞれ 1 ノードとして数えます。同じノードのポートはまとめて表示します。</translation>
     </message>
 </context>
 <context>
@@ -564,9 +556,25 @@
         <source>双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。</source>
         <translation>テキスト、画像、動画をダブルクリックするか、「プレビュー」を選択して開きます。動画は自動的に再生されます。「ダウンロード中」でこれらのファイルをダブルクリックすると、ダウンロードを一時停止または再開できます。</translation>
     </message>
+    <message>
+        <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
+        <translation>終了時に更新をインストールします。その後、Riwo Drop を手動で起動してください。</translation>
+    </message>
 </context>
 <context>
     <name>PreviewSheet</name>
+    <message>
+        <source>本机分享</source>
+        <translation>この端末から共有</translation>
+    </message>
+    <message>
+        <source>已下载 · 本地文件</source>
+        <translation>ダウンロード済み · ローカルファイル</translation>
+    </message>
+    <message>
+        <source>远程文件 · 网络访问</source>
+        <translation>リモートファイル · ネットワーク経由</translation>
+    </message>
     <message>
         <source>正在渲染…</source>
         <translation>描画中…</translation>
@@ -606,10 +614,6 @@
     <message>
         <source>表格预览</source>
         <translation>表形式</translation>
-    </message>
-    <message>
-        <source>格式化预览</source>
-        <translation>整形表示</translation>
     </message>
     <message>
         <source>渲染预览</source>
@@ -672,10 +676,6 @@
         <translation>プレーヤーを読み込めません</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>編集</translation>
-    </message>
-    <message>
         <source>另存为</source>
         <translation>名前を付けて保存</translation>
     </message>
@@ -708,20 +708,8 @@
         <translation>強制保存</translation>
     </message>
     <message>
-        <source>当前有 %1 个读取端，保存将中断读取。继续保存？</source>
-        <translation>保存すると %1 件の読み取りが中断されます。保存しますか？</translation>
-    </message>
-    <message>
         <source>继续保存</source>
         <translation>保存する</translation>
-    </message>
-    <message>
-        <source>%1 个读取端</source>
-        <translation>読取中 %1 件</translation>
-    </message>
-    <message>
-        <source>查看读取端详情</source>
-        <translation>読み取り端末の詳細</translation>
     </message>
     <message>
         <source>文件已更新，当前播放已停止</source>
@@ -750,6 +738,10 @@
     <message>
         <source>打开最新版本</source>
         <translation>最新版を開く</translation>
+    </message>
+    <message>
+        <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
+        <translation>%1 個のノードがアクセス中です。保存するとアクセスが中断されます。続行しますか？</translation>
     </message>
 </context>
 <context>
@@ -1294,24 +1286,12 @@
         <translation>インストールする前にダウンロードを一時停止してください。</translation>
     </message>
     <message>
-        <source>安装后将重新启动 Riwo Drop。</source>
-        <translation>インストール後に Riwo Drop を再起動します。</translation>
-    </message>
-    <message>
-        <source>将退出 Riwo Drop 并打开安装包。</source>
-        <translation>Riwo Drop を終了し、インストーラーを開きます。</translation>
-    </message>
-    <message>
         <source>发行页</source>
         <translation>リリースページ</translation>
     </message>
     <message>
         <source>跳过此版本</source>
         <translation>このバージョンをスキップ</translation>
-    </message>
-    <message>
-        <source>退出并安装</source>
-        <translation>終了してインストール</translation>
     </message>
     <message>
         <source>下载更新</source>
@@ -1412,6 +1392,34 @@
     <message>
         <source>当前版本高于已发布的 %1。</source>
         <translation>現在のバージョンは公開版 %1 より新しいです。</translation>
+    </message>
+    <message>
+        <source>自动重启</source>
+        <translation>自動で再起動</translation>
+    </message>
+    <message>
+        <source>请按系统提示完成安装。</source>
+        <translation>システムの指示に従ってインストールを完了してください。</translation>
+    </message>
+    <message>
+        <source>更新已下载，需要重启 Riwo Drop 才能生效。</source>
+        <translation>更新をダウンロードしました。反映するには Riwo Drop の再起動が必要です。</translation>
+    </message>
+    <message>
+        <source>稍后手动重启</source>
+        <translation>後で手動で再起動</translation>
+    </message>
+    <message>
+        <source>未获得安装权限，更新已取消。</source>
+        <translation>インストールが許可されなかったため、更新をキャンセルしました。</translation>
+    </message>
+    <message>
+        <source>新版未通过运行时自检，请重新安装。</source>
+        <translation>新しいバージョンの動作確認に失敗しました。再インストールしてください。</translation>
+    </message>
+    <message>
+        <source>将自动覆盖安装。如系统请求权限，请确认。</source>
+        <translation>自動で上書きインストールします。システムから許可を求められたら承認してください。</translation>
     </message>
 </context>
 <context>

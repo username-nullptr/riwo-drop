@@ -1,10 +1,33 @@
-# 跨平台打包与发布
+# 打包与发布
 
-[项目首页](../README.md) · [配置开发环境](development.md) · [测试与验证](testing.md) · [运行时自检](#运行时自检) · [发布前检查](#发布前检查)
+[首页](../README.md) · [开发环境](development.md) · [测试](testing.md) · [运行时自检](#运行时自检) · [发布前检查](#发布前检查)
+
+在目标平台用 Release 配置构建。准备发布时，先确定版本和更新源，再打包、解包验证，最后上传同一批附件。只需要本地测试包时，可以直接[生成发布包](#生成发布包)。
+
+## 版本和更新源
+
+| 配置位置 | 如何设置 |
+| --- | --- |
+| [CMakeLists.txt](../CMakeLists.txt) 中的 `project` | 设置三段版本号 `X.Y.Z`。正式版使用标签 `vX.Y.Z`，版本需高于已发布的正式版 |
+| `RIWODROP_PRERELEASE` | 预览版可传 `-DRIWODROP_PRERELEASE=beta.1`，使用标签 `vX.Y.Z-beta.1`。构建正式版时用 `-DRIWODROP_PRERELEASE=` 清空缓存 |
+| `RIWODROP_GITEE_REPO`、`RIWODROP_GITHUB_REPO` | 主源和备用源，格式为 `所有者/仓库`。留空可禁用对应源 |
+| `RIWODROP_UPDATE_KEY` | 可选的 Ed25519 原始公钥，32 字节，写成 64 个十六进制字符。启用前准备好[签名流程](#签名和附件) |
+
+客户端默认只检查正式版。开启「使用预览版」后，客户端从最近 30 条发行记录中选择最高版本，跳过草稿。相同三段版本号下，正式版优先于带后缀的预览版。
 
 ## 生成发布包
 
-在目标系统上按[构建指南](development.md)配置 Release 构建。以下命令从仓库根目录执行，假设构建目录为 `build`。Windows 和 Linux 共用 [CMake 安装规则](../cmake/Packaging.cmake)和 [Qt 部署清单](../cmake/QtRuntime.cmake)。
+按[开发指南](development.md)配置 `build/`。CMake 在配置时检查可用的打包工具，后装工具需要重新配置。两种 Riwo 依赖方式共用[安装规则](../cmake/Packaging.cmake)。
+
+| 平台 | 生成器和文件名 | 条件 |
+| --- | --- | --- |
+| Windows x64 | `ZIP` → `RiwoDrop-Windows-x64.zip` | 默认 |
+| Windows x64 | `NSIS` → `RiwoDrop-Windows-x64.exe` | 找到 `makensis` |
+| Linux x86-64 | `TGZ` → `RiwoDrop-Linux-x86_64.tar.gz` | 默认，名称随目标处理器变化 |
+| Debian 或 Ubuntu amd64 | `DEB` → `riwodrop_<版本>_amd64.deb` | 找到 `dpkg-shlibdeps` |
+| macOS | `DragNDrop` → `RiwoDrop-macOS-<架构>.dmg` | 使用 `macdeployqt`，尚未实机验证 |
+
+从项目根目录依次运行，每一步成功后再继续。
 
 ```sh
 cmake --build build --config Release --parallel 4
@@ -12,85 +35,26 @@ ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error
 cpack --config build/CPackConfig.cmake -C Release
 ```
 
-两种 [Riwo 依赖方式](development.md#选择-riwo-依赖)共用上述命令。打包时会从本次构建选用的 SDK 或源码构建结果中收集 Riwo 动态库。使用 `build-joint` 时，将命令中的 `build` 目录替换为 `build-joint`。
+CPack 默认在 `build/packages/` 生成程序包和同名 `.sha256` 文件。只打一个格式可追加 `-G ZIP` 或 `-G TGZ`。建议用 `-B` 指定本次发布的独立目录，避免混入其他版本的文件。
 
-每一步成功后再执行下一步。CPack 会把安装内容暂存到独立目录，在 `build/packages/` 生成发布包。要先检查安装布局，可单独执行下列命令。使用空目录，避免旧文件掩盖缺失的依赖。
+Windows 的 `dist/` 是展开后可直接运行的目录。需要本地副本时，把本次 ZIP 内 `RiwoDrop-Windows-x64/` 的全部内容复制到空的 `dist/`。将 `dist/` 整体压缩得到的 `dist.zip` 可用于手动解压。自动更新使用 CPack 生成的 `RiwoDrop-Windows-x64.zip`，旧客户端会按同名顶层目录提取。只改 ZIP 文件名无法改变内部路径。
 
-```sh
-cmake --install build --config Release --prefix build/stage
-```
-
-`cmake --install` 只安装文件。要验证该目录，请手动执行[运行时自检](#运行时自检)。CPack 不依赖 `build/stage` 的内容。
-
-| 目标平台 | CPack 生成器 | 0.1.2 产物 | 配置条件 |
-| --- | --- | --- | --- |
-| Windows x64 | `ZIP` | `RiwoDrop-Windows-x64.zip` | 默认生成，使用 Release 运行库 |
-| Windows x64 | `NSIS` | `RiwoDrop-Windows-x64.exe` | 配置时找到 `makensis` |
-| Linux x86-64 | `TGZ` | `RiwoDrop-Linux-x86_64.tar.gz` | 默认生成，文件名带目标处理器名称 |
-| Debian / Ubuntu amd64 | `DEB` | `riwodrop_0.1.2_amd64.deb` | 配置时找到 `dpkg-shlibdeps` |
-| macOS | `DragNDrop` | 包含 `RiwoDrop.app` 的 DMG | 使用 SDK 的 `macdeployqt`，尚未实机验证 |
-
-安装可选打包工具后，保持其所在目录在 PATH 中，重新运行 CMake 配置。若只需一个格式，在 CPack 命令末尾加上生成器名称，例如 Windows 加 `-G ZIP`，Linux 加 `-G TGZ`。
-
-## 发布更新
-
-1. 在 [CMakeLists.txt](../CMakeLists.txt) 中设置三段版本号，按上文构建并运行 CPack。发行标签可用 `v0.1.2`，应用按数字逐段比较，默认仅提示更高的正式版本。旧版 `1.0` 不会被视为低于 `0.1.2`。
-2. 在 [Gitee](https://gitee.com/jin-xiaoqiang/riwo-drop/releases) 和 [GitHub](https://github.com/username-nullptr/riwo-drop/releases) 以同一标签创建公开正式发行版，填写 Markdown 更新说明。客户端只显示图片的替代文字，不渲染内嵌 HTML。链接请使用完整的 HTTP 或 HTTPS 地址。将**同一批文件**上传至两个发行版，保留 CPack 文件名和目录结构。除了 Git 标签，还需在两边分别发布附件。
-3. 每个包都要附上 CPack 生成的同名 `.sha256` 文件。例如 Windows 便携版上传 `RiwoDrop-Windows-x64.zip` 和 `RiwoDrop-Windows-x64.zip.sha256`。校验文件包含 64 位十六进制摘要、空格及原始文件名。另请核对[许可和源码清单](#发布前检查)。
-4. 用安装在独立目录的上一版本手动「检查更新」，验证下载、取消、安装和重启。断开主源后复测备用源。若主仓库没有更新包而镜像有，客户端只接受与主仓库相同的标签。两个仓库都没有公开正式发行版时，检查会提示无法获取发行版。
-
-发布预览版时，在两个仓库勾选预发行选项。建议使用带后缀的标签。例如项目版本为 `0.1.2` 时，配置 CMake 加上 `-DRIWODROP_PRERELEASE=beta.1`，构建后使用标签 `v0.1.2-beta.1`。主程序和更新助手中的版本必须匹配标签。构建正式版时清空该缓存项（`-DRIWODROP_PRERELEASE=`）。开启「使用预览版」的客户端会从最近 30 条发行记录中选择最高版本，忽略草稿。同一三段版本号的正式版高于带后缀的预览版。如果预览版使用纯数字标签，后续正式版需提高版本号。
-
-默认构建信任配置的两个 HTTPS 仓库。SHA-256 可以检查文件完整性，但单独使用时无法识别同一仓库中被一起替换的更新包和摘要。建议在首次对外发布前设置 `-DRIWODROP_UPDATE_KEY=<64位十六进制公钥>`，将 Ed25519 原始公钥编入客户端。私钥由发布者离线保存。已配置公钥的客户端要求每个包另附 `.sha256.sig`，拒绝缺少签名或签名无效的自动安装。
-
-签名内容是实际发行标签的 UTF-8 字节、一个 LF 字节和 `.sha256` 文件原始字节。签名文件为 64 字节二进制。以下示例使用 Bash 和 OpenSSL 3，`SIGNING_KEY` 指向本地 Ed25519 私钥 PEM 文件。
+Linux x86-64 发布包以 Ubuntu 24.04 为兼容目标。建议在该系统中用 GCC 13 编译 Riwo、应用和替换的 WebP 插件，使用同一套 Qt。打包时运行以下命令，检查主程序、更新助手及包内动态库对 glibc 和 libstdc++ 的符号版本要求。检查依赖 `readelf`，超过 `GLIBC_2.39` 或 `GLIBCXX_3.4.33` 时停止封包。仍需在目标系统检查 DEB 的 Depends 字段并解压实测。
 
 ```sh
-set -e
-tag=v0.1.2
-input=$(mktemp)
-trap 'rm -f "$input"' EXIT
-for sum in build/packages/*.sha256; do
-  { printf '%s\n' "$tag"; cat "$sum"; } > "$input"
-  openssl pkeyutl -sign -rawin -inkey "$SIGNING_KEY" -in "$input" -out "$sum.sig"
-done
+cpack --config build/CPackConfig.cmake -C Release -D CPACK_RIWODROP_UBUNTU_2404=ON
 ```
 
-Windows ZIP 和 Linux TGZ 的 `RiwoUpdater` 从解压后的暂存目录运行，最多等待主进程退出 60 秒。它只替换包中包含的应用文件，备份被覆盖的文件，并对安装结果运行 `--check-runtime`。复制失败或自检失败时尝试回滚。如果恢复也失败，请保留应用缓存 `updates/update-*/backup` 以供手动恢复。NSIS、DEB 和 DMG 由系统安装流程处理。
-
-Linux 便携版更新时，请保留归档里的动态库软链接。更新助手只接受应用库目录内由 Riwo 的 core、system、crypto、http 和 websocket 模块生成的同目录版本链接，例如 `lib/libriwo.core.so.2 -> libriwo.core.so.2.0.0`。目标必须是同一模块、同一主版本的普通文件。更新和回滚会保留相对链接。
+要检查安装布局，可运行 `cmake --install build --config Release --prefix build/stage`，选择空目录作为前缀。该命令只安装文件。CPack 使用自己的暂存目录。
 
 ## 安装目录与依赖
 
-### Windows
+- **Windows** 将主程序、更新助手、Riwo、Qt、MSVC 运行库、OpenSSL 3、nghttp2 和 `qt.conf` 放在同一目录。保留插件、QML、翻译和许可子目录。遇到 `Missing runtime dependency` 时，检查 `DROP_SSL_DLL`、`DROP_CRYPTO_DLL` 和 `DROP_NGHTTP2_DLL` 是否指向对应架构的 DLL。
+- **Linux** 的入口为 `bin/RiwoDrop -> ../lib/riwodrop/RiwoDrop`。TGZ 使用解压目录，DEB 使用 `/usr` 作为前缀。程序通过 `$ORIGIN/lib` 加载 Riwo 和 Qt，通过 `qt.conf` 定位插件。保留归档中的相对符号链接。系统仍需提供兼容的 glibc、libstdc++、OpenSSL、nghttp2、图形和音频依赖。建议在计划支持的最旧系统上构建并复测。
 
-主程序、Riwo 动态库、Qt DLL、MSVC 运行库、OpenSSL 3、nghttp2 和 `qt.conf` 位于同一目录。`platforms/`、`multimedia/`、`tls/`、`qml/`、`translations/`、`licenses/` 等子目录需一起分发。Qt 6.5.2 默认选择 `multimedia/ffmpegmediaplugin.dll`，保留 `windowsmediaplugin.dll` 作为备用。Windows 自检会分别验证默认选择、FFmpeg 和 Windows 原生后端。
+### WebP 插件
 
-安装时报 `Missing runtime dependency` 时，在 CMake 缓存中核对 `DROP_SSL_DLL`、`DROP_CRYPTO_DLL` 和 `DROP_NGHTTP2_DLL`，分别指向与本次构建匹配的 `libssl-3-x64.dll`、`libcrypto-3-x64.dll` 和 `nghttp2.dll`。
-
-### Linux
-
-TGZ 使用解压目录作为前缀，DEB 通常使用 `/usr`。保留 `bin/RiwoDrop` 到实际程序的相对符号链接。
-
-```text
-bin/RiwoDrop -> ../lib/riwodrop/RiwoDrop
-lib/riwodrop/
-├── RiwoDrop
-├── qt.conf
-├── lib/
-├── plugins/
-├── qml/
-├── translations/
-└── licenses/
-```
-
-可执行文件通过 `$ORIGIN/lib` 加载应用目录中的 Riwo 和 Qt 动态库。`qt.conf` 指向自己的插件目录。Qt 多媒体使用 FFmpeg 后端。系统仍需提供兼容的 glibc、libstdc++、OpenSSL、nghttp2、图形和音频等依赖。
-
-此前 1.0 的 DEB 在 Ubuntu 26.04.1 构建，依赖包括 `libc6 (>= 2.42)` 和 `libstdc++6 (>= 16)`。TGZ 同样受构建环境影响。若要支持更早的发行版，请在计划支持的最旧系统上构建，并到目标系统复测。
-
-## WebP 插件
-
-Windows 和 Linux 安装目录包含 Qt PDF、`qpdf`、`qtiff` 和 `qwebp`。请确认 SDK 的 WebP 插件已包含 [CVE-2023-4863 修复](https://www.qt.io/blog/two-qt-security-advisorys-gdi-font-engine-webp-image-format)。使用未修补的 Qt 6.5.2 SDK 时，可用匹配版本的 qtimageformats 源码和 libwebp 1.6.0 单独构建插件，无需修改 SDK。以下示例沿用开发环境中的 Qt 安装路径，使用 Ninja。
+在 [Qt 部署清单](../cmake/QtRuntime.cmake) 中核对 Qt PDF、`qpdf`、`qtiff` 和 `qwebp`。旧版 SDK 若仍捆绑早于 1.3.2 的 libwebp，可使用项目的[插件工程](../cmake/webp/CMakeLists.txt)和匹配的 qtimageformats 源码单独构建。Windows 示例沿用[开发环境](development.md#windows)中的 `$qt`。
 
 ```powershell
 cmake -S cmake/webp -B build-webp -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$qt" "-DQT_IMAGEFORMATS_SOURCE=$qt/../Src/qtimageformats"
@@ -98,30 +62,31 @@ cmake --build build-webp --target qwebp --parallel 4
 cmake -S . -B build "-DRIWODROP_WEBP_PLUGIN=$PWD/build-webp/qwebp.dll"
 ```
 
-插件工程首次配置会下载并校验 libwebp 源码。离线构建可传入 `-DFETCHCONTENT_SOURCE_DIR_LIBWEBP=/path/to/libwebp-1.6.0`。Linux 传入重建的 `libqwebp.so`。应用的 `RIWODROP_WEBP_PLUGIN` 只覆盖安装和打包阶段使用的文件。按实际分发版本核对 [依赖声明](../licenses) 和源码归档。
+插件工程会下载并校验 libwebp 1.6.0。离线时在第一条命令中指定 `-DFETCHCONTENT_SOURCE_DIR_LIBWEBP=/path/to/libwebp-1.6.0`。Linux 对应文件为 `libqwebp.so`。`RIWODROP_WEBP_PLUGIN` 只影响安装和打包，不会替换开发环境中的插件。
 
 ## 运行时自检
 
-Windows 和 Linux 原生构建会在每个格式封包前执行 [CheckRuntime.cmake](../cmake/CheckRuntime.cmake)。它仅在自检子进程中清除 Qt、QML 和动态库搜索路径的环境覆盖，启用软件渲染，Windows 还会把 PATH 限定为系统目录。超时 30 秒或返回非零值会中止打包。交叉编译和 macOS 未启用此步骤。
+Windows 和 Linux 原生构建在每次封包前运行 [CheckRuntime.cmake](../cmake/CheckRuntime.cmake)。子进程清除开发环境中的搜索路径覆盖，使用软件渲染。Windows 还会分别检查默认、FFmpeg 和 Windows 原生媒体后端。单次检查超过 30 秒或退出码非零会中止打包。交叉编译和 macOS 不执行这一步。
 
-也可对解压后的程序单独传入 `--check-runtime`。[程序入口](../src/main.cpp) 会使用临时配置，离屏加载主界面，不恢复日常分享。建议在没有 Qt SDK 环境变量的终端中复测，防止本机开发环境补齐缺失文件。
+封包检查会传入源码目录，逐字节比对内嵌的 `receive.html`、`browser-share.js` 和 `structured-preview.js`。手动复查时可运行 `RiwoDrop --check-runtime <项目根目录>/src`。省略目录时只检查运行环境。
 
-| 退出码 | 检查结果 | 失败时先检查 |
-| --- | --- | --- |
-| 0 | 所有检查通过 | 继续验证真实窗口、网络和音视频 |
-| 1 | 临时配置目录创建失败 | 临时目录权限和剩余空间 |
-| 2 | 主界面没有加载出根对象 | QML 导入错误、Qt Quick Basic、布局和对话框模块 |
-| 3 | `VideoPreview.qml` 未就绪 | Qt Multimedia 的 QML 模块和依赖 |
-| 4 | 媒体播放器不可用 | 多媒体插件及其系统依赖 |
-| 5 | Qt 无法提供 TLS | TLS 插件和对应运行库 |
-| 6 | 无法加载 `qt_zh_CN` | `translations/qt_zh_CN.qm`、`qt.conf` 和 SDK 翻译源文件 |
-| 7 | 图片或 PDF 插件缺失 | `imageformats` 下的 `qwebp`、`qtiff`、`qpdf` 及其依赖，包括 Qt PDF |
+对实际分发包再做一次解压验证。使用没有配置 Qt SDK 的终端。[程序入口](../src/main.cpp)收到 `--check-runtime` 后使用临时配置，离屏加载界面。
 
-若系统加载器或 Qt 平台插件在启动阶段失败，进程可能在进入自检逻辑前就退出。此时请先看[启动问题](troubleshooting.md#程序无法启动)。
+| 退出码 | 检查结果或排查方向 |
+| --- | --- |
+| 0 | 自检通过。真实窗口、播放和网络仍需实测 |
+| 1 | 无法创建临时目录，检查权限和磁盘空间 |
+| 2 | 主界面未加载，检查 QML 导入、Quick Basic、Layouts 和 Dialogs |
+| 3 | `VideoPreview.qml` 未就绪，检查 Qt Multimedia 的 QML 模块 |
+| 4 | 播放器不可用，检查多媒体插件和依赖 |
+| 5 | TLS 不可用，检查 TLS 插件和运行库 |
+| 6 | 无法加载 Qt 中文翻译，检查 `translations/qt_zh_CN.qm` 和 `qt.conf` |
+| 7 | 图片或 PDF 解码不可用，检查 `qwebp`、`qtiff`、`qpdf` 和 Qt PDF |
+| 8 | 指定目录内的网页资源缺失或与内嵌版本不同，请核对源码目录并重新编译、打包 |
 
-### 检查 Windows ZIP
+程序在自检前就退出时，先查[系统依赖和平台插件](troubleshooting.md#程序无法启动)。
 
-以下 PowerShell 示例从仓库根目录执行，使用新的临时目录解压。等待 GUI 子进程返回后读取退出码。
+### Windows ZIP
 
 ```powershell
 $dir = Join-Path $env:TEMP ("RiwoDrop-" + [guid]::NewGuid())
@@ -131,36 +96,56 @@ $check = Start-Process -FilePath $exe -ArgumentList "--check-runtime" -WindowSty
 if ($check.ExitCode -ne 0) { throw "Riwo Drop runtime check failed ($($check.ExitCode))" }
 ```
 
-### 检查 Linux TGZ 和 DEB
+### Linux TGZ 和 DEB
 
-下面的命令只解压文件。若只生成了 TGZ，执行至第一条自检即可。两次自检均应返回 0。
+以下示例使用 x86-64 包，假定目录中只有一个匹配的 DEB。只生成 TGZ 时可省略 `set --` 及其后的 DEB 检查。
 
 ```sh
 (
   set -e
-  dir=$(mktemp -d) || exit 1
+  dir=$(mktemp -d)
   tar -xzf build/packages/RiwoDrop-Linux-x86_64.tar.gz -C "$dir"
   "$dir/RiwoDrop-Linux-x86_64/bin/RiwoDrop" --check-runtime
-  deb=build/packages/riwodrop_0.1.2_amd64.deb
-  dpkg-deb -f "$deb" Depends
-  dpkg-deb -x "$deb" "$dir/deb"
+  set -- build/packages/riwodrop_*_amd64.deb
+  test "$#" -eq 1 && test -f "$1" || exit 1
+  dpkg-deb -f "$1" Depends
+  dpkg-deb -x "$1" "$dir/deb"
   "$dir/deb/usr/bin/RiwoDrop" --check-runtime
+)
+```
+
+## 签名和附件
+
+每个程序包都要上传同名 `.sha256`。保留 CPack 的原始文件名，例如 `RiwoDrop-Windows-x64.zip` 和 `RiwoDrop-Windows-x64.zip.sha256`。[更新器](../src/updates.cpp)根据安装位置和系统选择包。Windows 程序旁有 `Uninstall.exe` 时匹配安装版，Linux 程序位于 `/usr/lib/riwodrop` 时匹配 DEB。
+
+Windows 应用内更新从临时目录运行当前版本的 `RiwoUpdater.exe`。助手等待原进程退出，重新校验下载包的 SHA-256，然后按 [NSIS 命令行约定](https://nsis.sourceforge.io/Docs/Chapter3.html#installerusage)使用 `/S /D=<原安装目录>`。目录参数须放在最后，含空格时也不加引号。保留安装器的管理员清单，关闭安装前卸载选项。只有安装器成功退出、目标版本与运行时自检均通过后，自动重启模式才会以原用户身份打开新版。旧客户端首次升级到支持该流程的版本时仍使用旧版更新方式。
+
+默认构建通过 HTTPS 获取附件并校验摘要。如果已发布的客户端内置公钥，还必须附上 `.sha256.sig`。签名覆盖实际标签的 UTF-8 字节（保留开头的 `v`）、一个 LF 和校验文件的原始字节。签名文件是 64 字节的二进制数据。
+
+下面的 Bash 示例使用 OpenSSL 3。先确认当前提交上的标签与发行标签一致，设置 `SIGNING_KEY` 指向发布者保管的 Ed25519 私钥 PEM，并确保输入目录只含本次发布的文件。
+
+```sh
+(
+  set -eu
+  tag=$(git describe --tags --exact-match)
+  input=$(mktemp)
+  trap 'rm -f "$input"' EXIT
+  for sum in build/packages/*.sha256; do
+    { printf '%s\n' "$tag"; cat "$sum"; } > "$input"
+    openssl pkeyutl -sign -rawin -inkey "$SIGNING_KEY" -in "$input" -out "$sum.sig"
+  done
 )
 ```
 
 ## 发布前检查
 
-- [ ] 核对 [CMake 项目版本](../CMakeLists.txt)、生成的文件名、架构及「关于」页版本。Windows 和 TGZ 的文件名没有版本号，归档时按版本分目录保存。
-- [ ] 保存每个平台的 [CTest 结果](testing.md#运行测试)。确认没有漏掉网页测试，使用实际交付文件完成解压和自检。
-- [ ] 在目标系统验证首次启动、安装与卸载、托盘、文件选择、中文与其他语言、音视频播放和[跨设备传输](testing.md#跨设备验收)。记录尚未执行的项目。
-- [ ] 核对随包分发的[许可文件](../licenses/)，包括 [Riwo](../licenses/Riwo.txt)、[OpenSSL](../licenses/OpenSSL.txt)、[nghttp2](../licenses/nghttp2.txt) 和 [Qt 第三方声明](../licenses/Qt-ThirdParty.txt)。核对第三方组件的构建版本、上游源码链接和对应的分发许可。
+- [ ] 核对「关于」、更新助手、标签、目标架构和包名。保留本次 [CTest 报告](testing.md#运行测试)及解包自检结果。
+- [ ] 在目标系统验证安装、卸载、首次启动、托盘、文件选择、语言、音视频和[跨设备收发](testing.md#跨设备验收)。
+- [ ] 用上一版本验证[便携版升级和回滚](testing.md#构建与升级回归)。`RiwoUpdater` 先单独自检候选包，成功后替换文件并再次自检。替换或第二次自检失败会尝试回滚。恢复失败请保留缓存中的 `updates/update-*/backup`。
+- [ ] 核对[许可文件](../licenses/)、[Linux 组件声明](../licenses/linux/)、[Qt 说明](../cmake/Qt-Linux.txt)和[关于页](../src/qml/AboutSheet.qml)。确认包内 `licenses/` 包含对应的 [Windows](windows-sources.md) 或 [Linux](linux-sources.md) 多媒体插件重建说明，源码地址、校验值和编译选项与实际分发组件一致。
 
-## 第三方组件与上游源码
+## 发布和复查
 
-应用发行版上传各平台的程序包和对应的 `.sha256`。发行说明可使用下面的链接。
+在 [Gitee](https://gitee.com/jin-xiaoqiang/riwo-drop/releases) 和 [GitHub](https://github.com/username-nullptr/riwo-drop/releases) 创建同标签的公开发行版，填写更新说明，上传同一批附件。预览版在两处都勾选预发行。只有 Git 标签时，客户端无法取得安装包。
 
-> Riwo Drop 使用 [Qt 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/)。Windows 和 Linux 版使用 [FFmpeg 6.0](https://github.com/FFmpeg/FFmpeg/tree/n6.0)。Linux 版还使用 [Qt Wayland 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/qtwayland-everywhere-src-6.5.2.tar.xz) 和 [ICU4C 56.1](https://github.com/unicode-org/icu/releases/tag/release-56-1)。在「关于」中选择组件可以查看许可并访问上游源码。
-
-Qt 的通用模块包括 Qt Base、Declarative、Multimedia、Image Formats、PDF、SVG、Translations 和 WebSockets。Windows 和 Linux 的 Qt 6.5.2 多媒体插件静态链接 FFmpeg。对应的配置参数、上游归档地址和校验值见 [Windows 插件重建说明](windows-sources.md)和 [Linux 插件重建说明](linux-sources.md)，随各自平台的应用安装到 `licenses/`。
-
-更换 SDK、组件或编译选项时，核对实际分发内容，更新[Windows 说明](../licenses/Qt.txt)、[Linux 说明](../cmake/Qt-Linux.txt)、[Linux 组件声明](../licenses/linux/) 和[关于页](../src/qml/AboutSheet.qml)。上游链接便于查阅源码。分发前仍需核对所用许可对源码可用性和重新链接的要求，参见 [Qt 许可 FAQ](https://www.qt.io/faq/qt-open-source-licensing) 和 [FFmpeg 许可说明](https://ffmpeg.org/legal.html)。
+发布后用独立目录中的上一版本执行「检查更新」，验证下载、取消、校验、安装和重启。再断开主源测试备用源。主源已给出版本但缺少附件时，备用源的标签必须与主源一致。

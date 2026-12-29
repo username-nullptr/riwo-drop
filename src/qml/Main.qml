@@ -194,8 +194,9 @@ ApplicationWindow {
         if (!updater.info.version) updater.check()
         updateSheet.open()
     }
-    function confirm(title, message, action, callback, showAbout = false) {
-        prompt.showAbout = showAbout
+    function confirm(title, message, action, callback, options = {}) {
+        prompt.showAbout = !!options.showAbout
+        prompt.actionKind = options.kind || "primary"
         prompt.heading = title
         prompt.message = message
         prompt.action = action
@@ -208,7 +209,7 @@ ApplicationWindow {
              qsTr("开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。"),
              qsTr("双击文本、图片或视频，或选择「在线查看」即可预览。视频打开后自动播放。在「正在下载」页双击这类文件可暂停或继续下载。"),
              qsTr("在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。"),
-             qsTr("由 Riwo Core、System、Crypto、HTTP 和 WebSocket 驱动。")].join("\n\n"), qsTr("确定"), null, true)
+             qsTr("由 Riwo Core、System、Crypto、HTTP 和 WebSocket 驱动。")].join("\n\n"), qsTr("确定"), null, {showAbout:true})
     }
     function saveAs(file) {
         saveDialog.source = { id: file.id, sha: file.sha, note: file.note, path: file.path }
@@ -258,7 +259,7 @@ ApplicationWindow {
             (filePane.unsaved ? qsTranslate("PreviewSheet","放弃未保存的修改？")+"\n\n" : "") +
             ((downloads.progress.busy || downloads.progress.waiting) ? qsTr("未完成的下载将暂停。重新选择相同的文件和目录即可续传。")+"\n\n" : "")
             + (session.confirmQuit ? qsTr("仍有文件正在处理，退出会中断操作。确定退出吗？") : qsTr("确定退出吗？")),
-            qsTr("退出"), root.exitNow)
+            qsTr("退出"), root.exitNow, {kind:filePane.unsaved ? "danger" : "warning"})
     }
     onClosing: function(event) {
         if (quitting) return
@@ -380,11 +381,11 @@ ApplicationWindow {
                             root.confirm(all ? qsTr("全部删除") : qsTr("删除本地副本"),
                                 (all ? qsTr("将所有页面中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。") :
                                        qsTr("将选中的 %1 个本地副本移入回收站并移除下载记录？分享端的文件会保留。")).arg(snapshot.length),
-                                qsTr("删除"), function() { downloads.removeMany(snapshot) })
+                                qsTr("删除"), function() { downloads.removeMany(snapshot) }, {kind:"danger"})
                         }
                         onDeleteCopy: file => root.confirm(qsTr("删除本地副本"),
                             qsTr("将 %1 移入回收站并移除下载记录？分享端的文件会保留。").arg(file.path),
-                            qsTr("删除"), function() { downloads.removeMany([file.recordId]) })
+                            qsTr("删除"), function() { downloads.removeMany([file.recordId]) }, {kind:"danger"})
                     }
                 }
                 SharePanel {
@@ -447,11 +448,17 @@ ApplicationWindow {
     AboutSheet { id: about }
     UpdateSheet {
         id: updateSheet
-        onInstallRequested: {
-            if (root.session.confirmQuit)
-                root.confirm(qsTr("退出 Riwo Drop"), qsTr("仍有文件正在处理，退出会中断操作。确定退出吗？"),
-                             qsTranslate("UpdateSheet","退出并安装"), () => bridge.installUpdate())
-            else bridge.installUpdate()
+        onInstallRequested: restart => {
+            if (!restart) {
+                bridge.installUpdate(false)
+                root.showNotice(qsTr("将在退出时安装更新，请稍后手动启动 Riwo Drop。"))
+            } else if (root.session.confirmQuit || filePane.unsaved) {
+                root.confirm(qsTr("退出 Riwo Drop"),
+                             (filePane.unsaved ? qsTranslate("PreviewSheet","放弃未保存的修改？") : "") +
+                             (filePane.unsaved && root.session.confirmQuit ? "\n\n" : "") +
+                             (root.session.confirmQuit ? qsTr("仍有文件正在处理，退出会中断操作。确定退出吗？") : ""),
+                             qsTranslate("UpdateSheet","自动重启"), () => bridge.installUpdate(), {kind:"warning"})
+            } else bridge.installUpdate()
         }
     }
     Sheet {
@@ -529,7 +536,7 @@ ApplicationWindow {
                 }
                 AppButton {
                     objectName: "overwriteConflict"
-                    text: qsTr("覆盖"); kind: "border"
+                    text: qsTr("覆盖"); kind: "danger"
                     enabled: !!conflictDialog.current.canOverwrite
                     onClicked: { conflictDialog.choice = "overwrite"; conflictDialog.close() }
                 }
@@ -590,6 +597,7 @@ ApplicationWindow {
         property string heading
         property string message
         property string action
+        property string actionKind
         property var callback
         ColumnLayout {
             anchors.fill: parent
@@ -628,7 +636,7 @@ ApplicationWindow {
                 AppButton { objectName: "cancelPrompt"; text: qsTr("取消"); kind: "border"; visible: !!prompt.callback; onClicked: prompt.close() }
                 AppButton {
                     objectName: "confirm"
-                    text: prompt.action; kind: "primary"
+                    text: prompt.action; kind: prompt.actionKind
                     onClicked: {
                         const fn = prompt.callback
                         prompt.callback = null
