@@ -290,6 +290,28 @@ try {
     QTemporaryDir folder;
     check(folder.isValid(),"temp directory");
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,folder.path());
+    {
+        drop::DownloadRecord record;
+        record.file.path = folder.filePath("note.txt");
+        record.file.name = "note.txt";
+        record.file.note = "private note";
+        record.file.bytes = 12;
+        record.recordId = "21";
+        record.localState = "modified";
+        const auto data = record.settings();
+        check(data["isNote"].toBool() && !data.contains("note") && !data.contains("localState") &&
+              !data.contains("recordId") && !data.contains("running") && !data.contains("received"),
+              "only persistent fields are written to the download history");
+        QFile note(record.file.path);
+        check(note.open(QIODevice::WriteOnly) && note.write("private note")==12,"write saved note");
+        note.close();
+        check(drop::DownloadRecord::restore(data).file.note==record.file.note,"restore excerpt from disk");
+        record.file.note.clear();
+        record.file.imageNote = record.file.imageFile = true;
+        check(drop::DownloadRecord::restore(record.settings()).file.imageNote,"image note survives restart");
+        check(drop::DownloadRecord::restore({{"path",record.file.path},{"name","note.txt"}}).file.textFile,
+              "legacy history infers preview type from file name");
+    }
     editWhileReading();
     Sender sender;
     const auto partial = folder.filePath(".riwo-"+sender.sha+".part");

@@ -1,3 +1,4 @@
+#include "filemetadata.h"
 #include "downloads.h"
 #include <riwo/crypto/sha256.h>
 #include <riwo/system/filesystem_watcher.h>
@@ -288,16 +289,16 @@ DownloadConflict existingTarget(const QString& path)
 }
 
 Outcome download(const Remote& remote, const QDir& folder, bool number,
-                 const DownloadConflict& overwrite, const QVariantMap& saved, TransferState& progress)
+                 const DownloadConflict& overwrite, const DownloadRecord& saved, TransferState& progress)
 {
     const auto& file = remote.file;
     const auto target = folder.filePath(file.name);
     // Compare the current target on the worker, including while the watcher is
     // debouncing an edit. A batch overwrite must never replace a modified copy.
     const auto existing = existingTarget(target);
-    if (!existing.path.isEmpty() && !saved.isEmpty() && (!saved["localState"].toString().isEmpty() ||
-        existing.identity!=saved["identity"].toString() || existing.modified!=saved["modified"].toLongLong() ||
-        existing.bytes!=saved["bytes"].toLongLong())) number = true;
+    if (!existing.path.isEmpty() && !saved.file.path.isEmpty() && (!saved.localState.isEmpty() ||
+        existing.identity!=saved.identity || existing.modified!=saved.modified ||
+        existing.bytes!=saved.file.bytes)) number = true;
     if (!number) {
         // Never let a shared filename replace a partial or its lock.
         if (file.name.startsWith(".riwo-",Qt::CaseInsensitive) &&
@@ -561,30 +562,11 @@ Downloads::Downloads()
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
     const auto stored = QJsonDocument::fromJson(prefs.value("download/records").toByteArray()).array();
     for (const auto& entry : stored) {
-        auto record = entry.toObject().toVariantMap();
-        const QFileInfo info(record.value("path").toString());
+        const auto data = entry.toObject();
+        const QFileInfo info(data["path"].toString());
         if (!info.isAbsolute() || missingDownload(watchPath(info.absoluteFilePath()))) continue;
-        if (info.size()!=record.value("bytes").toLongLong() ||
-            info.lastModified().toMSecsSinceEpoch()!=record["modified"].toLongLong() ||
-            fileIdentity(info.absoluteFilePath()).key()!=record["identity"].toString())
-            record["localState"] = "checking";
-        if (record.take("isNote").toBool()) {
-            QFile input(info.absoluteFilePath());
-            if (input.open(QIODevice::ReadOnly)) {
-                const auto excerpt = noteExcerpt(input.read(noteLimit));
-                record["note"] = excerpt;
-                record["completeNote"] = excerpt.toUtf8().size()==info.size();
-            }
-        }
-        if (!record.contains("textFile")) record["textFile"] = hasTextSuffix(info.fileName());
-        if (!record.contains("imageFile")) record["imageFile"] = hasImageSuffix(info.fileName());
-        if (!record.contains("videoType") && !record["textFile"].toBool() && !record["imageFile"].toBool())
-            record["videoType"] = videoTypeForName(info.fileName());
-        if (!record["textFile"].toBool() && !record["imageFile"].toBool() && record["videoType"].toString().isEmpty()) {
-            if (!record.contains("audioType")) record["audioType"] = audioTypeForName(info.fileName());
-            if (!record.contains("pdfFile")) record["pdfFile"] = info.suffix().toLower()=="pdf";
-        }
-        record["recordId"] = QString::number(++lastRecordId);
+        auto record = DownloadRecord::restore(data);
+        record.recordId = QString::number(++lastRecordId);
         records.append(record);
     }
     syncWatches();
@@ -606,17 +588,8 @@ Downloads::~Downloads()
 void Downloads::persist()
 {
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
-    // Keep clipboard content out of the settings file.
     QJsonArray saved;
-    for (const auto& entry : std::as_const(records)) {
-        auto record = entry.toMap();
-        if (!record.take("note").toString().isEmpty()) record["isNote"] = true;
-        record.remove("completeNote");
-        record.remove("recordId");
-        record.remove("newVersion");
-        record.remove("localState");
-        saved.append(QJsonObject::fromVariantMap(record));
-    }
+    for (const auto& record : std::as_const(records)) saved.append(record.settings());
     prefs.setValue("download/records",QJsonDocument(saved).toJson(QJsonDocument::Compact));
 }
 
@@ -629,7 +602,7 @@ void Downloads::syncWatches()
     if (!monitor) monitor = std::make_unique<Monitor>(*this);
     WatchPaths paths;
     for (const auto& entry : std::as_const(records))
-        paths.insert(watchPath(entry.toMap().value("path").toString()));
+        paths.insert(watchPath(entry.file.path));
     monitor->update(std::move(paths));
 }
 
@@ -637,11 +610,10 @@ void Downloads::checkDownloads(const WatchPaths& paths)
 {
     // File events are hints. Only a confirmed absence removes a record. Hash on
     // a dedicated worker, and ignore results for replaced records or newer events.
-    const auto removed = records.removeIf([&](const QVariant& entry) {
-        auto record = entry.toMap();
-        const auto path = record["path"].toString();
+    const auto removed = records.removeIf([&](const DownloadRecord& record) {
+        const auto path = record.file.path;
         if (!paths.contains(watchPath(path))) return false;
-        const auto id = record["recordId"].toString();
+        const auto id = record.recordId;
         if (missingDownload(watchPath(path))) {
             checks.remove(id);
             return true;
@@ -651,10 +623,10 @@ void Downloads::checkDownloads(const WatchPaths& paths)
             const auto before = existingTarget(path);
             QString state;
             if (before.bytes<0) state = "unavailable";
-            else if (before.bytes!=record["bytes"].toLongLong()) state = "modified";
-            else if (before.identity!=record["identity"].toString() ||
-                     before.modified!=record["modified"].toLongLong() ||
-                     !record["localState"].toString().isEmpty()) {
+            else if (before.bytes!=record.file.bytes) state = "modified";
+            else if (before.identity!=record.identity ||
+                     before.modified!=record.modified ||
+                     !record.localState.isEmpty()) {
                 QFile input(path);
                 QCryptographicHash hash(QCryptographicHash::Sha256);
                 if (!input.open(QIODevice::ReadOnly)) state = "unavailable";
@@ -664,7 +636,7 @@ void Downloads::checkDownloads(const WatchPaths& paths)
                     if (block.isEmpty()) { state = "unavailable"; break; }
                     hash.addData(block);
                 }
-                if (state.isEmpty() && QString::fromLatin1(hash.result().toHex())!=record["sha"].toString())
+                if (state.isEmpty() && QString::fromLatin1(hash.result().toHex())!=record.file.sha)
                     state = "modified";
             }
             if (closing) return;
@@ -673,17 +645,17 @@ void Downloads::checkDownloads(const WatchPaths& paths)
                 if (checks.value(id)!=generation) return;
                 checks.remove(id);
                 for (auto& entry : records) {
-                    auto current = entry.toMap();
-                    if (current["recordId"]!=id) continue;
+                    auto current = entry;
+                    if (current.recordId!=id) continue;
                     if (retry || state=="unavailable") {
                         QTimer::singleShot(retry ? 400 : 5000,this,[this,path] { checkDownloads({watchPath(path)}); });
                         if (retry) return;
                     }
-                    const bool changed = current["localState"].toString()!=state;
-                    current["localState"] = state;
+                    const bool changed = current.localState!=state;
+                    current.localState = state;
                     if (state.isEmpty()) {
-                        current["identity"] = before.identity;
-                        current["modified"] = before.modified;
+                        current.identity = before.identity;
+                        current.modified = before.modified;
                     }
                     if (entry!=current) { entry = current; persist(); }
                     if (changed) Q_EMIT filesChanged();
@@ -812,23 +784,10 @@ Remote Downloads::previewSource(const QString& key, const QString& savedPath) co
         return it==available.end() ? Remote{} : *it;
     }
     // Resolve the exact saved copy even if the peer is no longer available.
-    for (const auto& entry : records) {
-        const auto row = entry.toMap();
-        if (row["key"]==key && row["path"]==savedPath && row["localState"].toString().isEmpty()) {
-            Item file;
-            file.name = row["name"].toString();
-            file.path = savedPath;
-            file.sha = row["sha"].toString();
-            file.bytes = row["bytes"].toLongLong();
-            file.note = row["note"].toString();
-            file.textFile = row["textFile"].toBool();
-            file.imageFile = row["imageFile"].toBool();
-            file.imageNote = row["imageNote"].toBool();
-            file.videoType = row["videoType"].toString();
-            file.audioType = row["audioType"].toString();
-            file.pdfFile = row["pdfFile"].toBool();
-            Remote source{file};
-            if (row.contains("modified")) source.savedModified = row["modified"].toLongLong();
+    for (const auto& record : records) {
+        if (record.key==key && record.file.path==savedPath && record.localState.isEmpty()) {
+            Remote source{record.file};
+            source.savedModified = record.modified;
             return source;
         }
     }
@@ -841,32 +800,37 @@ QVariantMap Downloads::row(const Remote& remote) const
     const auto key = remote.key();
     QString path, recordId, localState;
     bool newer = false;
-    for (const auto& entry : records) {
-        const auto record = entry.toMap();
-        if (record["key"]!=key && record["key"].toString().section('/',0,1)==remote.identity()) newer = true;
-        if (record["key"]==key) {
-            if (!record["localState"].toString().isEmpty()) {
-                localState = record["localState"].toString();
+    for (const auto& record : records) {
+        if (record.key!=key && record.key.section('/',0,1)==remote.identity()) newer = true;
+        if (record.key==key) {
+            if (!record.localState.isEmpty()) {
+                localState = record.localState;
                 continue;
             }
             localState.clear();
-            path = record["path"].toString();
-            recordId = record["recordId"].toString();
+            path = record.file.path;
+            recordId = record.recordId;
             break;
         }
     }
     const auto task = std::ranges::find_if(queue,[&](const Task& t) { return t.remote.key()==key; });
     const bool pending = task!=queue.end();
-    return {{"key",key},{"name",file.name},{"bytes",file.bytes},{"sha",file.sha},{"size",formatSize(file.bytes)},
-        {"note",file.note},{"completeNote",file.completeNote()},{"imageNote",file.imageNote},
-        {"textFile",file.textFile},{"imageFile",file.imageFile},
-        {"videoType",file.videoType},{"audioType",file.audioType},{"pdfFile",file.pdfFile},
+    auto fields = displayFile(file);
+    fields.insert(QVariantMap{{"key",key},
         {"newVersion",newer && path.isEmpty() && localState.isEmpty()},{"localState",localState},
         {"source",file.source},{"path",path},{"recordId",recordId},{"running",pending},{"failed",failures.contains(key)},
         {"waiting",pending && (task->offline || task->retryAt>Clock::now())},
         {"conflict",pending && task->conflictId!=0},{"position",pending ? task->position : 0},
         {"paused",pending && (task->paused || running.value(key).stop==Stop::Pause)},
-        {"received",pending ? task->received : 0}};
+        {"received",pending ? task->received : 0}});
+    return fields;
+}
+
+QVariantList Downloads::finished() const
+{
+    QVariantList list;
+    for (const auto& record : records) list.append(record.display());
+    return list;
 }
 
 QVariantList Downloads::files() const
@@ -971,8 +935,8 @@ void Downloads::saveAs(const QString& path, const QUrl& destination)
     const auto target = destination.toLocalFile();
     const auto copy = qMakePair(pathKey(path),pathKey(target));
     if (pendingCopies.contains(copy)) return;
-    const bool recorded = std::ranges::any_of(records,[&](const QVariant& record) {
-        return record.toMap().value("path")==path;
+    const bool recorded = std::ranges::any_of(records,[&](const DownloadRecord& record) {
+        return record.file.path==path;
     });
     if (!recorded || !QFileInfo(path).isFile() || !QFileInfo(target).isAbsolute()) {
         Q_EMIT failed(tr("无法保存，请检查磁盘空间和目录权限"));
@@ -995,17 +959,15 @@ void Downloads::saveAs(const QString& path, const QUrl& destination)
 
 void Downloads::forget(const QString& path)
 {
-    for (const auto& item : std::as_const(records)) {
-        const auto record = item.toMap();
-        if (record["path"]==path) return forgetMany({record["recordId"].toString()});
+    for (const auto& record : std::as_const(records)) {
+        if (record.file.path==path) return forgetMany({record.recordId});
     }
 }
 
 void Downloads::remove(const QString& path)
 {
-    for (const auto& item : std::as_const(records)) {
-        const auto record = item.toMap();
-        if (record["path"]==path) return removeMany({record["recordId"].toString()});
+    for (const auto& record : std::as_const(records)) {
+        if (record.file.path==path) return removeMany({record.recordId});
     }
 }
 
@@ -1024,17 +986,16 @@ void Downloads::eraseRecords(const QStringList& recordIds, bool trash)
     // A new download can reuse a path while the confirmation dialog is open.
     const QSet<QString> ids(recordIds.cbegin(),recordIds.cend());
     bool skipped = false;
-    const auto removed = records.removeIf([&](const QVariant& item) {
-        const auto record = item.toMap();
-        if (!ids.contains(record["recordId"].toString())) return false;
+    const auto removed = records.removeIf([&](const DownloadRecord& record) {
+        if (!ids.contains(record.recordId)) return false;
         if (!trash) return true;
-        const auto path = record["path"].toString();
+        const auto path = record.file.path;
         const QFileInfo file(path);
         if (missingDownload(watchPath(path))) return true;
-        if (!record["localState"].toString().isEmpty() ||
-            fileIdentity(path).key()!=record["identity"].toString()) { skipped = true; return false; }
-        if (file.isFile() && !file.isSymLink() && file.size()==record["bytes"].toLongLong() &&
-            file.lastModified().toMSecsSinceEpoch()==record["modified"].toLongLong() && QFile::moveToTrash(path))
+        if (!record.localState.isEmpty() ||
+            fileIdentity(path).key()!=record.identity) { skipped = true; return false; }
+        if (file.isFile() && !file.isSymLink() && file.size()==record.file.bytes &&
+            file.lastModified().toMSecsSinceEpoch()==record.modified && QFile::moveToTrash(path))
             return true;
         skipped = true;
         return false;
@@ -1100,10 +1061,9 @@ void Downloads::startMany(const QStringList& keys, const QUrl& target, bool all)
     QSet<QString> pending(keys.cbegin(),keys.cend());
     for (const auto& task : std::as_const(queue)) pending.remove(task.remote.key());
     // Only an explicit selection can request another copy of a saved note.
-    for (const auto& entry : std::as_const(records)) {
-        const auto record = entry.toMap();
-        if (record["localState"].toString().isEmpty() && (all || (record["note"].toString().isEmpty() && !record["imageNote"].toBool())))
-            pending.remove(record["key"].toString());
+    for (const auto& record : std::as_const(records)) {
+        if (record.localState.isEmpty() && (all || (record.file.note.isEmpty() && !record.file.imageNote)))
+            pending.remove(record.key);
     }
     const auto first = queue.size();
     for (const auto& remote : std::as_const(available)) {
@@ -1276,19 +1236,12 @@ void Downloads::launch(const Task& task, const QString& target)
         case Result::Saved: {
             const QFileInfo file(outcome->path);
             if (!file.isFile()) break;
-            auto record = row(task->remote);
-            record["path"] = outcome->path;
-            record["modified"] = file.lastModified().toMSecsSinceEpoch();
-            record["identity"] = fileIdentity(outcome->path).key();
-            record.remove("localState");
-            record.remove("newVersion");
-            record["running"] = false;
-            record["name"] = file.fileName();
+            auto record = DownloadRecord::saved(task->remote,outcome->path);
             const auto savedPath = pathKey(outcome->path);
-            records.removeIf([&](const QVariant& entry) {
-                return pathKey(entry.toMap().value("path").toString())==savedPath;
+            records.removeIf([&](const DownloadRecord& entry) {
+                return pathKey(entry.file.path)==savedPath;
             });
-            record["recordId"] = QString::number(++lastRecordId);
+            record.recordId = QString::number(++lastRecordId);
             records.prepend(record);
             syncWatches();
             persist();
@@ -1332,10 +1285,9 @@ void Downloads::launch(const Task& task, const QString& target)
         if (!savedName.isEmpty()) Q_EMIT saved(savedName);
         if (!reason.isEmpty()) Q_EMIT failed(reason+" · "+name);
     };
-    QVariantMap saved;
-    for (const auto& entry : std::as_const(records)) {
-        const auto record = entry.toMap();
-        if (pathKey(record["path"].toString())==target) { saved = record; break; }
+    DownloadRecord saved;
+    for (const auto& record : std::as_const(records)) {
+        if (pathKey(record.file.path)==target) { saved = record; break; }
     }
     workers.start([this,task,state,outcome,finish,saved] {
         try {

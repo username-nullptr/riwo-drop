@@ -1,3 +1,4 @@
+#include "filemetadata.h"
 #include "relay.h"
 #include "qr.h"
 #include "tls.h"
@@ -644,11 +645,13 @@ struct Relay::Impl {
             const bool mine = !viewer.isEmpty() && owners.contains(item.id) && owners.at(item.id).owner==viewer;
             // HTTP-only pages renew their shares when polling their own manifest.
             if (mine && !item.onDemand) owners.at(item.id).expires = Clock::now()+pollingGrace;
-            list.append(QJsonObject{{"id",item.id},{"name",item.name},{"size",item.bytes},
-                {"sha256",item.sha},{"note",item.note},{"imageNote",item.imageNote},{"textFile",item.textFile},{"imageFile",item.imageFile},
-                {"videoType",item.videoType},{"audioType",item.audioType},{"pdfFile",item.pdfFile},
-                {"web",item.source},{"mine",mine},{"host",hostId},{"versioned",true},{"onDemand",item.onDemand},
-                {"source",item.source.isEmpty() ? hostName+" · "+ip : "网页 · "+item.source}});
+            auto row = manifestFile(item);
+            row.insert("web",item.source);
+            row.insert("mine",mine);
+            row.insert("host",hostId);
+            row.insert("versioned",true);
+            row.insert("source",item.source.isEmpty() ? hostName+" · "+ip : "网页 · "+item.source);
+            list.append(row);
         }
         // LAN manifests are deliberately one hop. Never re-advertise another host's files.
         if (!lan) for (const auto& file : std::as_const(external)) list.append(file);

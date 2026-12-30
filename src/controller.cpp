@@ -1,3 +1,4 @@
+#include "filemetadata.h"
 #include "controller.h"
 #include "art.h"
 #include "languages.h"
@@ -905,12 +906,10 @@ void Controller::refreshShares()
                 thumbnail = QUrl::fromLocalFile(file.path);
                 thumbnail.setFragment(item->sha); // Refresh the thumbnail after editing in place.
             }
-            outgoing.append(QVariantMap{{"id",file.id},{"name",item->name},{"sha",item->sha},
-                {"size",formatSize(item->bytes)},{"path",file.path},{"restoring",false},{"missing",item->missing},{"review",item->review},
-                {"note",item->note},{"completeNote",item->completeNote()},{"textFile",item->textFile},
-                {"imageFile",item->imageFile},{"imageNote",item->imageNote},{"videoType",item->videoType},
-                {"thumbnail",thumbnail},
-                {"audioType",item->audioType},{"pdfFile",item->pdfFile}});
+            auto row = displayFile(*item);
+            row.insert(QVariantMap{{"id",file.id},{"path",file.path},{"restoring",false},
+                {"missing",item->missing},{"review",item->review},{"thumbnail",thumbnail}});
+            outgoing.append(row);
         } else {
             auto name = QFileInfo(file.path).fileName();
             if (name.startsWith(file.id+"-")) name.remove(0,file.id.size()+1);
@@ -964,11 +963,12 @@ void Controller::merge(CatalogChange change)
         list.last().network = options;
         const auto& file = remote.file;
         // Derive the browser URL only from the verified UDP endpoint and file ID.
-        external.append(QJsonObject{{"id",file.id},{"host",remote.host},{"source",file.source},
-            {"name",file.name},{"size",file.bytes},{"sha256",file.sha},{"note",file.note},
-            {"textFile",file.textFile},{"imageFile",file.imageFile},{"imageNote",file.imageNote},{"videoType",file.videoType},
-            {"audioType",file.audioType},{"pdfFile",file.pdfFile},
-            {"onDemand",file.onDemand},{"versioned",file.versioned},{"url",remote.base.toString()+"/get/"+file.id}});
+        auto row = manifestFile(file);
+        row.insert("host",remote.host);
+        row.insert("source",file.source);
+        row.insert("versioned",file.versioned);
+        row.insert("url",remote.base.toString()+"/get/"+file.id);
+        external.append(row);
     }
     QJsonArray removed;
     const auto& withdrawals = catalog.removed();

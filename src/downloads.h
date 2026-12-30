@@ -1,5 +1,5 @@
 #pragma once
-#include "remote.h"
+#include "downloadrecord.h"
 #include <QSet>
 #include <QHash>
 #include <QThread>
@@ -48,7 +48,7 @@ public:
     QVariantList active() const;
     QVariantMap conflict() const;
     Q_INVOKABLE void resolveConflict(const QString& id, const QString& choice, bool applyToBatch = false);
-    QVariantList finished() const { return records; }
+    QVariantList finished() const;
     QVariantMap progress() const;
     int maxTransfers() const { return capacity; }
     int transferLimit() const { return maxTransferLimit(); }
@@ -112,7 +112,7 @@ private:
     QUrl directory, fallback;
     QList<Remote> available;
     QList<Task> queue;
-    QVariantList records;
+    QList<DownloadRecord> records;
     quint64 lastRecordId = 0, lastConflictId = 0, lastBatchId = 0;
     void eraseRecords(const QStringList& recordIds, bool trash);
     struct Monitor;
