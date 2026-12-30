@@ -1,3 +1,4 @@
+#include "receiverpage.h"
 #include "controller.h"
 #include "art.h"
 #include "instance.h"
@@ -29,7 +30,7 @@ static int checkRuntime()
     const bool installed = args.size()==3 && args.last().startsWith("--expect-version=");
     if (args.size()==3 && !installed) {
         const QDir source(args.last());
-        for (const auto name : {"receive.html","browser-share.js","structured-preview.js"}) {
+        for (const auto& name : drop::receiverFiles()) {
             QFile bundled(QStringLiteral(":/")+name), input(source.filePath(name));
             if (!bundled.open(QIODevice::ReadOnly) || !input.open(QIODevice::ReadOnly) ||
                 bundled.readAll()!=input.readAll()) {

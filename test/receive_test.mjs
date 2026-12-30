@@ -6,8 +6,8 @@ import { File } from 'node:buffer';
 import { test } from 'node:test';
 
 const html = readFileSync(new URL('../src/receive.html', import.meta.url), 'utf8')
-  .replace('/*structured-preview*/',() => readFileSync(new URL('../src/structured-preview.js',import.meta.url),'utf8'))
-  .replace('/*browser-share*/',() => readFileSync(new URL('../src/browser-share.js',import.meta.url),'utf8'))
+  .replace(/\/\*((?:browser-[a-z]+|structured-preview))\*\//g,
+    (_,name) => readFileSync(new URL('../src/'+name+'.js',import.meta.url),'utf8'))
   .replace('/*marked*/',() => readFileSync(new URL('../vendor/marked.umd.js',import.meta.url),'utf8'))
   .replace('/*sha256*/',() => readFileSync(new URL('../vendor/sha256.umd.min.js',import.meta.url),'utf8'));
 const file = {host:'pc',source:'Desktop',id:'abc', name:'演示 + #.txt', size:4, sha256:'hash'};

@@ -111,6 +111,10 @@ try {
         return client.fetch(http::request(http::method::get, base + path));
     };
     const auto receiver = body(get(""));
+    check(receiver.contains("function showPreview(") && receiver.contains("function previewPdf(") &&
+          receiver.contains("function startDownload(") && receiver.contains("function upload(") &&
+          receiver.contains("function selection(") && !receiver.contains("/*browser-"),
+          "the served page includes all receiver scripts");
     check(receiver.contains("Riwo Drop") && receiver.contains("function structuredPreview"), "receiver resource");
     for (const auto name : {"pdf.min.mjs","pdf.worker.min.mjs","tiff.min.mjs"}) {
         const auto module = get(std::string("/preview/")+name);

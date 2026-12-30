@@ -719,96 +719,18 @@ Sheet {
                     padding: 4; background: null
                 }
             }
-            TableView {
-                id: cells
-                objectName: "previewTable"
+            PreviewTable {
                 anchors { fill: parent; margins: 10 }
                 visible: sheet.rendered && !!sheet.grid
                 opacity: viewport.pageOpacity
                 transform: PageShift {}
-                clip: true
-                reuseItems: false
                 model: filePreview.cells
-                ScrollInput { view: cells }
-                property int selectedRow: -1
-                property int selectedColumn: -1
-                onVisibleChanged: if (!visible) selectedRow = selectedColumn = -1
-                boundsBehavior: Flickable.StopAtBounds
-                columnSpacing: 1; rowSpacing: 1
-                columnWidthProvider: column => Math.max(156,Math.floor((width-columns+1)/Math.max(1,columns)))
-                onWidthChanged: if (visible) forceLayout()
-                ScrollBar.vertical: OverlayScrollBar { objectName: "tableVBar" }
-                ScrollBar.horizontal: OverlayScrollBar { objectName: "tableHBar" }
-                delegate: TextArea {
-                    id: cell
-                    required property int row
-                    required property int column
-                    required property string display
-                    objectName: "previewCell"+row+"_"+column
-                    implicitHeight: Math.max(42,contentHeight+20)
-                    text: display
-                    color: row===0 ? Theme.accent : Theme.text
-                    font.pixelSize: 14
-                    font.weight: row===0 ? Font.DemiBold : Font.Normal
-                    readonly property bool selected: row===cells.selectedRow && column===cells.selectedColumn
-                    property bool editingCell: false
-                    selectByMouse: editingCell; activeFocusOnTab: true
-                    textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
-                    padding: 10
-                    selectionColor: Theme.brand; selectedTextColor: "white"
-                    readOnly: !editingCell || sheet.saving || !sheet.editing
-                    onActiveFocusChanged: {
-                        if (activeFocus) {
-                            cells.selectedRow = row
-                            cells.selectedColumn = column
-                        } else finishEdit()
-                    }
-                    function beginEdit(position) {
-                        if (sheet.saving || !sheet.editing) return
-                        forceActiveFocus()
-                        editingCell = true
-                        cursorPosition = position
-                        if (bridge.touchInput) Qt.inputMethod.show()
-                    }
-                    function finishEdit() {
-                        if (!editingCell) return
-                        deselect()
-                        editingCell = false
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: !cell.editingCell
-                        cursorShape: Qt.ArrowCursor
-                        onClicked: cell.forceActiveFocus()
-                        onDoubleClicked: mouse => cell.beginEdit(cell.positionAt(mouse.x,mouse.y))
-                    }
-                    Keys.onPressed: event => {
-                        if (inputMethodComposing) return
-                        if (!editingCell && event.key===Qt.Key_F2) {
-                            beginEdit(length)
-                            event.accepted = true
-                        } else if (event.key===Qt.Key_Return || event.key===Qt.Key_Enter) {
-                            event.accepted = true
-                            if (readOnly) return
-                            if (event.modifiers & Qt.AltModifier) {
-                                const at = selectionStart
-                                remove(at,selectionEnd)
-                                insert(at,"\n")
-                                cursorPosition = at+1
-                            } else finishEdit()
-                        }
-                    }
-                    background: Rectangle {
-                        color: cell.editingCell ? Theme.field : cell.selected || cell.row===0 ? Theme.tint : Theme.panel
-                        border.width: cell.selected ? 2 : 0
-                        border.color: cell.editingCell ? Theme.focus : Theme.accent
-                        radius: 3
-                    }
-                    onTextChanged: if (activeFocus && !readOnly && sheet.grid) {
-                        Structured.editCell(sheet.grid,row,column,text)
-                        sheet.dirty = sheet.sourceDirty || sheet.grid.changes>0
-                    }
-                    onImplicitHeightChanged: if (activeFocus) Qt.callLater(cells.forceLayout)
+                editable: sheet.editing && !sheet.saving
+                touchInput: bridge.touchInput
+                onCellEdited: (row,column,value) => {
+                    if (!sheet.grid) return
+                    Structured.editCell(sheet.grid,row,column,value)
+                    sheet.dirty = sheet.sourceDirty || sheet.grid.changes>0
                 }
             }
             DesktopScrollView {
@@ -838,72 +760,14 @@ Sheet {
                     source: sheet.revision ? "image://preview/document-"+sheet.revision : ""
                 }
             }
-            Flickable {
+            PreviewImage {
                 id: canvas
                 visible: sheet.showImage
+                imageSource: sheet.showImage ? "image://preview/"+filePreview.frame : ""
+                touchInput: bridge.touchInput
                 opacity: viewport.pageOpacity
                 transform: PageShift {}
                 anchors { fill: parent; margins: 10 }
-                clip: true
-                objectName: "imageCanvas"
-                // Zero tracks the viewport. Manual zoom uses the decoded image's pixels.
-                property real zoom: 0
-                readonly property real fit: picture.status===Image.Ready ?
-                    Math.min(width/picture.sourceSize.width,height/picture.sourceSize.height) : 1
-                readonly property real factor: zoom || fit
-                readonly property bool wide: contentWidth>width
-                readonly property bool tall: contentHeight>height
-                contentWidth: Math.max(width,picture.width)
-                contentHeight: Math.max(height,picture.height)
-                boundsBehavior: Flickable.StopAtBounds
-                flickableDirection: Flickable.AutoFlickIfNeeded
-
-                function zoomAt(value,x,y) {
-                    if (picture.status!==Image.Ready) return
-                    cancelFlick()
-                    // Account for the empty margins when only one axis overflows.
-                    const u = (contentX+x-picture.x)/picture.width
-                    const v = (contentY+y-picture.y)/picture.height
-                    zoom = value
-                    contentX = Math.max(0,Math.min(contentWidth-width,u*picture.width-x))
-                    contentY = Math.max(0,Math.min(contentHeight-height,v*picture.height-y))
-                }
-                function step(steps,x=width/2,y=height/2) {
-                    const next = factor*Math.pow(1.2,steps)
-                    zoomAt(Math.max(Math.min(.1,fit),Math.min(Math.max(16,fit*8),next)),x,y)
-                }
-                function toggleFit() { zoomAt(zoom ? 0 : 1,width/2,height/2) }
-                ScrollInput {
-                    id: input
-                    view: canvas
-                    zoomEnabled: true
-                    onZoom: (steps,x,y) => canvas.step(steps,x,y)
-                }
-                ScrollBar.horizontal: OverlayScrollBar { objectName: "imageHBar" }
-                ScrollBar.vertical: OverlayScrollBar { objectName: "imageVBar" }
-                Image {
-                    id: picture
-                    objectName: "previewImage"
-                    anchors.centerIn: parent
-                    source: sheet.showImage ? "image://preview/"+filePreview.frame : ""
-                    cache: false
-                    width: Math.max(1,Math.round(sourceSize.width*canvas.factor))
-                    height: Math.max(1,Math.round(sourceSize.height*canvas.factor))
-                    fillMode: Image.PreserveAspectFit
-                    HoverHandler {
-                        cursorShape: pan.active || canvas.dragging ? Qt.ClosedHandCursor :
-                            canvas.wide || canvas.tall ? Qt.OpenHandCursor : Qt.ArrowCursor
-                    }
-                    DragHandler {
-                        id: pan
-                        target: null
-                        enabled: !bridge.touchInput && (canvas.wide || canvas.tall)
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
-                        acceptedButtons: Qt.LeftButton
-                        onTranslationChanged: delta => input.pan(delta.x,delta.y)
-                    }
-                    TapHandler { onDoubleTapped: canvas.toggleFit() }
-                }
             }
             Column {
                 anchors.centerIn: parent; spacing: 16

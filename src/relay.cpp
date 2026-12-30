@@ -1,3 +1,4 @@
+#include "receiverpage.h"
 #include "webshares.h"
 #include "readertracker.h"
 #include "filemetadata.h"
@@ -580,22 +581,8 @@ struct Relay::Impl {
         qrCode(state.link).save(&png,"PNG");
         server->on_request<http::method::get>("/s/{key}", [this,qr=png.data().toBase64()](Exchange& e) {
             if (!valid(e)) return missing(e);
-            QFile page(":/receive.html");
-            if (!page.open(QIODevice::ReadOnly))
-                return respond(e, Status::internal_server_error, "页面加载失败");
-            // Set the palette before the browser paints, even on a slow connection.
-            auto html = page.readAll();
-            QFile client(":/browser-share.js"), hash(":/vendor/sha256.umd.min.js"), license(":/licenses/hash-wasm.txt");
-            QFile marked(":/vendor/marked.umd.js"), markedLicense(":/licenses/marked.txt");
-            QFile structured(":/structured-preview.js");
-            if (!client.open(QIODevice::ReadOnly) || !hash.open(QIODevice::ReadOnly) || !license.open(QIODevice::ReadOnly) ||
-                !marked.open(QIODevice::ReadOnly) || !markedLicense.open(QIODevice::ReadOnly) ||
-                !structured.open(QIODevice::ReadOnly))
-                return respond(e,Status::internal_server_error,"页面加载失败");
-            html.replace("/*browser-share*/",client.readAll());
-            html.replace("/*structured-preview*/",structured.readAll());
-            html.replace("/*sha256*/","// "+license.readAll().replace("\n","\n// ")+"\n"+hash.readAll());
-            html.replace("/*marked*/","// "+markedLicense.readAll().replace("\n","\n// ")+"\n"+marked.readAll());
+            auto html = receiverPage();
+            if (html.isEmpty()) return respond(e,Status::internal_server_error,"页面加载失败");
             html.replace("{{share-qr}}",qr);
             auto initial = QJsonDocument(theme).toJson(QJsonDocument::Compact);
             html.replace("/*initial-theme*/",initial.replace("<","\\u003c"));
