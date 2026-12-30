@@ -1,3 +1,21 @@
+add_custom_target(ocr_runtime)
+add_dependencies(RiwoDrop ocr_runtime)
+if(TARGET window_test)
+    add_dependencies(window_test ocr_runtime)
+    target_compile_definitions(window_test PRIVATE RIWODROP_BUNDLE_OCR)
+    add_test(NAME ocr_bundled COMMAND window_test -platform offscreen --ocr-bundled
+        "${PROJECT_SOURCE_DIR}/test")
+    set_tests_properties(ocr_bundled PROPERTIES TIMEOUT 60)
+    if(windows_fonts)
+        set_property(TEST ocr_bundled APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${windows_fonts}")
+    endif()
+endif()
+
+if(RIWODROP_OCR_PADDLE)
+    include("${CMAKE_CURRENT_LIST_DIR}/OcrDetection.cmake")
+    return()
+endif()
+
 # Build the standalone OCR command separately so its compiler options,
 # image codecs and install rules never leak into the desktop application.
 include(ExternalProject)
@@ -48,24 +66,19 @@ ExternalProject_Add(ocr_tesseract
     INSTALL_COMMAND "${CMAKE_COMMAND}" --install <BINARY_DIR> --config Release)
 
 set(ocr_bin "${ocr_stage}/bin/tesseract${CMAKE_EXECUTABLE_SUFFIX}")
-add_custom_target(ocr_runtime
+add_custom_target(ocr_tesseract_runtime
     COMMAND "${CMAKE_COMMAND}" "-Dcache=${RIWODROP_OCR_CACHE}"
         "-Ddest=$<TARGET_FILE_DIR:RiwoDrop>/ocr" -P "${CMAKE_CURRENT_LIST_DIR}/OcrData.cmake"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${ocr_bin}" "$<TARGET_FILE_DIR:RiwoDrop>/ocr"
     DEPENDS ocr_tesseract VERBATIM)
-add_dependencies(RiwoDrop ocr_runtime)
-if(TARGET window_test)
-    add_dependencies(window_test ocr_runtime)
-    target_compile_definitions(window_test PRIVATE RIWODROP_BUNDLE_OCR)
-    add_test(NAME ocr_bundled COMMAND window_test -platform offscreen --ocr-bundled
-        "${PROJECT_SOURCE_DIR}/test")
-    set_tests_properties(ocr_bundled PROPERTIES TIMEOUT 60)
-    if(windows_fonts)
-        set_property(TEST ocr_bundled APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${windows_fonts}")
-    endif()
-endif()
+add_dependencies(ocr_runtime ocr_tesseract_runtime)
 install(PROGRAMS "${ocr_bin}" DESTINATION "${drop_dir}/ocr")
 install(DIRECTORY "$<TARGET_FILE_DIR:RiwoDrop>/ocr/tessdata" DESTINATION "${drop_dir}/ocr")
 install(FILES "${ocr_prefix}/lept/src/ocr_leptonica/leptonica-license.txt" DESTINATION "${drop_dir}/licenses")
 install(FILES "${CMAKE_CURRENT_LIST_DIR}/OCR-notices.txt" DESTINATION "${drop_dir}/licenses")
 set(CPACK_RIWODROP_BUNDLE_OCR ON)
+
+option(RIWODROP_OCR_DETECTION "Prototype PP-OCRv5 text detection before Tesseract (Windows x64)" OFF)
+if(RIWODROP_OCR_DETECTION)
+    include("${CMAKE_CURRENT_LIST_DIR}/OcrDetection.cmake")
+endif()

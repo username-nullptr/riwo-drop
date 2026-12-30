@@ -1,4 +1,7 @@
 #include "ocr.h"
+#ifdef RIWODROP_OCR_DETECTION
+#include "textdetector.h"
+#endif
 #include "ui/languages.h"
 #include <QBuffer>
 #include <QCoreApplication>
@@ -9,8 +12,12 @@
 #include <QStandardPaths>
 #include <algorithm>
 #include <array>
+#include <optional>
 
 namespace drop {
+#ifdef RIWODROP_OCR_DETECTION
+std::optional<QByteArray> cachedOcr(const QImage& page, const QString& models);
+#endif
 namespace {
 // Backgrounds in screenshots are often dark or low-contrast. Ignore isolated
 // highlights (e.g. a caret) when finding the range, and keep antialiased edges.
@@ -42,6 +49,29 @@ QImage normalize(const QImage& image)
     return gray;
 }
 
+#ifdef RIWODROP_OCR_DETECTION
+QImage textOnly(const QImage& image, const QImage& gray, const QList<QRect>& boxes)
+{
+    QImage masked(gray.size(),QImage::Format_Grayscale8);
+    if (masked.isNull()) return gray;
+    masked.fill(255);
+    for (const auto& box : boxes) {
+        // A highlighted button can still have a dark background after
+        // page normalization. Avoid copying that block onto white paper.
+        const auto top = gray.constScanLine(box.top()), bottom = gray.constScanLine(box.bottom());
+        const int background = (top[box.left()]+top[box.right()]+bottom[box.left()]+bottom[box.right()])/4;
+        QImage local;
+        if (background<180 || (box.width()<=box.height() && background<225))
+            local = normalize(image.copy(box));
+        for (int y=0; y<box.height(); ++y) {
+            const auto row = local.isNull() ? gray.constScanLine(box.top()+y)+box.left() : local.constScanLine(y);
+            std::copy_n(row,box.width(),masked.scanLine(box.top()+y)+box.left());
+        }
+    }
+    return masked;
+}
+#endif
+
 struct Line {
     QString text;
     int top, height;
@@ -51,6 +81,25 @@ struct Line {
     double confidence() const { return total/qMax(1,characters); }
     bool largeUncertainHan() const { return height>=32 && weakestHan<90; }
 };
+
+#ifdef RIWODROP_OCR_DETECTION
+// Only narrow the retry language set after reading the actual screenshot.
+// Do not infer the script from the language of the UI.
+QString retryModels(QStringView contents, const QString& all, const QString& preferred)
+{
+    int kana = 0, hangul = 0, cyrillic = 0, han = 0;
+    for (QChar c : contents) {
+        kana += c.script()==QChar::Script_Hiragana || c.script()==QChar::Script_Katakana;
+        hangul += c.script()==QChar::Script_Hangul;
+        cyrillic += c.script()==QChar::Script_Cyrillic;
+        han += c.script()==QChar::Script_Han;
+    }
+    if (cyrillic>=4 && !kana && !hangul && !han) return "rus+eng";
+    if (kana>=3 && !hangul && !cyrillic) return "jpn+eng";
+    if (hangul>=3 && !kana && !cyrillic) return "kor+eng";
+    return preferred.isEmpty() ? all : preferred;
+}
+#endif
 
 // The multilingual engine can alternate between simplified and traditional
 // Chinese within a single UI. Use common script-specific characters as hints
@@ -102,19 +151,12 @@ void mergeLines(QList<Line>& lines, const QList<Line>& retry, const QString& pre
     std::stable_sort(lines.begin(),lines.end(),[](const Line& a,const Line& b) { return a.top<b.top; });
 }
 
-bool readLines(const QImage& image, const QString& models, qreal scale, QList<Line>& lines)
+std::optional<QByteArray> runOcr(const QImage& page, const QString& models)
 {
-    // Keep the native layout on the first pass. Pad tight crops on retries.
-    const int margin = scale==1 ? 0 : 12;
-    QImage page = image;
-    if (scale!=1) {
-        page = QImage(image.size()*scale+QSize(2*margin,2*margin),QImage::Format_Grayscale8);
-        if (page.isNull()) return false;
-        page.fill(255);
-        QPainter painter(&page);
-        painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        painter.drawImage(QRect(QPoint(margin,margin),image.size()*scale),image);
-    }
+#ifdef RIWODROP_OCR_DETECTION
+    if (qgetenv("RIWODROP_OCR_DETECTION")!="0")
+        if (auto output = cachedOcr(page,models)) return output;
+#endif
     QStringList args{"stdin","stdout","-l",models,"--psm","6","-c","tessedit_create_tsv=1",
                      "-c","textord_noise_rejrows=0","-c","textord_noise_rejwords=0"};
     QProcess process;
@@ -130,20 +172,38 @@ bool readLines(const QImage& image, const QString& models, qreal scale, QList<Li
     args << "--tessdata-dir" << "tessdata";
 #else
     const auto path = QStandardPaths::findExecutable("tesseract");
-    if (path.isEmpty()) return false;
+    if (path.isEmpty()) return std::nullopt;
 #endif
     QBuffer pixels;
-    if (!pixels.open(QIODevice::WriteOnly) || !page.save(&pixels,"PGM")) return false;
+    if (!pixels.open(QIODevice::WriteOnly) || !page.save(&pixels,"PGM")) return std::nullopt;
     process.start(path,args);
-    if (!process.waitForStarted(5000) || process.write(pixels.data())!=pixels.size()) return false;
+    if (!process.waitForStarted(5000) || process.write(pixels.data())!=pixels.size()) return std::nullopt;
     process.closeWriteChannel();
     if (!process.waitForFinished(30000)) {
         process.kill();
         process.waitForFinished();
-        return false;
+        return std::nullopt;
     }
-    if (process.exitStatus()!=QProcess::NormalExit || process.exitCode()) return false;
-    for (const auto& row : process.readAllStandardOutput().split('\n')) {
+    if (process.exitStatus()!=QProcess::NormalExit || process.exitCode()) return std::nullopt;
+    return process.readAllStandardOutput();
+}
+
+bool readLines(const QImage& image, const QString& models, qreal scale, QList<Line>& lines)
+{
+    // Keep the native layout on the first pass. Pad tight crops on retries.
+    const int margin = scale==1 ? 0 : 12;
+    QImage page = image;
+    if (scale!=1) {
+        page = QImage(image.size()*scale+QSize(2*margin,2*margin),QImage::Format_Grayscale8);
+        if (page.isNull()) return false;
+        page.fill(255);
+        QPainter painter(&page);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.drawImage(QRect(QPoint(margin,margin),image.size()*scale),image);
+    }
+    const auto output = runOcr(page,models);
+    if (!output) return false;
+    for (const auto& row : output->split('\n')) {
         const auto fields = row.split('\t');
         if (fields.size()!=12) continue;
         if (fields[0]=="4") { // Tesseract TSV line, in original screenshot coordinates.
@@ -202,19 +262,39 @@ QString recognizeText(const QImage& image)
     for (const auto& language : languages)
         if (!models.contains(language.model)) models.append(language.model);
     const auto scripts = models.join('+');
-    const auto gray = normalize(image);
+    auto gray = normalize(image);
+    bool dense = false;
+#ifdef RIWODROP_OCR_DETECTION
+    const bool optimized = qgetenv("RIWODROP_OCR_DETECTION")!="0";
+    if (optimized) {
+        if (const auto boxes = detectText(image)) {
+            if (boxes->isEmpty()) return QStringLiteral("");
+            gray = textOnly(image,gray,*boxes);
+            // For dense small text start at the usual retry scale. Avoid a full
+            // pass at native size when at least half the boxes are 24 px or smaller.
+            dense = gray.sizeInBytes()<=2*1024*1024 && boxes->size()>=8 &&
+                    std::ranges::count_if(*boxes,[](QRect r) { return r.height()<=24; })*2>=boxes->size();
+        }
+    }
+#endif
     QList<Line> lines;
-    if (!readLines(gray,scripts,1,lines)) return {};
+    if (!readLines(gray,scripts,dense ? 1.9 : 1.,lines)) return {};
+    if (dense && lines.isEmpty() && !readLines(gray,scripts,1,lines)) return {};
     // Bound the pixel cost of any additional passes.
-    if (gray.sizeInBytes()<=2*1024*1024 && (lines.isEmpty() ||
+    if (!dense && gray.sizeInBytes()<=2*1024*1024 && (lines.isEmpty() ||
         std::ranges::any_of(lines,[](const Line& l) { return l.height<22 || l.confidence()<80; }))) {
         QStringList contents;
         for (const auto& line : lines) contents.append(line.text);
-        const auto preferred = chineseScript(contents.join('\n'));
+        const auto text = contents.join('\n');
+        const auto preferred = chineseScript(text);
         QList<Line> enlarged;
-        if (readLines(gray,preferred.isEmpty() ? scripts : preferred,1.9,enlarged))
+        auto retry = preferred.isEmpty() ? scripts : preferred;
+#ifdef RIWODROP_OCR_DETECTION
+        if (optimized) retry = retryModels(text,scripts,preferred);
+#endif
+        if (readLines(gray,retry,1.9,enlarged))
             mergeLines(lines,enlarged,preferred);
-    } else if (gray.sizeInBytes()<=2*1024*1024 &&
+    } else if (!dense && gray.sizeInBytes()<=2*1024*1024 &&
                std::ranges::any_of(lines,&Line::largeUncertainHan)) {
         refineLargeText(gray,scripts,lines);
     }

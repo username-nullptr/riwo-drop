@@ -218,45 +218,53 @@ ColumnLayout {
             AppButton {
                 id: duration
                 objectName: "duration"
+                readonly property bool permanent: side.info.minutes === 0
+                readonly property string title: qsTr("链接有效期")
                 enabled: !side.info.busy
                 anchors.fill: parent
                 text: side.interval(side.info.minutes)
                 scale: 1
-                leftPadding: 9; rightPadding: 5
+                leftPadding: 9
                 verticalPadding: (height - contentItem.implicitHeight)/2
-                Accessible.name: durationTitle.text + " · " + text + " · " + bridge.remaining
+                Accessible.name: title + " · " + text + " · " + bridge.remaining
                 tip: qsTr("更改有效期会生成新链接")
                 onClicked: durations.open()
-                contentItem: Column {
-                    spacing: 5
-                    Row {
-                        spacing: 5
-                        Glyph { name: "Clock"; extent: 16; anchors.verticalCenter: parent.verticalCenter }
-                        UiText {
-                            id: durationTitle
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: qsTr("链接有效期"); font.pixelSize: 13; color: Theme.muted
+                contentItem: RowLayout {
+                    spacing: 10
+                    Rectangle {
+                        implicitWidth: 40; implicitHeight: 40; radius: 11; color: Theme.tint
+                        Glyph {
+                            objectName: "durationIcon"
+                            anchors.centerIn: parent
+                            name: duration.permanent ? "Infinity" : "Clock"
+                            extent: 24; tint: Theme.activeIcon
                         }
                     }
-                    Flow {
-                        width: parent.width; spacing: 6
-                        Row {
+                    Column {
+                        id: durationLabels
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                        spacing: 5
+                        UiText {
+                            objectName: "durationStatus"
+                            width: parent.width
+                            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11
+                            text: side.info.running && !duration.permanent ? bridge.remaining : duration.title
+                            font.pixelSize: 13; color: Theme.muted
+                        }
+                        RowLayout {
                             id: durationValue
                             spacing: 3
                             UiText {
+                                Layout.maximumWidth: durationLabels.width - durationValue.spacing - arrow.width
+                                fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11
                                 text: duration.text; color: Theme.accent
                                 font.weight: Font.DemiBold; font.pixelSize: 15
                             }
                             Glyph {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "Chevron"; tint: Theme.activeIcon; extent: 16
+                                id: arrow
+                                name: "Chevron"; tint: Theme.activeIcon
+                                Layout.preferredWidth: 16; Layout.preferredHeight: 16
                             }
-                        }
-                        UiText {
-                            objectName: "durationRemaining"
-                            height: durationValue.height
-                            visible: side.info.running && side.info.minutes > 0
-                            text: bridge.remaining; color: Theme.muted; font.pixelSize: 12
                         }
                     }
                 }

@@ -6,7 +6,7 @@ namespace drop {
 Q_NAMESPACE
 struct Theme;
 enum class Glyph {
-    Plus, Note, Copy, Open, Rotate, Stop, Start, Pause, Help, Close, Clock, Network, Ethernet, Wifi, Cellular,
+    Plus, Note, Copy, Open, Rotate, Stop, Start, Pause, Help, Close, Clock, Infinity, Network, Ethernet, Wifi, Cellular,
     Laptop, Download, Upload, Upgrade, Check, Activity, People, Chevron, File, Link,
     Gear, Back, Sun, Sunset, Moon, Info, Menu, Quit, SelectArea, Trash, Globe, PlayFilled, Nodes, Alert,
     Rectangle, Ellipse, Arrow, Pencil, Mosaic, Text, Emoji, Undo, Redo, Pin, Ocr

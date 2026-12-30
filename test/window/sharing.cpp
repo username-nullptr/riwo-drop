@@ -279,10 +279,11 @@ void exercise()
     check(QTest::qWaitFor([&]{ return ui.link()==beforeUnplug; }),"DHCP address restored");
     c.setDuration(9999*60);
     ui.settle("qml-long-duration");
-    const auto timer = ui.item("durationRemaining");
+    const auto timer = ui.item("durationStatus");
     check(timer->isVisible() && timer->property("text").toString().contains("416 天") &&
+          timer->property("contentWidth").toReal()<=timer->width() && duration->height()==picker.height() &&
           duration->boundingRect().contains(timer->mapRectToItem(duration,timer->boundingRect())),
-          "long countdown fits inside duration picker");
+          "long countdown fits without growing the duration picker");
     ui.menuAction("preferences");
     QTest::qWait(animationWait);
     ui.click("Light");

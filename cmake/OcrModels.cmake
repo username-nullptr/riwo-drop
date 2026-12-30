@@ -1,0 +1,23 @@
+# Same pinned manifest for downloads and the staged-package audit.
+function(ocr_model kind language digest)
+    set(name "${language}_PP-OCRv5_${kind}_mobile.onnx")
+    if(verify_ocr_models)
+        file(SHA256 "${dest}/${name}" actual)
+        if(NOT actual STREQUAL digest)
+            message(FATAL_ERROR "Unexpected PP-OCR checksum for ${name}")
+        endif()
+    else()
+        set(path "${RIWODROP_DETECT_CACHE}/${name}")
+        file(DOWNLOAD "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/${kind}/${name}"
+            "${path}" TLS_VERIFY ON TIMEOUT 180 EXPECTED_HASH SHA256=${digest})
+        set(detect_files ${detect_files} "${path}" PARENT_SCOPE)
+    endif()
+endfunction()
+
+ocr_model(det ch 4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae)
+if(CPACK_RIWODROP_PADDLE)
+    ocr_model(rec ch 5825fc7ebf84ae7a412be049820b4d86d77620f204a041697b0494669b1742c5)
+    ocr_model(rec latin b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a)
+    ocr_model(rec korean cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b)
+    ocr_model(rec eslav 08705d6721849b1347d26187f15a5e362c431963a2a62bfff4feac578c489aab)
+endif()

@@ -556,6 +556,10 @@ void titleMenu()
     ui.checkMenu("networkMenu","address0");
     QTest::keyClick(ui.window,Qt::Key_Escape);
     QTest::qWait(animationWait);
+    const auto durationIcon = ui.item("durationIcon");
+    const auto iconBounds = durationIcon->mapRectToScene(durationIcon->boundingRect());
+    check(durationIcon->property("name")=="Clock" && ui.item("durationStatus")->property("text")=="链接有效期",
+          "idle duration shows a clock and the link lifetime label");
     ui.click("duration");
     ui.checkMenu("durations","minutes15");
     check(ui.item("minutes30Mark")->isVisible() && !ui.item("minutes15Mark")->isVisible(),
@@ -566,7 +570,10 @@ void titleMenu()
     ui.click("minutes0");
     check(c.session()["minutes"]==0,"permanent selection");
     QTest::qWait(animationWait);
-    ui.click("duration");
+    check(durationIcon->property("name")=="Infinity" &&
+          durationIcon->mapRectToScene(durationIcon->boundingRect())==iconBounds,
+          "permanent selection swaps the icon in place");
+    ui.click("durationIcon");
     QTest::qWait(animationWait);
     auto amount = ui.item("durationAmount");
     check(!ui.item("applyDuration")->isEnabled(),"blank duration is invalid");
@@ -574,7 +581,8 @@ void titleMenu()
     ui.click("durationUnit1440");
     ui.settle("qml-custom-duration");
     ui.click("applyDuration");
-    check(c.session()["minutes"]==7*1440 && ui.item("duration")->property("text")=="7 天",
+    check(c.session()["minutes"]==7*1440 && ui.item("duration")->property("text")=="7 天" &&
+          durationIcon->property("name")=="Clock",
           "custom amount times selected unit");
     c.setDuration(75);
     check(ui.item("duration")->property("text")=="75 分钟","custom minutes use exact values");

@@ -116,6 +116,8 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(pro
 
 `ocr` 在引擎不可用时返回 77，CTest 将它标为跳过。`ocr_bundled` 检查 12 种语言、小字号混排和深色多行文字。系统缺少字形时，动态语言样图只检查数字及模型文件。固定样图 [ocr-mixed.pgm](../test/ocr-mixed.pgm) 和 [ocr-ko.pgm](../test/ocr-ko.pgm) 始终验证中英混排和韩文。
 
+Windows 与 Linux x64 可选用[多语言 PP-OCRv5 CPU 原型](ocr-multilingual.md)。Windows 还保留了[检测与 Tesseract 混合方案](ocr-optimization.md)。启用实验版后，`ocr_optimized` 会检查图标列、编号列表和并发识别。多语言版还验证纯数字编号，以及同一张截图中的中英混排和韩文。可用 `RIWODROP_BENCH_REPLAY` 在不同机器上复测同一组像素。
+
 ### 界面截图
 
 下面的命令只为本次测试开启截图。图片保存在测试工作目录，通常是 `build/`。

@@ -69,7 +69,13 @@ add_library(drop_ui STATIC
     src/downloads/downloadscheduler.cpp src/downloads/transferengine.cpp
     src/preview/preview.cpp src/preview/previewrender.cpp src/preview/videoplayback.cpp
     src/ui/art.cpp src/ui/scenery.cpp
-    src/capture/screenshot.cpp src/capture/captureoverlay.cpp src/capture/ocr.cpp)
+    src/capture/screenshot.cpp src/capture/captureoverlay.cpp)
+option(RIWODROP_OCR_PADDLE "Experimental multilingual PP-OCRv5 CPU engine instead of Tesseract" OFF)
+if(RIWODROP_OCR_PADDLE)
+    target_sources(drop_ui PRIVATE src/capture/ocrpaddle.cpp)
+else()
+    target_sources(drop_ui PRIVATE src/capture/ocr.cpp)
+endif()
 set(drop_qml
     src/qml/Main.qml src/qml/Startup.qml
     src/qml/controls/AppButton.qml src/qml/controls/AppComboBox.qml src/qml/controls/AppSwitch.qml
@@ -299,4 +305,7 @@ endif()
 
 if(PROJECT_IS_TOP_LEVEL)
     include(cmake/Packaging.cmake)
+endif()
+if(RIWODROP_OCR_PADDLE AND NOT TARGET ocr_runtime)
+    message(FATAL_ERROR "RIWODROP_OCR_PADDLE requires a Windows or Linux build with RIWODROP_BUNDLE_OCR=ON")
 endif()

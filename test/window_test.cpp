@@ -1,4 +1,7 @@
 #include "window/desktop.h"
+#ifdef RIWODROP_OCR_DETECTION
+#include "capture/textdetector.h"
+#endif
 
 using namespace window_test;
 
@@ -14,11 +17,31 @@ try {
         if (!path.isEmpty()) {
             const QDir fixtures(path);
             const QImage mixed(fixtures.filePath("ocr-mixed.pgm"));
+#ifdef RIWODROP_OCR_DETECTION
+            // Ensure a missing runtime cannot silently pass through Tesseract fallback.
+            const auto regions = drop::detectText(mixed);
+            check(regions && !regions->isEmpty(),"PP-OCR finds mixed text");
+            QImage blank(mixed.size(),QImage::Format_RGB32);
+            blank.fill(Qt::white);
+            const auto empty = drop::recognizeText(blank);
+            check(!empty.isNull() && empty.isEmpty(),"blank detection is not an OCR failure");
+#endif
             check(!mixed.isNull() && drop::recognizeText(mixed)=="截图测试 Hello 12345",
                   "mixed OCR preserves simplified Chinese and Latin text");
             const QImage korean(fixtures.filePath("ocr-ko.pgm"));
             check(!korean.isNull() && drop::recognizeText(korean)=="한국어 12345",
                   "Korean OCR reads Hangul independently of system fonts");
+#ifdef RIWODROP_OCR_PADDLE
+            QImage bilingual(qMax(mixed.width(),korean.width()),mixed.height()+korean.height(),QImage::Format_RGB32);
+            bilingual.fill(Qt::white);
+            QPainter page(&bilingual);
+            page.drawImage(0,0,mixed);
+            page.drawImage(0,mixed.height(),korean);
+            page.end();
+            const auto both = drop::recognizeText(bilingual).remove(' ');
+            check(both.contains("截图测试Hello12345") && both.contains("한국어12345"),
+                  "different lines in one screenshot can use different recognition models");
+#endif
         }
         const QMap<QString,QString> samples{
             {"zh_CN","截图测试"}, {"zh_TW","圖片測試"}, {"en","Hello World"}, {"de","Guten Morgen"},
@@ -49,9 +72,15 @@ try {
             const bool hasGlyphs = std::all_of(phrase.cbegin(),phrase.cend(),
                 [&](QChar ch) { return metrics.inFont(ch); });
             passed &= text.contains("12345") && (!hasGlyphs || text.contains(phrase));
+#ifndef RIWODROP_OCR_PADDLE
             passed &= QFileInfo::exists(QCoreApplication::applicationDirPath()+
                                         "/ocr/tessdata/"+lang.model+".traineddata");
+#endif
         }
+#ifdef RIWODROP_OCR_PADDLE
+        for (const auto& name : QStringList{"ch","latin","korean","eslav"})
+            passed &= QFileInfo::exists(QCoreApplication::applicationDirPath()+"/ocr/"+name+"_PP-OCRv5_rec_mobile.onnx");
+#endif
         check(passed,"all bundled OCR models read a local image");
         QImage line(320,40,QImage::Format_RGB32);
         line.fill(Qt::white);

@@ -130,6 +130,16 @@ QIcon icon(Glyph glyph, QColor color)
         break;
     case Clock:
         p.drawEllipse(3,3,18,18); line({{12,7},{12,12},{15,14}}); break;
+    case Infinity: {
+        QPainterPath loop;
+        loop.moveTo(6,17);
+        loop.cubicTo(10,17,14,7,18,7);
+        loop.cubicTo(24,7,24,17,18,17);
+        loop.cubicTo(14,17,10,7,6,7);
+        loop.cubicTo(0,7,0,17,6,17);
+        p.drawPath(loop);
+        break;
+    }
     case Network:
         p.drawRoundedRect(9,2,6,6,1.5,1.5);
         p.drawRoundedRect(2,15,6,6,1.5,1.5);
