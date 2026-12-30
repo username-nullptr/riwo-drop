@@ -72,7 +72,7 @@ cmake -S . -B build "-DRIWODROP_WEBP_PLUGIN=$PWD/build-webp/qwebp.dll"
 
 Windows 和 Linux 原生构建在每次封包前运行 [CheckRuntime.cmake](../cmake/CheckRuntime.cmake)。子进程清除开发环境中的搜索路径覆盖，使用软件渲染。Windows 还会分别检查默认、FFmpeg 和 Windows 原生媒体后端。单次检查超过 30 秒或退出码非零会中止打包。交叉编译和 macOS 不执行这一步。
 
-封包检查会传入源码目录，逐字节比对内嵌的 `receive.html`、`browser-share.js` 和 `structured-preview.js`。手动复查时可运行 `RiwoDrop --check-runtime <项目根目录>/src`。省略目录时只检查运行环境。
+封包检查会传入源码目录，逐字节比对内嵌的 `receive.html` 和 [receiverFiles()](../src/receiverpage.cpp) 列出的所有网页脚本。手动复查时可运行 `RiwoDrop --check-runtime <项目根目录>/src`。省略目录时只检查运行环境。
 
 对实际分发包再做一次解压验证。使用没有配置 Qt SDK 的终端。[程序入口](../src/main.cpp)收到 `--check-runtime` 后使用临时配置，离屏加载界面。
 

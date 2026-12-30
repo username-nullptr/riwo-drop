@@ -10,11 +10,14 @@ Riwo Drop 的桌面进程兼任文件服务和网页服务器。手机扫码加�
 | --- | --- |
 | 启动、转交文件到已有窗口、托盘 | [main.cpp](../src/main.cpp) → [instance.cpp](../src/instance.cpp)、[traymenu.cpp](../src/traymenu.cpp) |
 | 用户操作、设置、列表合并 | [Main.qml](../src/qml/Main.qml) → [controller.cpp](../src/controller.cpp) |
-| 发布、读取、撤销、过期 | [relay.h](../src/relay.h) 定义状态，[relay.cpp](../src/relay.cpp) 管理服务和原文件 |
+| 发布、读取、撤销、过期 | [relay.cpp](../src/relay.cpp) 管理会话和 HTTP 请求，[filescan.cpp](../src/filescan.cpp) 检查原文件 |
+| 文件清单、访问节点、网页归属 | [filemetadata.cpp](../src/filemetadata.cpp)、[readertracker.cpp](../src/readertracker.cpp)、[webshares.h](../src/webshares.h) |
 | 发现设备、拉取清单 | [nearby.cpp](../src/nearby.cpp) → [nearbycatalog.cpp](../src/nearbycatalog.cpp) |
-| 下载、续传、本地记录 | [remote.h](../src/remote.h) → [downloads.cpp](../src/downloads.cpp) |
+| 下载调度和传输 | [downloads.cpp](../src/downloads.cpp) → [downloadscheduler.cpp](../src/downloadscheduler.cpp) → [transferengine.cpp](../src/transferengine.cpp) |
+| 本地副本、监听与配置 | [downloadhistory.cpp](../src/downloadhistory.cpp)、[downloadrecord.cpp](../src/downloadrecord.cpp) |
 | 桌面预览 | [PreviewSheet.qml](../src/qml/PreviewSheet.qml) → [preview.cpp](../src/preview.cpp)、[previewrender.cpp](../src/previewrender.cpp)、[videoplayback.cpp](../src/videoplayback.cpp) |
-| 浏览器发布和接收 | [receive.html](../src/receive.html)、[browser-share.js](../src/browser-share.js) |
+| 浏览器发布和接收 | [receive.html](../src/receive.html)、[browser-share.js](../src/browser-share.js)、[browser-upload.js](../src/browser-upload.js)、[browser-download.js](../src/browser-download.js) |
+| 网页预览、渲染和多选 | [browser-preview.js](../src/browser-preview.js)、[browser-formats.js](../src/browser-formats.js)、[browser-selection.js](../src/browser-selection.js) |
 | 证书、代理、带宽 | [tls.cpp](../src/tls.cpp)、[network.cpp](../src/network.cpp) |
 | 检查和安装更新 | [updates.cpp](../src/updates.cpp) → [updater.cpp](../src/updater.cpp)、[updatefiles.cpp](../src/updatefiles.cpp) |
 
@@ -110,6 +113,12 @@ flowchart LR
 - 长文本先读取首段，再预读相邻段。表格解析和代码着色规则由两端共用的 [structured-preview.js](../src/structured-preview.js) 提供。桌面编辑器提交时重新检查磁盘版本，使用 `QSaveFile` 写回。
 - 标记文档按静态内容渲染。桌面端在后台绘制可见区域，网页端使用 Worker 和沙箱页面。复杂内容可退回纯文本。
 - PDF 按页渲染，渐进式 JPEG 可先显示低清画面。音视频按需读取。Windows 上可用的 D3D11 设备支持共享视频纹理，其他情况使用通用帧传递路径。
+
+## 数据字段的边界
+
+同一份文件的公开清单由 `manifestFile()` 生成，调用方再补充主机、归属和访问地址。接收端仍由 `parseManifest()` 校验外部输入。桌面列表使用 `displayFile()`，路径、缩略图和任务进度只在需要它们的视图添加。
+
+下载完成后，`DownloadHistory` 根据本地文件创建 `DownloadRecord`，同时管理监听和后台检查。`settings()` 只写入需要保留的字段，`restore()` 兼容旧记录。便签摘录在恢复时从本地副本读取。增加文件属性时，分别检查公开清单、接收端校验、界面字段和重启恢复。
 
 ## 本地数据
 

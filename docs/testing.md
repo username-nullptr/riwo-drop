@@ -20,7 +20,7 @@ ctest --test-dir build -C Release --rerun-failed -j 1 --output-on-failure
 
 ## 按改动选择测试
 
-完整注册条件见 [CMakeLists.txt](../CMakeLists.txt)。桌面窗口测试大多由 [window_test.cpp](../test/window_test.cpp) 按启动参数区分。
+完整注册条件见 [CMakeLists.txt](../CMakeLists.txt)。桌面窗口测试大多由 [window_test.cpp](../test/window_test.cpp) 按启动参数分发到 [各业务测试文件](../test/window/)，共享的窗口夹具在 [desktop.h](../test/window/desktop.h)。网页测试使用 [统一入口](../test/receive_test.mjs)，也可单独运行某一组，如 `node --test test/receive/transfers.mjs`。
 
 | 改动 | CTest 名称 | 重点检查 |
 | --- | --- | --- |

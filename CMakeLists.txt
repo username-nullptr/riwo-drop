@@ -182,7 +182,12 @@ if(RIWODROP_TESTS)
     target_link_libraries(instance_test PRIVATE drop_ui Qt6::Test)
     add_test(NAME instance COMMAND instance_test)
     set_tests_properties(instance PROPERTIES TIMEOUT 45)
-    add_executable(window_test test/window_test.cpp)
+    add_executable(window_test test/window_test.cpp
+        test/window/shell.cpp test/window/lists.cpp test/window/appearance.cpp
+        test/window/sharing.cpp test/window/preferences.cpp test/window/downloads.cpp
+        test/window/capture.cpp test/window/preview.cpp test/window/formats.cpp
+        test/window/video.cpp test/window/transfers.cpp)
+    target_precompile_headers(window_test PRIVATE test/window/desktop.h)
     target_link_libraries(window_test PRIVATE drop_ui Qt6::Test Qt6::Widgets Qt6::Multimedia)
     add_test(NAME desktop COMMAND window_test -platform offscreen)
     add_test(NAME window_motion COMMAND window_test -platform offscreen --motion)

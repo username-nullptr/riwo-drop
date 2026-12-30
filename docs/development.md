@@ -96,7 +96,7 @@ ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error
 
 ## 修改界面与翻译
 
-桌面入口为 [Main.qml](../src/qml/Main.qml)。新增 QML 文件后更新 `drop_qml` 资源清单。新增 Qt 模块时，同时检查构建依赖和打包清单。网页入口为 [receive.html](../src/receive.html)，修改后可先用 `node --test test/receive_test.mjs` 验证脚本，再重新编译应用以更新内嵌页面。
+桌面入口为 [Main.qml](../src/qml/Main.qml)。新增 QML 文件后更新 `drop_qml` 资源清单。新增 Qt 模块时，同时检查构建依赖和打包清单。网页入口为 [receive.html](../src/receive.html)。页面通过同名注释位置内嵌脚本，以便手机离线加载。新增脚本时同步更新页面、[receiverFiles()](../src/receiverpage.cpp) 和 CMake 的 `receiver` 资源清单。修改后可先用 `node --test test/receive_test.mjs` 验证脚本，再重新编译应用以更新内嵌页面。
 
 简体中文是源语言。QML 使用 `qsTr()`，C++ 使用 Qt 翻译接口。更新文案后执行 `cmake --build build --target update_translations`，用 Qt Linguist 编辑 [TS 文件](../translations/)，重新构建后切换语言检查布局。
 
