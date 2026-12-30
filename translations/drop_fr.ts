@@ -379,6 +379,10 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
 <context>
     <name>Hero</name>
     <message>
+        <source>松开即可添加文件</source>
+        <translation>Déposez pour ajouter des fichiers</translation>
+    </message>
+    <message>
         <source>选择文件</source>
         <translation>Choisir les fichiers</translation>
     </message>

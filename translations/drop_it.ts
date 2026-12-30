@@ -379,6 +379,10 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
 <context>
     <name>Hero</name>
     <message>
+        <source>松开即可添加文件</source>
+        <translation>Rilascia per aggiungere file</translation>
+    </message>
+    <message>
         <source>选择文件</source>
         <translation>Scegli file</translation>
     </message>

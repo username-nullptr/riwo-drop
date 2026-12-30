@@ -379,6 +379,10 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
 <context>
     <name>Hero</name>
     <message>
+        <source>松开即可添加文件</source>
+        <translation>Suelta para añadir archivos</translation>
+    </message>
+    <message>
         <source>选择文件</source>
         <translation>Elegir archivos</translation>
     </message>

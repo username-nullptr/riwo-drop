@@ -379,6 +379,10 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
 <context>
     <name>Hero</name>
     <message>
+        <source>松开即可添加文件</source>
+        <translation>Solte para adicionar arquivos</translation>
+    </message>
+    <message>
         <source>选择文件</source>
         <translation>Escolher arquivos</translation>
     </message>

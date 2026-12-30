@@ -262,6 +262,24 @@ QPixmap logo(int size, const Theme* theme)
     return pix;
 }
 
+// Separate from the landscape so a drag can lift the plane without repainting the sky.
+static QPixmap paperPlane(const Theme& t)
+{
+    auto result = surface(64,40);
+    QPainter p(&result);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(t.brand.darker(158));
+    p.drawPolygon(QPolygon{{22,23},{64,1},{27,39}});
+    p.setBrush(t.focus.lighter(125));
+    p.drawPolygon(QPolygon{{27,39},{32,23},{64,1}});
+    p.setBrush(Qt::white);
+    p.drawPolygon(QPolygon{{0,14},{64,1},{22,23}});
+    p.setBrush(gradient({34,37},{57,5},t.brand,t.focus.lighter(150)));
+    p.drawPolygon(QPolygon{{29,25},{64,1},{49,39}});
+    return result;
+}
+
 static QPixmap emptyBox(bool inbox, const Theme& t)
 {
     auto result = surface(144,96);
@@ -386,6 +404,7 @@ QImage Artwork::requestImage(const QString& id,QSize* size,const QSize& requeste
     QPixmap result;
     if (const auto t = findTheme(arg)) {
         if (type=="logo") result = logo(64,t);
+        else if (type=="plane") result = paperPlane(*t);
         else if (type=="pin-shadow") {
             const int inset = id.section('/',2,2).toInt();
             if (inset<1 || inset>128) return {};

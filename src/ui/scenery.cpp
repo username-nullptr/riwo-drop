@@ -8,6 +8,13 @@ namespace {
 // A 500 x 210 postcard. Keep landmarks on the right so they also fit the drop area.
 using enum Motif;
 
+void star(QPainter& p, int x, int y, bool sparkle)
+{
+    p.drawEllipse(QPointF(x,y),1.55,1.55);
+    if (sparkle) p.drawPolygon(QPolygon{{x-7,y},{x-1,y-1},{x,y-8},{x+1,y-1},
+                                        {x+7,y},{x+1,y+1},{x,y+8},{x-1,y+1}});
+}
+
 void sky(QPainter& p, const Theme& t, bool banner)
 {
     QLinearGradient backdrop(0,0,0,155);
@@ -39,9 +46,7 @@ void sky(QPainter& p, const Theme& t, bool banner)
         for (int i=0; i<80; ++i) {
             const int x=(137*i+47)%500, y=(i*i*13+i*7)%127;
             p.setBrush(QColor(255,253,232,120+(i*23)%135));
-            p.drawEllipse(QPointF(x,y),1.55,1.55);
-            if (i%9==3) p.drawPolygon(QPolygon{{x-7,y},{x-1,y-1},{x,y-8},{x+1,y-1},
-                                              {x+7,y},{x+1,y+1},{x,y+8},{x-1,y+1}});
+            star(p,x,y,i%9==3);
         }
     }
 
@@ -332,27 +337,51 @@ void water(QPainter& p, const Theme& t)
     hill(p,c[3],167,247,227,176);
 }
 
-void plane(QPainter& p, const Theme& t)
+// Extend the night sky through the gap between the actions and the postcard.
+// Only the ribbons and distant ridges stretch. Stars keep their original size.
+void extendSky(QPainter& p, const Theme& t, qreal freeWidth)
 {
-    p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(t.focus,3,Qt::DashLine,Qt::RoundCap));
-    QPainterPath path;
-    path.moveTo(-215,198);
-    path.cubicTo(-126,136,30,168,-4,119);
-    path.cubicTo(-24,94,-72,181,54,95);
-    p.drawPath(path);
-    p.setPen(Qt::NoPen);
-    p.setBrush(t.brand.darker(158));
-    p.drawPolygon(QPolygon{{42,80},{142,28},{54,119}});
-    p.setBrush(t.focus.lighter(125));
-    p.drawPolygon(QPolygon{{54,119},{66,82},{142,28}});
-    p.setBrush(Qt::white);
-    p.drawPolygon(QPolygon{{-10,60},{142,28},{42,80}});
-    QLinearGradient wing(70,115,125,37);
-    wing.setColorAt(0,t.brand);
-    wing.setColorAt(1,t.focus.lighter(150));
-    p.setBrush(wing);
-    p.drawPolygon(QPolygon{{59,85},{142,28},{107,119}});
+    if (!t.dark() || freeWidth<=500) return;
+    p.translate(500-freeWidth,0);
+    const qreal span = freeWidth-340;
+    const qreal fade = qMin(1.,(freeWidth-500)/200.);
+    if (t.motif==Forest) {
+        p.save();
+        p.scale(span/700.,1);
+        auto wash = [](QColor color) {
+            QLinearGradient g(0,0,700,0);
+            auto clear = color;
+            clear.setAlpha(0);
+            g.setColorAt(0,clear);
+            g.setColorAt(.55,color);
+            g.setColorAt(1,clear);
+            return g;
+        };
+        QPainterPath ribbon;
+        ribbon.moveTo(0,132);
+        ribbon.cubicTo(208,96,294,-48,532,8);
+        ribbon.quadTo(619,24,700,-6);
+        ribbon.cubicTo(515,106,436,-92,180,86);
+        p.setOpacity(.23*fade);
+        p.fillPath(ribbon,wash(t.focus));
+        p.setOpacity(.12*fade);
+        p.fillPath(ribbon.translated(0,32),wash(t.focus));
+        p.setOpacity(.31*fade);
+        p.setBrush(wash(t.layers[0]));
+        p.drawPolygon(QPolygon{{0,210},{110,187},{184,190},{270,161},{321,177},{381,160},
+                               {420,167},{500,119},{532,130},{613,82},{700,146},{700,210}});
+        p.setBrush(wash(t.layers[3]));
+        p.setOpacity(.58*fade);
+        p.drawPolygon(QPolygon{{89,210},{338,185},{402,196},{498,151},{535,162},
+                               {600,132},{644,147},{700,115},{700,210}});
+        p.restore();
+    }
+    p.setBrush(t.ink);
+    for (int i=0; i<span/60; ++i) {
+        const int x=45+i*54, y=12+(i*37)%78;
+        p.setOpacity(fade*(.36+(i%4)*.12));
+        star(p,x,y,i%5==2);
+    }
 }
 } // namespace
 
@@ -385,6 +414,7 @@ void drawLandscape(QPainter& p, const QRectF& bounds, const Theme& t, int banner
         p.translate(44*compact,0);
     }
     p.save();
+    if (banner) p.setClipRect(0,0,500,210,Qt::IntersectClip);
     sky(p,t,banner);
     switch (t.motif) {
     case Alps: case Temple: case Observatory: case Forest:
@@ -403,14 +433,7 @@ void drawLandscape(QPainter& p, const QRectF& bounds, const Theme& t, int banner
         clear.setAlpha(0);
         mist.setColorAt(1,clear);
         p.fillRect(0,0,500,210,mist);
-        // Fade the plane out as translated actions use up the available sky.
-        if (freeWidth>350) {
-            p.setOpacity(qMin(1.,(freeWidth-350)/50.));
-            p.translate(qMax(60.,535-freeWidth),14);
-            const auto factor = qMin(1.,(freeWidth-310)/150.);
-            p.scale(factor,factor);
-            plane(p,t);
-        }
+        extendSky(p,t,freeWidth);
     }
     p.restore();
 }

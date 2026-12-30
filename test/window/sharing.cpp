@@ -145,8 +145,6 @@ void exercise()
     ui.click("back");
     ui.window->resize(1596,738);
     ui.settle("qml-light");
-    ui.window->resize(916,654);
-    QTest::qWait(60);
 
     QTemporaryDir tmp;
     QFile file(tmp.filePath("旅行清单.txt"));
@@ -154,12 +152,45 @@ void exercise()
     file.close();
     QMimeData mime;
     mime.setUrls({QUrl::fromLocalFile(file.fileName())});
+    ui.window->resize(1180,800);
+    c.setTheme("Aurora");
+    QTest::qWait(animationWait);
+    auto plane = ui.item("paperPlane");
+    auto hint = ui.item("dropHint");
+    auto banner = ui.item("banner");
+    auto bannerImage = [&] {
+        const auto frame = ui.window->grabWindow();
+        const qreal scale = qreal(frame.width())/ui.window->width();
+        const auto area = banner->mapRectToScene(banner->boundingRect());
+        return frame.copy(QRectF(area.topLeft()*scale,area.size()*scale).toAlignedRect());
+    };
+    const auto rest = plane->position();
+    if (shots) check(bannerImage().save("qml-flight.png"),"idle banner snapshot");
+    QDragEnterEvent hover({240,170},Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
+    QGuiApplication::sendEvent(ui.window,&hover);
+    check(QTest::qWaitFor([&] { return hint->opacity()==1 && plane->y()<rest.y(); },600),
+          "drag lifts the plane and reveals the drop hint");
+    const auto dragging = bannerImage();
+    if (shots) check(dragging.save("qml-flight-drag.png"),"drag banner snapshot");
+    check(QTest::qWaitFor([&] { return bannerImage()!=dragging; },500),"flight path moves during drag");
+    QDragLeaveEvent leave;
+    QGuiApplication::sendEvent(ui.window,&leave);
+    check(QTest::qWaitFor([&] { return hint->opacity()==0 && plane->position()==rest; },600) &&
+          c.shared().isEmpty(),"leaving restores the idle banner without adding a file");
+
+    c.setTheme("Light");
+    ui.window->resize(916,654);
+    ui.settle("qml-flight-compact");
+    const auto compactRest = plane->position();
     QDragEnterEvent enter({240,170},Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
     QGuiApplication::sendEvent(ui.window,&enter);
-    check(enter.isAccepted(),"drag enter");
+    check(enter.isAccepted() && QTest::qWaitFor([&] { return plane->y()<compactRest.y(); },500) &&
+          (!hint->isVisible() || (hint->x()>0 && hint->x()+hint->width()<plane->x())),
+          "compact drag keeps the actions clear of the hint");
     QDropEvent drop({240,170},Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
     QGuiApplication::sendEvent(ui.window,&drop);
     check(drop.isAccepted(),"drop");
+    check(QTest::qWaitFor([&] { return plane->position()==compactRest; },600),"drop restores the plane");
     check(QTest::qWaitFor([&] {return c.shared().size()==1;}),"shared file");
     ui.click("note");
     ui.settle("qml-note");

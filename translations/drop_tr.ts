@@ -379,6 +379,10 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
 <context>
     <name>Hero</name>
     <message>
+        <source>松开即可添加文件</source>
+        <translation>Dosya eklemek için bırakın</translation>
+    </message>
+    <message>
         <source>选择文件</source>
         <translation>Dosya seç</translation>
     </message>

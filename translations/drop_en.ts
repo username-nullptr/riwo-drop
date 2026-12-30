@@ -378,6 +378,10 @@
 <context>
     <name>Hero</name>
     <message>
+        <source>松开即可添加文件</source>
+        <translation>Drop to add files</translation>
+    </message>
+    <message>
         <source>选择文件</source>
         <translation>Choose files</translation>
     </message>

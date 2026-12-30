@@ -379,6 +379,10 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
 <context>
     <name>Hero</name>
     <message>
+        <source>松开即可添加文件</source>
+        <translation>Zum Hinzufügen loslassen</translation>
+    </message>
+    <message>
         <source>选择文件</source>
         <translation>Dateien wählen</translation>
     </message>
