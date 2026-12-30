@@ -16,6 +16,14 @@
 
 预览和打包还需要 Qt PDF、SVG、Image Formats、Quick Basic、Layouts、Dialogs、Effects、Shapes、Multimedia 和平台插件。完整部署清单见 [QtRuntime.cmake](../cmake/QtRuntime.cmake)。示例的 Qt 路径使用 6.5.2，请换成本机 SDK。
 
+### 离线文字识别
+
+Windows 和 Linux 默认构建独立的 Tesseract 和 Leptonica，首次构建会从 GitHub 获取固定版本的源代码和 12 个语言模型，并校验 SHA-256。后续构建复用 `build/ocr-cache`。离线构建可预先复制此目录，用 `-DRIWODROP_OCR_CACHE=<缓存目录>` 指定路径。所需文件名和校验值见 [Ocr.cmake](../cmake/Ocr.cmake) 和 [OcrData.cmake](../cmake/OcrData.cmake)。
+
+开发时可以用 `-DRIWODROP_BUNDLE_OCR=OFF` 跳过内置引擎构建。此时「提取文字」使用 PATH 中的 Tesseract，识别范围取决于本机安装的语言数据。
+
+应用支持的语言与模型代码在 [languages.h](../src/languages.h) 中维护。新增语言时，同步更新模型校验表、许可说明和 `ocr_bundled` 样图。仓库中的 `vendor/LatinLight.traineddata` 源自 [tessdata_fast 4.1.0 的拉丁字母模型](https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/script/Latin.traineddata)，保留重音字符识别能力。复现时在空目录用 `combine_tessdata -u Latin.traineddata LatinLight.` 解包，移出 `LatinLight.lstm-word-dawg`，再用 `combine_tessdata LatinLight.` 重组。
+
 ## 选择 Riwo 依赖
 
 按手头已有的文件选择一种方式。下面的平台命令默认使用安装好的 SDK。
@@ -93,6 +101,10 @@ ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error
 简体中文是源语言。QML 使用 `qsTr()`，C++ 使用 Qt 翻译接口。更新文案后执行 `cmake --build build --target update_translations`，用 Qt Linguist 编辑 [TS 文件](../translations/)，重新构建后切换语言检查布局。
 
 ### 界面交互规则
+
+**除特殊情况外，桌面 UI 统一使用 QML 描述。** 窗口内容、布局、按钮、下拉框、弹窗、主题和过渡动画都放在 QML 中。C++ 负责数据、业务逻辑、系统接口和像素绘制。需要系统原生对话框、平台专用能力或自定义高性能绘制时，可以使用原生接口，并在实现处说明原因。
+
+截图工具栏、文字编辑和识别面板见 [Capture.qml](../src/qml/Capture.qml)，钉图交互见 [PinnedPicture.qml](../src/qml/PinnedPicture.qml)。[CaptureOverlay](../src/captureoverlay.cpp) 负责抓图后的选区计算、标注绘制与导出。新下拉框复用 [AppComboBox](../src/qml/AppComboBox.qml)，设置页语言和截图字号使用同一组件。
 
 - **按钮**优先复用 [AppButton](../src/qml/AppButton.qml) 和 [AppSwitch](../src/qml/AppSwitch.qml)。自定义控件在根节点使用 `Theme.ButtonCursor {}`。整块点击区域随启用状态切换光标。纯图标按钮提供提示和可访问名称。
 - **共享保护**按钮在文案前放圆形感叹号。蓝色 `notice` 用于打开或下载新版本，橙色 `warning` 用于确认分享、重新加载或中断访问，红色 `danger` 用于强制保存、覆盖、丢弃草稿和删除副本。多次确认按实际后果保留最高风险级别。取消、自动编号和访问节点计数仍用常规样式。

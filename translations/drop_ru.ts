@@ -370,21 +370,13 @@
         <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
         <translation>Приложение на компьютере и каждая вкладка браузера считаются отдельными узлами. Порты одного узла объединяются.</translation>
     </message>
+    <message>
+        <source>复制图片</source>
+        <translation>Копировать изображение</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
-    <message>
-        <source>网络恢复后，对方即可下载</source>
-        <translation>После подключения файлы можно будет скачать</translation>
-    </message>
-    <message>
-        <source>拖放文件到这里</source>
-        <translation>Перетащите файлы</translation>
-    </message>
-    <message>
-        <source>添加后，对方即可通过链接下载</source>
-        <translation>Файлы можно скачать по ссылке</translation>
-    </message>
     <message>
         <source>选择文件</source>
         <translation>Выбрать файлы</translation>
@@ -394,12 +386,8 @@
         <translation>Заметка</translation>
     </message>
     <message>
-        <source>开启局域网分享后，对方即可下载</source>
-        <translation>Для скачивания включите доступ по локальной сети</translation>
-    </message>
-    <message>
-        <source>其他 App 仍可下载文件</source>
-        <translation>В других приложениях доступно скачивание</translation>
+        <source>截图</source>
+        <translation>Снимок экрана</translation>
     </message>
 </context>
 <context>
@@ -559,6 +547,14 @@
     <message>
         <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
         <translation>Обновление установится при выходе. Затем запустите Riwo Drop вручную.</translation>
+    </message>
+    <message>
+        <source>截图已复制到剪贴板</source>
+        <translation>Снимок скопирован в буфер обмена</translation>
+    </message>
+    <message>
+        <source>无法截图，请检查屏幕录制权限。</source>
+        <translation>Не удалось сделать снимок. Проверьте разрешение на запись экрана.</translation>
     </message>
 </context>
 <context>
@@ -742,6 +738,10 @@
     <message>
         <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
         <translation>Сохранение прервёт доступ активных узлов (%1). Продолжить?</translation>
+    </message>
+    <message>
+        <source>标注</source>
+        <translation>Добавить пометки</translation>
     </message>
 </context>
 <context>
@@ -1044,6 +1044,42 @@
     <message>
         <source>更改目录</source>
         <translation>Изменить папку</translation>
+    </message>
+    <message>
+        <source>文件预览时优先显示渲染结果</source>
+        <translation>При предпросмотре файлов предпочитать готовый вид</translation>
+    </message>
+    <message>
+        <source>适用于可在纯文本和渲染视图间切换的文件。手动切换后，退出应用前会记住每个文件的选择。</source>
+        <translation>Для файлов, которые можно просматривать как текст или в готовом виде. После переключения выбранный режим запоминается для каждого файла до выхода из приложения.</translation>
+    </message>
+    <message>
+        <source>截图快捷键</source>
+        <translation>Сочетание клавиш для снимка экрана</translation>
+    </message>
+    <message>
+        <source>按 Ctrl 或 Alt 加字母、数字或 F1–F12，可加 Shift。Esc 取消。</source>
+        <translation>Ctrl или Alt с буквой, цифрой или F1–F12. Можно добавить Shift. Esc для отмены.</translation>
+    </message>
+    <message>
+        <source>快捷键已被占用，请换一个组合。</source>
+        <translation>Сочетание уже занято. Выберите другое.</translation>
+    </message>
+    <message>
+        <source>按下组合键</source>
+        <translation>Нажмите сочетание</translation>
+    </message>
+    <message>
+        <source>恢复默认</source>
+        <translation>Сбросить</translation>
+    </message>
+    <message>
+        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <translation>Глобально. Выделите область для пометок, копирования или публикации.</translation>
+    </message>
+    <message>
+        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <translation>В приложении. Выделите область для пометок, копирования или публикации.</translation>
     </message>
 </context>
 <context>
@@ -1587,6 +1623,137 @@
     <message>
         <source>无法读取或复制文本</source>
         <translation>Не удалось прочитать или скопировать текст</translation>
+    </message>
+    <message>
+        <source>无法读取或复制图片</source>
+        <translation>Не удалось прочитать или скопировать изображение</translation>
+    </message>
+    <message>
+        <source>图片已复制</source>
+        <translation>Изображение скопировано</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Screenshot</name>
+    <message>
+        <source>截图</source>
+        <translation>Снимок экрана</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Сохранить как</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查目标路径。</source>
+        <translation>Не удалось сохранить. Проверьте путь назначения.</translation>
+    </message>
+    <message>
+        <source>拖动移动，滚轮缩放，右键查看更多操作，双击关闭</source>
+        <translation>Перетаскивайте для перемещения, используйте колесо для масштаба, правый щелчок для меню и двойной щелчок для закрытия.</translation>
+    </message>
+    <message>
+        <source>复制图片</source>
+        <translation>Копировать изображение</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>矩形</source>
+        <translation>Прямоугольник</translation>
+    </message>
+    <message>
+        <source>椭圆</source>
+        <translation>Эллипс</translation>
+    </message>
+    <message>
+        <source>箭头</source>
+        <translation>Стрелка</translation>
+    </message>
+    <message>
+        <source>画笔</source>
+        <translation>Карандаш</translation>
+    </message>
+    <message>
+        <source>马赛克</source>
+        <translation>Мозаика</translation>
+    </message>
+    <message>
+        <source>文字</source>
+        <translation>Текст</translation>
+    </message>
+    <message>
+        <source>表情</source>
+        <translation>Эмодзи</translation>
+    </message>
+    <message>
+        <source>撤销</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>重做</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>提取文字</source>
+        <translation>Извлечь текст</translation>
+    </message>
+    <message>
+        <source>钉在屏幕上</source>
+        <translation>Закрепить на экране</translation>
+    </message>
+    <message>
+        <source>添加至分享</source>
+        <translation>В общий доступ</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>完成并复制</source>
+        <translation>Завершить и скопировать</translation>
+    </message>
+    <message>
+        <source>大小</source>
+        <translation>Размер</translation>
+    </message>
+    <message>
+        <source>拖选区域，按 Esc 或右键取消</source>
+        <translation>Выделите область мышью. Esc или правая кнопка мыши для отмены.</translation>
+    </message>
+    <message>
+        <source>正在识别文字…</source>
+        <translation>Распознавание текста…</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>Копировать всё</translation>
+    </message>
+    <message>
+        <source>未识别到文字</source>
+        <translation>Текст не найден</translation>
+    </message>
+    <message>
+        <source>完成标注</source>
+        <translation>Применить пометки</translation>
+    </message>
+    <message>
+        <source>识别失败，请检查 OCR 组件和语言文件。</source>
+        <translation>Не удалось распознать текст. Проверьте компоненты OCR и языковые файлы.</translation>
+    </message>
+    <message>
+        <source>描边</source>
+        <translation>Обводка</translation>
+    </message>
+    <message>
+        <source>无描边</source>
+        <translation>Без обводки</translation>
+    </message>
+    <message>
+        <source>字号</source>
+        <translation>Размер шрифта</translation>
     </message>
 </context>
 </TS>

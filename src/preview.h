@@ -54,8 +54,14 @@ public:
     Q_INVOKABLE void showPdfPage(int index);
     Q_INVOKABLE bool singleEditor() const { return text.size()<=128*1024 && boundaries.size()<=6; }
     Q_INVOKABLE void copyAll();
+    Q_INVOKABLE void copyImageNote() { if (!image.isNull() && !active) copyImage(image); }
+    Q_INVOKABLE void annotate() { if (!image.isNull() && !active) Q_EMIT annotateRequested(image); }
+    Q_INVOKABLE void saveImage(const QString& id, const QString& sha, const QString& expected, bool reload);
+    void applyAnnotation(QImage picture);
     Q_INVOKABLE void clear();
 Q_SIGNALS:
+    void annotateRequested(const QImage& picture);
+    void imageEdited();
     void ready(QString kind, int pages);
     void readProgress(int percent);
     void readingSectionChanged();
@@ -69,6 +75,7 @@ Q_SIGNALS:
 private:
     enum class Action { View, Edit, Copy };
     void read(const QString& key, const QString& savedPath, Action action);
+    void copyImage(const QImage& picture);
     Controller& controller;
     QThread* active = nullptr;
     QThread* copying = nullptr;

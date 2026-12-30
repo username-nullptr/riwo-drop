@@ -427,6 +427,19 @@ test('external notes have a read-only preview, full copy and download without Sa
   assert.ok(!preview.open);
 });
 
+test('image notes copy PNG bytes from the list when the browser supports images',async () => {
+  let copied;
+  const page = receiver(1,{clipboard:{write:async ([item])=>{ copied=await item['image/png']; }}});
+  page.ClipboardItem = class { constructor(data) { Object.assign(this,data); } };
+  const png = Buffer.from('89504e470d0a1a0a','hex');
+  page.files = [{...file,name:'截图.png',size:png.length,imageFile:true,imageNote:true}];
+  await settle();
+  page.fetch = async (_,options) => servePreview(png,options);
+  await page.elements.files.children[0].children[1].onclick();
+  assert.equal(copied.type,'image/png');
+  assert.deepEqual(Buffer.from(await copied.arrayBuffer()),png);
+});
+
 test('copy text from a list with one click and never open a preview',async () => {
   let copied;
   const page = receiver(1,{clipboard:{writeText:async value=>{copied=value;}}});

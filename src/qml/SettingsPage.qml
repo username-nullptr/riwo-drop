@@ -8,6 +8,7 @@ Rectangle {
     color: Theme.base
     objectName: "settingsPage"
     required property bool trayAvailable
+    property alias recordingShortcut: shortcutButton.recording
     readonly property bool compactStyle: height < 622
     signal back()
     signal updatesRequested()
@@ -21,16 +22,15 @@ Rectangle {
         id: group
         required property string title
         property string hint: ""
-        property bool compact: false
         default property alias content: body.data
         Layout.fillWidth: true
-        implicitHeight: body.implicitHeight + (compact ? 28 : 44)
+        implicitHeight: body.implicitHeight + 44
         ColumnLayout {
             id: body
             // Inactive StackLayout pages can have zero width during retranslation.
             anchors.centerIn: parent
             width: Math.max(1, (group.width || header.width) - 48)
-            spacing: group.compact ? 12 : 16
+            spacing: 16
             RowLayout {
                 Layout.fillWidth: true; spacing: 16
                 UiText { text: group.title; font.pixelSize: 18; font.bold: true }
@@ -41,6 +41,18 @@ Rectangle {
                     text: group.hint
                 }
             }
+        }
+    }
+
+    component GeneralSwitch: AppSwitch {
+        id: option
+        Layout.fillWidth: true
+        prominent: true
+        verticalPadding: 22
+        leftPadding: 24; rightPadding: 22
+        onVisualFocusChanged: if (visualFocus) scroll.reveal(option)
+        background: Card {
+            border.color: option.visualFocus ? Theme.focus : option.hovered ? Theme.border : Theme.line
         }
     }
 
@@ -452,129 +464,107 @@ Rectangle {
             }
             ColumnLayout {
                 id: general
-                readonly property bool compact: bridge.autoStartAvailable && page.height < 640
-                spacing: compact ? 12 : 16
+                spacing: 16
                 Card {
                     Layout.fillWidth: true
-                    implicitHeight: general.compact ? 74 : 88
+                    implicitHeight: 88
                     UiText {
                         id: languageTitle
                         anchors { left: parent.left; leftMargin: 24; verticalCenter: parent.verticalCenter }
                         text: qsTr("语言"); font.pixelSize: 18; font.bold: true
                     }
-                    ComboBox {
+                    AppComboBox {
                         id: language
                         objectName: "languagePicker"
+                        listPrefix: "language"; optionPrefix: "language_"; glyph: "Globe"
                         anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
                         width: 304; height: 44
-                        leftPadding: 14; rightPadding: 40
                         model: bridge.languageOptions
                         textRole: "name"; valueRole: "code"
                         currentIndex: model.findIndex(entry => entry.code===bridge.language)
-                        function label(index) {
+                        label: index => {
                             const entry = model[index]
                             if (!entry) return ""
                             return entry.code==="system" ? qsTr("跟随系统")+"  ·  "+entry.name : entry.name
                         }
-                        displayText: label(currentIndex)
                         Accessible.name: languageTitle.text + " · " + displayText
                         onActivated: bridge.language = currentValue
                         onVisualFocusChanged: if (visualFocus) scroll.reveal(language)
-                        hoverEnabled: true
-                        Theme.ButtonCursor {}
-                        background: Rectangle {
-                            radius: 10; color: Theme.field
-                            border.color: language.visualFocus || language.down ? Theme.focus :
-                                          language.hovered ? Theme.border : Theme.line
-                        }
-                        contentItem: RowLayout {
-                            spacing: 10
-                            Glyph {
-                                name: "Globe"; tint: Theme.activeIcon
-                                Layout.preferredWidth: 20; Layout.preferredHeight: 20
-                            }
-                            UiText {
-                                Layout.fillWidth: true
-                                text: language.displayText
-                                color: Theme.text; font.pixelSize: 15; font.weight: Font.Medium
-                                elide: Text.ElideRight
-                            }
-                        }
-                        indicator: Glyph {
-                            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                            name: "Chevron"; tint: Theme.activeIcon
-                            rotation: language.down ? 180 : 0
-                        }
-                        popup: ListPopup {
-                            objectName: "languagePopup"
-                            // The ComboBox handles keyboard navigation and commits the highlighted row.
-                            focus: false
-                            width: language.width; y: language.height + 12
-                            height: Math.min(language.count,8)*42 + 2*padding
-                            transformOrigin: Item.Top
-                            // Qt also scrolls to the current row when the enter transition finishes.
-                            function showSelection() {
-                                contentItem.positionViewAtIndex(language.currentIndex, ListView.Center)
-                            }
-                            onAboutToShow: Qt.callLater(showSelection)
-                            onOpened: Qt.callLater(showSelection)
-                            contentItem: DesktopList {
-                                objectName: "languageList"
-                                clip: true
-                                model: language.delegateModel
-                                currentIndex: language.highlightedIndex
-                                highlightMoveDuration: 0
-                            }
-                        }
-                        delegate: ItemDelegate {
-                            id: lang
-                            required property int index
-                            objectName: "language_" + language.model[index].code
-                            width: ListView.view.width - 12; height: 42
-                            horizontalPadding: 14
-                            text: language.label(index)
-                            highlighted: language.highlightedIndex===index
-                            readonly property bool selected: language.currentIndex===index
-                            Accessible.role: Accessible.RadioButton
-                            Accessible.checked: selected
-                            Theme.ButtonCursor {}
-                            background: Rectangle {
-                                radius: 9
-                                color: lang.selected ? Theme.tint : lang.highlighted ? Theme.hover : "transparent"
-                            }
-                            contentItem: RowLayout {
-                                UiText {
-                                    Layout.fillWidth: true
-                                    text: lang.text; elide: Text.ElideRight; font.pixelSize: 15
-                                    color: lang.selected ? Theme.accent : Theme.ink
-                                    font.weight: lang.selected ? Font.DemiBold : Font.Normal
-                                }
-                                Glyph {
-                                    visible: lang.selected
-                                    name: "Check"; tint: Theme.activeIcon
-                                    Layout.preferredWidth: 18; Layout.preferredHeight: 18
-                                }
-                            }
-                        }
                     }
                 }
-                AppSwitch {
-                    id: startup
+                GeneralSwitch {
                     objectName: "autoStart"
                     visible: bridge.autoStartAvailable
-                    Layout.fillWidth: true
-                    implicitHeight: general.compact ? 56 : 68
-                    leftPadding: 24; rightPadding: 22
                     text: qsTr("开机自启")
                     checked: bridge.autoStart
                     onClicked: bridge.autoStart = !bridge.autoStart
-                    onVisualFocusChanged: if (visualFocus) scroll.reveal(startup)
-                    background: Card {
-                        border.color: startup.visualFocus ? Theme.focus : startup.hovered ? Theme.border : Theme.line
+                }
+                Card {
+                    Layout.fillWidth: true
+                    implicitHeight: shortcutRow.implicitHeight + 44
+                    Item {
+                        id: shortcutRow
+                        anchors { left: parent.left; right: parent.right; margins: 24; verticalCenter: parent.verticalCenter }
+                        implicitHeight: Math.max(shortcutText.implicitHeight,shortcutButton.implicitHeight)
+                        Column {
+                            id: shortcutText
+                            anchors { left: parent.left; right: shortcutButton.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                            spacing: 8
+                            UiText { id: shortcutTitle; text: qsTr("截图快捷键"); font.pixelSize: 18; font.bold: true }
+                            UiText {
+                                objectName: "shortcutHint"
+                                width: parent.width; wrapMode: Text.Wrap
+                                readonly property bool conflict: !screenshot.available || shortcutButton.error==="conflict"
+                                color: shortcutButton.error || (!shortcutButton.recording && conflict) ? Theme.errorText : Theme.muted
+                                text: shortcutButton.recording || shortcutButton.error==="invalid"
+                                      ? qsTr("按 Ctrl 或 Alt 加字母、数字或 F1–F12，可加 Shift。Esc 取消。")
+                                      : conflict ? qsTr("快捷键已被占用，请换一个组合。")
+                                      : screenshot.global ? qsTr("全局生效，选区后可标注、复制或添加至分享。")
+                                                          : qsTr("应用内生效，选区后可标注、复制或添加至分享。")
+                            }
+                        }
+                        AppButton {
+                            id: shortcutButton
+                            objectName: "screenshotShortcut"
+                            property bool recording: false
+                            property string error: ""
+                            anchors { right: resetShortcut.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                            width: 190
+                            kind: recording ? "pale" : "border"
+                            text: recording ? qsTr("按下组合键") : screenshot.shortcut
+                            Accessible.name: shortcutTitle.text + " · " + text
+                            onClicked: {
+                                forceActiveFocus()
+                                error = ""
+                                recording = !recording
+                            }
+                            onActiveFocusChanged: if (!activeFocus) recording = false
+                            onVisibleChanged: if (!visible) recording = false
+                            onEnabledChanged: if (!enabled) recording = false
+                            onVisualFocusChanged: if (visualFocus) scroll.reveal(shortcutRow)
+                            Keys.onShortcutOverride: event => event.accepted = recording
+                            Keys.onPressed: event => {
+                                if (!recording) return
+                                event.accepted = true
+                                if (event.isAutoRepeat || [Qt.Key_Control,Qt.Key_Shift,Qt.Key_Alt,Qt.Key_Meta,Qt.Key_AltGr].includes(event.key)) return
+                                recording = false
+                                if (event.key!==Qt.Key_Escape) error = screenshot.assign(event.key,event.modifiers)
+                            }
+                        }
+                        AppButton {
+                            id: resetShortcut
+                            objectName: "resetScreenshotShortcut"
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            kind: "border"; text: qsTr("恢复默认")
+                            onVisualFocusChanged: if (visualFocus) scroll.reveal(shortcutRow)
+                            onClicked: {
+                                shortcutButton.recording = false
+                                shortcutButton.error = screenshot.reset()
+                            }
+                        }
                     }
                 }
                 Section {
-                    compact: general.compact
                     title: qsTr("关闭窗口时")
                     RowLayout {
                         Layout.fillWidth: true
@@ -592,7 +582,6 @@ Rectangle {
                     }
                 }
                 Section {
-                    compact: general.compact
                     title: qsTr("默认下载路径")
                     RowLayout {
                         Layout.fillWidth: true
@@ -614,6 +603,13 @@ Rectangle {
                             onClicked: { folderDialog.currentFolder = downloads.defaultFolder; folderDialog.open() }
                         }
                     }
+                }
+                GeneralSwitch {
+                    objectName: "renderByDefault"
+                    text: qsTr("文件预览时优先显示渲染结果")
+                    description: qsTr("适用于可在纯文本和渲染视图间切换的文件。手动切换后，退出应用前会记住每个文件的选择。")
+                    checked: bridge.renderByDefault
+                    onClicked: bridge.renderByDefault = !bridge.renderByDefault
                 }
             }
             Loader {

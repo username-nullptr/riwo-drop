@@ -1,7 +1,9 @@
 #include "controller.h"
 #include "art.h"
+#include "languages.h"
 #include "preview.h"
 #include "previewrender.h"
+#include "screenshot.h"
 #include "videoplayback.h"
 #include "themes.h"
 #include <riwo/core/global.h>
@@ -26,6 +28,7 @@
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
 #include <commctrl.h>
+#include <dwmapi.h>
 #endif
 
 namespace drop {
@@ -49,16 +52,9 @@ LRESULT CALLBACK taskbarCommand(HWND hwnd, UINT message, WPARAM command, LPARAM 
 }
 #endif
 
-const QList<QPair<QString,QString>> languages{
-    {"zh_CN","简体中文"}, {"zh_TW","繁體中文"}, {"en","English"},
-    {"de","Deutsch"}, {"es","Español"}, {"fr","Français"}, {"it","Italiano"},
-    {"pt_BR","Português (Brasil)"}, {"tr","Türkçe"}, {"ru","Русский"},
-    {"ja","日本語"}, {"ko","한국어"}
-};
-
 bool supportedLanguage(const QString& code)
 {
-    return std::any_of(languages.cbegin(),languages.cend(),[&](const auto& entry){ return entry.first==code; });
+    return std::ranges::find(languages,code,&Language::code)!=languages.end();
 }
 const QStringList closeActions{"quit","tray"};
 constexpr int maxMinutes = 9999*24*60;
@@ -160,6 +156,7 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
     relay.setTheme(webTheme(themeName));
     systemLanguage = matchLanguage(QLocale::system().uiLanguages());
     locale = prefs.value("ui/language").toString();
+    renderMarkupFirst = prefs.value("ui/renderByDefault",true).toBool();
     if (locale!="system" && !supportedLanguage(locale)) locale = "zh_CN";
     refreshCloseAction();
     refreshAutoStart();
@@ -272,6 +269,23 @@ void Controller::load(QQmlApplicationEngine& engine)
     engine.addImageProvider("preview",preview);
     engine.rootContext()->setContextProperty("filePreview",preview);
     engine.rootContext()->setContextProperty("videoPlayback",new VideoPlayback(&engine));
+    auto screenshot = new Screenshot(prefs.value("ui/screenshotShortcut").toString(),
+                                     prefs.value("ui/screenshotTools").toMap(),&engine);
+    screenshot->setTheme(themeName);
+    connect(this,&Controller::themeChanged,screenshot,[this,screenshot] { screenshot->setTheme(themeName); });
+    connect(preview,&Preview::annotateRequested,screenshot,&Screenshot::annotate);
+    connect(screenshot,&Screenshot::annotated,preview,&Preview::applyAnnotation);
+    connect(screenshot,&Screenshot::shareRequested,this,[this](const QImage& image) {
+        Q_EMIT tabRequested(0);
+        relay.imageNote(image,Screenshot::tr("截图"));
+    });
+    connect(screenshot,&Screenshot::shortcutChanged,this,[this,screenshot] {
+        persist("ui/screenshotShortcut",screenshot->shortcut());
+    });
+    connect(screenshot,&Screenshot::toolsChanged,this,[this](const QVariantMap& tools) {
+        persist("ui/screenshotTools",tools);
+    });
+    engine.rootContext()->setContextProperty("screenshot",screenshot);
     engine.rootContext()->setContextProperty("bridge",this);
     engine.rootContext()->setContextProperty("downloads",&downloads);
     engine.rootContext()->setContextProperty("updater",&updates);
@@ -281,9 +295,14 @@ void Controller::load(QQmlApplicationEngine& engine)
     if (!window) return;
     window->installEventFilter(this);
 #ifdef Q_OS_WIN
-    if (QGuiApplication::platformName()=="windows")
-        SetWindowSubclass(reinterpret_cast<HWND>(window->winId()),taskbarCommand,0,
-                          reinterpret_cast<DWORD_PTR>(window));
+    if (QGuiApplication::platformName()=="windows") {
+        const auto hwnd = reinterpret_cast<HWND>(window->winId());
+        SetWindowSubclass(hwnd,taskbarCommand,0,reinterpret_cast<DWORD_PTR>(window));
+        // QML animates this frameless window. A second DWM transition can
+        // briefly stretch the old maximized surface across the restored bounds.
+        const BOOL disableTransitions = TRUE;
+        DwmSetWindowAttribute(hwnd,DWMWA_TRANSITIONS_FORCEDISABLED,&disableTransitions,sizeof(disableTransitions));
+    }
 #endif
 }
 
@@ -378,9 +397,9 @@ QVariantList Controller::languageOptions() const
 {
     QVariantList result;
     QString detected;
-    for (const auto& [code,name] : languages) {
-        if (code==systemLanguage) detected = name;
-        result.append(QVariantMap{{"code",code},{"name",name}});
+    for (const auto& language : languages) {
+        if (language.code==systemLanguage) detected = language.name;
+        result.append(QVariantMap{{"code",language.code},{"name",language.name}});
     }
     result.prepend(QVariantMap{{"code","system"},{"name",detected}});
     return result;
@@ -432,6 +451,14 @@ void Controller::setLanguage(QString code)
     locale = code;
     persist("ui/language",locale);
     translate();
+}
+
+void Controller::setRenderByDefault(bool enabled)
+{
+    if (renderMarkupFirst==enabled) return;
+    renderMarkupFirst = enabled;
+    persist("ui/renderByDefault",enabled);
+    Q_EMIT renderByDefaultChanged();
 }
 
 void Controller::refreshCloseAction()
@@ -770,19 +797,19 @@ void Controller::note(const QString& value)
     relay.note(value,tr("便签"));
 }
 
-void Controller::saveText(TextEdit edit, const QUrl& destination)
+void Controller::saveEdit(FileEdit edit, const QUrl& destination)
 {
     const auto id = edit.id;
     if (!destination.isEmpty() && !destination.isLocalFile()) {
-        Q_EMIT textSaved(id,"failed",{});
+        Q_EMIT editSaved(id,"failed",{});
         Q_EMIT notice(tr("保存失败，请检查文件和目标路径"),true);
         return;
     }
     const auto path = destination.toLocalFile();
     edit.destination = path;
-    relay.saveText(std::move(edit),[this,id,path](EditResult result) {
+    relay.saveEdit(std::move(edit),[this,id,path](EditResult result) {
         QMetaObject::invokeMethod(this,[this,id,path,result] {
-            Q_EMIT textSaved(id,result.status,result.sha);
+            Q_EMIT editSaved(id,result.status,result.sha);
             if (result.status=="failed") Q_EMIT notice(tr("保存失败，请检查文件和目标路径"),true);
             if (result.status=="exported") Q_EMIT notice(tr("已另存到 %1").arg(path),false);
             if (result.status=="saved") Q_EMIT notice(tr("已保存"),false);
@@ -828,7 +855,7 @@ Remote Controller::previewSource(const QString& key, const QString& savedPath) c
 void Controller::show(const QString& id)
 {
     for (const auto& item : state.items) {
-        if (item.id==id && item.note.isEmpty() && !item.path.isEmpty() && !reveal(item.path))
+        if (item.id==id && item.note.isEmpty() && !item.imageNote && !item.path.isEmpty() && !reveal(item.path))
             Q_EMIT notice(tr("无法打开文件位置"),true);
     }
 }
@@ -873,10 +900,16 @@ void Controller::refreshShares()
     outgoing.clear();
     for (const auto& file : std::as_const(state.localShares)) {
         if (auto item = ready.value(file.id); item && !removing.contains(file.id)) {
+            QUrl thumbnail;
+            if (item->imageNote && !item->review && !item->missing) {
+                thumbnail = QUrl::fromLocalFile(file.path);
+                thumbnail.setFragment(item->sha); // Refresh the thumbnail after editing in place.
+            }
             outgoing.append(QVariantMap{{"id",file.id},{"name",item->name},{"sha",item->sha},
                 {"size",formatSize(item->bytes)},{"path",file.path},{"restoring",false},{"missing",item->missing},{"review",item->review},
                 {"note",item->note},{"completeNote",item->completeNote()},{"textFile",item->textFile},
-                {"imageFile",item->imageFile},{"videoType",item->videoType},
+                {"imageFile",item->imageFile},{"imageNote",item->imageNote},{"videoType",item->videoType},
+                {"thumbnail",thumbnail},
                 {"audioType",item->audioType},{"pdfFile",item->pdfFile}});
         } else {
             auto name = QFileInfo(file.path).fileName();
@@ -933,7 +966,7 @@ void Controller::merge(CatalogChange change)
         // Derive the browser URL only from the verified UDP endpoint and file ID.
         external.append(QJsonObject{{"id",file.id},{"host",remote.host},{"source",file.source},
             {"name",file.name},{"size",file.bytes},{"sha256",file.sha},{"note",file.note},
-            {"textFile",file.textFile},{"imageFile",file.imageFile},{"videoType",file.videoType},
+            {"textFile",file.textFile},{"imageFile",file.imageFile},{"imageNote",file.imageNote},{"videoType",file.videoType},
             {"audioType",file.audioType},{"pdfFile",file.pdfFile},
             {"onDemand",file.onDemand},{"versioned",file.versioned},{"url",remote.base.toString()+"/get/"+file.id}});
     }

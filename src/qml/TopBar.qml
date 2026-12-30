@@ -59,6 +59,10 @@ Rectangle {
         required property string glyph
         property string shortcutLabel: ""
         property string badge: ""
+        // Size the menu from the labels, independently of the row's assigned width.
+        implicitWidth: horizontalPadding*2 + 18 + 12 + caption.implicitWidth
+                       + (shortcutLabel ? 12 + hotkey.implicitWidth : 0)
+                       + (badge ? 12 + badgeText.implicitWidth + 14 : 0)
         implicitHeight: 40
         horizontalPadding: 12
         hoverEnabled: true
@@ -72,11 +76,13 @@ Rectangle {
                 Layout.preferredWidth: 18; Layout.preferredHeight: 18
             }
             UiText {
+                id: caption
                 Layout.fillWidth: true
                 text: entry.text
                 color: entry.highlighted ? Theme.accent : Theme.ink
             }
             UiText {
+                id: hotkey
                 visible: !!entry.shortcutLabel
                 text: entry.shortcutLabel; color: Theme.muted; font.pixelSize: 12
             }
@@ -223,7 +229,7 @@ Rectangle {
                 objectName: "appMenu"
                 x: (menuButton.width-width)/2
                 y: menuButton.height + 13
-                width: Math.max(208,2*Math.ceil(checkUpdates.implicitWidth/2)+2*padding)
+                width: Math.max(208,2*Math.ceil(Math.max(checkUpdates.implicitWidth,preferencesEntry.implicitWidth)/2)+2*padding)
                 padding: 7
                 modal: true
                 dim: true
@@ -235,6 +241,7 @@ Rectangle {
                 enter: MenuEnter {}
                 exit: MenuExit {}
                 MenuEntry {
+                    id: preferencesEntry
                     objectName: "preferences"
                     text: qsTr("首选项"); glyph: "Gear"; shortcutLabel: bar.preferencesKey
                     onTriggered: bar.preferences()

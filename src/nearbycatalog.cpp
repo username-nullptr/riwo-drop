@@ -54,6 +54,8 @@ std::optional<QList<Remote>> parseManifest(const QJsonObject& root, const nearby
         }
         if (excerpt.size()<=file.bytes && excerpt.size()<=noteLimit)
             file.note = noteExcerpt(excerpt);
+        file.imageNote = file.imageFile && !file.textFile && file.note.isEmpty() &&
+                         file.name.endsWith(".png") && row["imageNote"].toBool();
         ids.insert(file.id);
         const auto web = row["web"].toString();
         file.versioned = row["versioned"].toBool();

@@ -43,7 +43,7 @@ Card {
     readonly property var progress: downloads.progress
     readonly property int pageSize: 50
     function canDownload(file, repeatNotes = true) {
-        return !file.running && (!file.path || (repeatNotes && !!file.note))
+        return !file.running && (!file.path || (repeatNotes && (!!file.note || !!file.imageNote)))
     }
     function canPreview(file) { return !file.missing && !file.review && !(file.path && file.localState) && !!(file.note || file.textFile || file.imageFile || file.videoType || file.audioType || file.pdfFile) }
     // Qt 6.5 keeps one tooltip per window. Its anchor can disappear with its delegate.
@@ -56,11 +56,12 @@ Card {
     }
     readonly property var counts: [bridge.shared.length, downloads.files.length, downloads.active.length,
                                    downloads.finished.length]
-    Row {
+    Item {
         id: tabs
-        x: 12; y: 4; width: parent.width-24
+        x: 12; y: 4; width: parent.width-24; height: 58
+        readonly property real historyWidth: 42
+        readonly property real pageWidth: (width-historyWidth)/4
         Repeater {
-            id: tabButtons
             model: [qsTr("本机分享"),qsTr("外部分享"),qsTr("正在下载"),qsTr("已下载"),qsTr("传输记录")]
             delegate: AbstractButton {
                 id: tabButton
@@ -68,8 +69,9 @@ Card {
                 required property string modelData
                 objectName: "tab"+index
                 text: modelData
-                height: 58
-                width: index===4 ? 42 : (tabs.width-42)/4
+                x: index*tabs.pageWidth
+                height: tabs.height
+                width: index===4 ? tabs.historyWidth : tabs.pageWidth
                 hoverEnabled: enabled
                 onClicked: pane.selectTab(index)
                 readonly property int total: pane.counts[index] || 0
@@ -135,12 +137,10 @@ Card {
     Rectangle { x: 1; y: 62; width: parent.width-2; height: 1; color: Theme.line }
     Rectangle {
         objectName: "tabMarker"
-        property Item targetTab: tabButtons.count===5 ? tabButtons.itemAt(pane.tab) : null
         y: 59; height: 3; radius: 1.5; color: Theme.accent
-        x: tabs.x+(targetTab ? targetTab.x : 0)
-        width: targetTab ? targetTab.width : 0
-        Behavior on x { NumberAnimation { duration: Theme.ms; easing.type: Easing.OutCubic } }
-        Behavior on width { NumberAnimation { duration: Theme.ms; easing.type: Easing.OutCubic } }
+        // Only pagePosition animates. Track every layout frame, including a resize mid-swipe.
+        x: tabs.x + pane.pagePosition*tabs.pageWidth
+        width: tabs.pageWidth + Math.max(0,pane.pagePosition-3)*(tabs.historyWidth-tabs.pageWidth)
     }
     Item {
         anchors { fill: parent; topMargin: 63; bottomMargin: 12 }
@@ -534,6 +534,7 @@ Card {
                         readonly property bool marked: page.selected.has(page.key(entry))
                         ListView.onRemove: enabled = false
                         readonly property bool note: !!modelData.note
+                        readonly property bool imageNote: !!modelData.imageNote
                         required property int index
                         objectName: "fileRow"+page.index+"_"+index
                         readonly property bool running: !!modelData.running
@@ -581,9 +582,19 @@ Card {
                                 radius: 11
                                 color: row.note ? (Theme.dark ? "#463429" : "#fff2de") : Theme.tint
                                 Glyph {
-                                    visible: !row.restoring
-                                    anchors.centerIn: parent; extent: 22; name: row.note ? "Note" : "File"
+                                    visible: !row.restoring && !thumbnail.visible
+                                    anchors.centerIn: parent; extent: 22; name: row.note ? "Note" : row.imageNote ? "SelectArea" : "File"
                                     tint: row.note ? (Theme.dark ? "#ffbe78" : "#af5912") : Theme.activeIcon
+                                }
+                                Image {
+                                    id: thumbnail
+                                    objectName: "imageNoteThumbnail"+page.index+"_"+row.index
+                                    anchors.fill: parent; anchors.margins: 4
+                                    asynchronous: true
+                                    sourceSize: Qt.size(84,84)
+                                    fillMode: Image.PreserveAspectFit
+                                    source: row.modelData.thumbnail || ""
+                                    visible: status===Image.Ready
                                 }
                                 BusyIndicator {
                                     anchors.centerIn: parent
@@ -614,7 +625,7 @@ Card {
                                     color: Theme.muted; font.pixelSize: 12
                                     text: (row.restoring ? qsTr("正在处理文件…") : row.modelData.missing ? qsTr("源文件已删除") :
                                         row.modelData.review ? qsTr("文件已替换，等待确认") : row.modelData.size)+"   ·   "+(page.index===0 ?
-                                        (row.note ? row.modelData.name : row.modelData.path) : row.modelData.source || "")
+                                        (row.note ? row.modelData.name : row.imageNote ? qsTranslate("Hero","截图") : row.modelData.path) : row.modelData.source || "")
                                     HoverHandler { id: sourceHover }
                                     ToolTip.visible: sourceHover.hovered && truncated && !preview.visible && !actions.visible
                                     ToolTip.delay: 450
@@ -660,7 +671,7 @@ Card {
                                         row.modelData.localState==="unavailable" ? qsTr("本地不可用") :
                                         row.modelData.localState==="checking" ? qsTr("正在核对") :
                                         row.modelData.newVersion ? qsTr("有新版本") :
-                                        row.modelData.failed ? qsTr("下载失败") : row.note ? "" :
+                                        row.modelData.failed ? qsTr("下载失败") : row.note || row.imageNote ? "" :
                                         row.modelData.path ? qsTr("已下载") : qsTr("未下载")
                                 }
                                 UiText {
@@ -677,7 +688,7 @@ Card {
                                 readonly property bool local: page.index===0
                                 readonly property bool canCopy: !page.selecting && !row.modelData.missing &&
                                     !row.modelData.review && !(row.modelData.path && row.modelData.localState) &&
-                                    (row.note || !!row.modelData.textFile)
+                                    (row.note || row.imageNote || !!row.modelData.textFile)
                                 // The local list owns both slots even when neither button is displayed.
                                 visible: local || canCopy
                                 implicitWidth: local ? Math.max(readers.implicitWidth+fileLayout.spacing+copyAction.implicitWidth,
@@ -710,7 +721,7 @@ Card {
                                     anchors { verticalCenter: parent.verticalCenter; right: parent.right }
                                     visible: actionsColumn.canCopy
                                     glyph: "Copy"
-                                    tip: row.note ? qsTr("复制便签") : qsTr("复制文本")
+                                    tip: row.imageNote ? qsTr("复制图片") : row.note ? qsTr("复制便签") : qsTr("复制文本")
                                     iconTint: Theme.activeIcon
                                     onClicked: {
                                         const file = row.modelData
@@ -955,13 +966,13 @@ Card {
             }
             FileOption {
                 objectName: "saveCopy"
-                offered: actions.file.note ? actions.local && !actions.file.missing && !actions.file.review : actions.completed
+                offered: actions.file.note || actions.file.imageNote ? actions.local && !actions.file.missing && !actions.file.review : actions.completed
                 text: qsTr("另存为")
                 onClicked: { actions.close(); pane.save(actions.file) }
             }
             FileOption {
                 objectName: "revealFile"
-                offered: (actions.local && !actions.file.note) || actions.completed
+                offered: (actions.local && !actions.file.note && !actions.file.imageNote) || actions.completed
                 text: qsTr("在资源管理器中打开")
                 onClicked: {
                     actions.close()

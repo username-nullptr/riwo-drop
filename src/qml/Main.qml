@@ -33,7 +33,7 @@ ApplicationWindow {
     // Shrink towards the taskbar or the tray without resizing the native window.
     property real exitProgress: 0
     readonly property bool transitioning: launchMotion.progress > 0 || trayMotion.running || exitMotion.running
-                                          || taskbarMotion.running || taskbarMotion.waiting || resizeMotion.running
+                                          || taskbarMotion.running || taskbarMotion.waiting || resizeMotion.busy
     // Keep Windows from exposing the cached pre-minimize image on restore.
     opacity: Qt.platform.pluginName==="windows" && taskbarMotion.progress===1 ? 0 : 1
     contentItem.transformOrigin: trayMotion.progress > 0 ? Item.BottomRight :
@@ -80,6 +80,10 @@ ApplicationWindow {
         id: launchMotion
         progress: 1
         easing.type: Easing.OutQuad
+        onFinished: if (!screenshot.available) {
+            root.showNotice(qsTranslate("SettingsPage","截图快捷键") + " " + screenshot.shortcut + " · " +
+                            qsTranslate("SettingsPage","快捷键已被占用，请换一个组合。"),true)
+        }
     }
     Connections {
         target: launchMotion.progress === 1 && !launchMotion.running ? root : null
@@ -123,11 +127,37 @@ ApplicationWindow {
     }
     WindowMotion {
         id: resizeMotion
+        property bool restoring: false
+        readonly property bool busy: running || restoring
         easing.type: Easing.InOutCubic
         onFinished: if (to === 1) {
-            root.showNormal()
-            progress = 0
+            // Present the final inset frame before changing native bounds.
+            // Keep the surface pinned in screen coordinates while the window
+            // manager delivers the move and resize, which may arrive separately.
+            restoring = true
+            root.update()
         }
+        function present() {
+            if (!restoring) return
+            if (root.visibility === Window.Maximized) {
+                root.showNormal()
+                root.update()
+            } else {
+                restoring = false
+                progress = 0
+            }
+        }
+        onProgressChanged: if (progress === 0) restoring = false
+    }
+    Connections {
+        target: resizeMotion.restoring ? root : null
+        function onFrameSwapped() { resizeMotion.present() }
+    }
+    Timer {
+        // An occluded window may never swap a frame.
+        interval: 120; repeat: true
+        running: resizeMotion.restoring
+        onTriggered: resizeMotion.present()
     }
     // Animate the live layout inside the maximized window. Only the window
     // manager changes the native bounds and remembers the restore position.
@@ -137,7 +167,7 @@ ApplicationWindow {
         property rect normalBounds
         color: Theme.base
         radius: root.cornerRadius
-        clip: resizeMotion.running
+        clip: resizeMotion.busy
         x: Math.round((normalBounds.x - root.x) * resizeMotion.progress)
         y: Math.round((normalBounds.y - root.y) * resizeMotion.progress)
         width: Math.round(root.width + (normalBounds.width - root.width) * resizeMotion.progress)
@@ -212,8 +242,8 @@ ApplicationWindow {
              qsTr("由 Riwo Core、System、Crypto、HTTP 和 WebSocket 驱动。")].join("\n\n"), qsTr("确定"), null, {showAbout:true})
     }
     function saveAs(file) {
-        saveDialog.source = { id: file.id, sha: file.sha, note: file.note, path: file.path }
-        saveDialog.defaultSuffix = file.note ? "txt" : ""
+        saveDialog.source = { id: file.id, sha: file.sha, note: file.note || file.imageNote, path: file.path }
+        saveDialog.defaultSuffix = file.note ? "txt" : file.imageNote ? "png" : ""
         saveDialog.selectedFile = bridge.suggestedPath(file.name)
         saveDialog.open()
     }
@@ -242,7 +272,7 @@ ApplicationWindow {
         trayMotion.stop()
         taskbarMotion.waiting = false
         taskbarMotion.stop()
-        resizeMotion.stop()
+        resizeMotion.reset()
         if (!visible || visibility === Window.Minimized) {
             quitting = true
             Qt.quit()
@@ -278,6 +308,37 @@ ApplicationWindow {
         } else requestExit()
     }
 
+    // Wait for the menu and its dimmer to leave the screen before grabbing it.
+    property bool capturePending: false
+    function requestCapture() {
+        if (settings.recordingShortcut) {
+            settings.recordingShortcut = false
+        } else if (top.menuOpen) {
+            capturePending = true
+            top.closeMenu()
+        } else screenshot.capture()
+    }
+    Connections {
+        target: root.capturePending && !top.menuOpen ? root : null
+        function onFrameSwapped() {
+            if (!root.capturePending) return
+            root.capturePending = false
+            screenshot.capture()
+        }
+    }
+    Connections {
+        target: screenshot
+        function onActivated() { root.requestCapture() }
+        function onCopied() { root.showNotice(qsTr("截图已复制到剪贴板")) }
+        function onFailed() { root.showNotice(qsTr("无法截图，请检查屏幕录制权限。"),true) }
+    }
+    Shortcut {
+        sequence: screenshot.global ? "" : screenshot.shortcut
+        context: Qt.ApplicationShortcut
+        autoRepeat: false
+        enabled: !screenshot.global && !settings.recordingShortcut
+        onActivated: root.requestCapture()
+    }
     Shortcut {
         id: preferencesShortcut
         sequences: ["Ctrl+P", "Ctrl+,", "Ctrl+，"]
@@ -351,6 +412,7 @@ ApplicationWindow {
                         dragging: dropZone.containsDrag
                         onChoose: chooseDialog.open()
                         onWriteNote: noteDialog.begin()
+                        onCaptureRequested: root.requestCapture()
                     }
                     FilePane {
                         id: filePane
@@ -395,6 +457,7 @@ ApplicationWindow {
             }
         }
         SettingsPage {
+            id: settings
             trayAvailable: root.trayAvailable
             onUpdatesRequested: root.openUpdates()
             // Leave the curved bottom edge to the window surface, even while sliding.

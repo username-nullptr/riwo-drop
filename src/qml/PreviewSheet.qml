@@ -91,12 +91,19 @@ Sheet {
         function onPositionChanged() { sheet.resumeWhenReady() }
     }
     property bool isNote: false
+    property bool imageNote: false
     property string conflictSha: ""
     property string editId: ""
     property string originalSha: ""
     readonly property bool editing: !!editId && kind==="text"
+    readonly property bool editableImage: !!editId && imageNote && kind==="image" && !loadingImage
     property string markup: ""
     readonly property bool tabular: markup==="csv" || markup==="tsv"
+    // Keep explicit choices in this window only. A remote key includes the peer
+    // and file version and stays the same when a download becomes available.
+    readonly property var previewModes: new Map()
+    property string modeKey: ""
+    property bool modeReady: false
     readonly property string language: kind==="text" && !isNote ? Structured.codeType(fileName) : ""
     property var grid: null
     property string tableSource: ""
@@ -194,7 +201,7 @@ Sheet {
     property string initialText: ""
     property bool dirty: false
     function checkConflict() {
-        if (!editing || !dirty || saving || confirming) return
+        if ((!editing && !editableImage) || !dirty || saving || confirming) return
         const row = bridge.shared.find(entry => entry.id===editId)
         const diskSha = row && (row.missing ? "missing" : row.sha)
         if (diskSha && diskSha!==originalSha && diskSha!==conflictSha) {
@@ -208,6 +215,7 @@ Sheet {
     closePolicy: dirty || saving ? Popup.NoAutoClose : Popup.CloseOnEscape
 
     function startEdit() {
+        modeReady = false
         const latest = bridge.shared.find(entry => entry.id===localId)
         if (latest) {
             originalSha = latest.sha
@@ -247,10 +255,15 @@ Sheet {
         }
     }
     function save(expected = "", reload = false, destination = "", confirmed = false) {
-        if (!saveButton.enabled || !editing) return
+        if (!saveButton.enabled || (!editing && !editableImage)) return
         if (!confirmed && !reload && !destination && activeReads) {
             warnReaders.digest = expected
             warnReaders.open()
+            return
+        }
+        if (editableImage) {
+            saving = true
+            filePreview.saveImage(editId,originalSha,expected,reload)
             return
         }
         const value = currentText()
@@ -301,7 +314,7 @@ Sheet {
         else close()
     }
     readonly property bool confirming: discard.visible || conflict.visible || warnReaders.visible || saveDraft.visible
-    Shortcut { sequence: "Ctrl+S"; enabled: sheet.opened && sheet.editing && !sheet.confirming; onActivated: sheet.save() }
+    Shortcut { sequence: "Ctrl+S"; enabled: sheet.opened && (sheet.editing || sheet.editableImage) && !sheet.confirming; onActivated: sheet.save() }
     Shortcut { sequence: "Escape"; enabled: sheet.opened && sheet.dirty && !sheet.confirming; onActivated: sheet.requestClose() }
     Sheet {
         id: discard
@@ -348,6 +361,7 @@ Sheet {
 
     function show(file) {
         localId = file.id || ""
+        modeKey = localId ? "local:" + file.path : "remote:" + file.key
         savedCopy = !localId && !!file.path
         mediaKey = (file.videoType || file.audioType) && (localId || !file.path) ? localId || file.key : ""
         interruption = ""
@@ -355,7 +369,8 @@ Sheet {
         resumePaused = false
         latestMedia = null
         isNote = !!file.note
-        editId = isNote || file.textFile ? localId : ""
+        imageNote = !!file.imageNote
+        editId = isNote || imageNote || file.textFile ? localId : ""
         originalSha = file.sha || ""
         fileName = file.name
         info.text = file.size
@@ -365,6 +380,7 @@ Sheet {
         else filePreview.open(file.id || file.key,file.id ? "" : file.path || "")
     }
     onAboutToHide: {
+        modeReady = false
         mediaKey = ""
         // Keep the last frame through the fade while the decoder shuts down.
         if (video.item) video.item.shutdown()
@@ -398,6 +414,7 @@ Sheet {
     }
     Connections {
         target: filePreview
+        function onImageEdited() { if (sheet.editableImage) sheet.dirty = true }
         function onReadProgress(percent) { sheet.progress = percent }
         function onMediaReady(source,audio) {
             sheet.kind = audio ? "audio" : "video"
@@ -465,14 +482,18 @@ Sheet {
                 body.cursorPosition = 0
                 scroll.contentItem.contentX = scroll.contentItem.contentY = 0
                 sheet.dirty = false
-                if (sheet.tabular && body.length) modes.currentIndex = 1
-                if (!sheet.rendered) body.forceActiveFocus()
             } else {
                 sheet.pageCount = pages
                 if (pages) {
                     sheet.readPage(0)
                 }
             }
+            if (sheet.markup && body.length) {
+                const render = sheet.previewModes.get(sheet.modeKey) ?? bridge.renderByDefault
+                modes.currentIndex = render ? 1 : 0
+            }
+            sheet.modeReady = true
+            if (sheet.editing && !sheet.rendered) body.forceActiveFocus()
             sheet.refreshHighlight()
         }
     }
@@ -482,7 +503,7 @@ Sheet {
             sheet.checkConflict()
             if (sheet.localId) sheet.checkMedia()
         }
-        function onTextSaved(id,status,sha) {
+        function onEditSaved(id,status,sha) {
             if (!sheet.saving || sheet.editId!==id) return
             sheet.saving = false
             if (status==="conflict") {
@@ -569,6 +590,10 @@ Sheet {
             TabBar {
                 id: modes
                 objectName: "previewModes"
+                onCurrentIndexChanged: {
+                    if (sheet.modeReady && sheet.markup && sheet.renderStatus!=="limited")
+                        sheet.previewModes.set(sheet.modeKey,currentIndex===1)
+                }
                 Binding { target: modes.contentItem; property: "interactive"; value: false }
                 Binding { target: modes.contentItem; property: "keyNavigationEnabled"; value: true }
                 visible: !!sheet.markup
@@ -576,7 +601,7 @@ Sheet {
                 padding: 3; spacing: 0
                 property real tabPosition: sheet.rendered ? 1 : 0
                 Behavior on tabPosition {
-                    enabled: sheet.visible && !!sheet.markup
+                    enabled: sheet.modeReady && sheet.visible && !!sheet.markup
                     NumberAnimation { duration: Theme.ms; easing.type: Easing.OutCubic }
                 }
                 background: Rectangle {
@@ -619,9 +644,16 @@ Sheet {
                 onClicked: saveDraft.open()
             }
             AppButton {
+                objectName: "annotateImage"
+                visible: sheet.editableImage
+                enabled: !sheet.saving
+                glyph: "Pencil"; tip: qsTr("标注")
+                onClicked: filePreview.annotate()
+            }
+            AppButton {
                 id: saveButton
                 objectName: "saveNote"
-                visible: sheet.editing
+                visible: sheet.editing || sheet.editableImage
                 enabled: sheet.dirty && !sheet.saving && (!sheet.isNote || sheet.pageCount>1 || body.text.trim().length>0)
                 text: qsTr("保存")
                 kind: "primary"; tip: text+"  Ctrl+S"
@@ -629,9 +661,14 @@ Sheet {
             }
             AppButton {
                 objectName: "copyPreview"
-                visible: sheet.kind==="text" && sheet.pageCount>0
-                glyph: "Copy"; text: qsTr("复制全文"); kind: "pale"
-                onClicked: sheet.editing && sheet.dirty ? bridge.copy(sheet.currentText()) : filePreview.copyAll()
+                visible: sheet.kind==="text" && sheet.pageCount>0 || sheet.imageNote && sheet.kind==="image" && !sheet.loadingImage
+                glyph: "Copy"; text: sheet.imageNote ? qsTranslate("FilePane","复制图片") : qsTr("复制全文"); kind: "pale"
+                iconOnly: sheet.imageNote && sheet.width<910
+                onClicked: {
+                    if (sheet.imageNote) filePreview.copyImageNote()
+                    else if (sheet.editing && sheet.dirty) bridge.copy(sheet.currentText())
+                    else filePreview.copyAll()
+                }
             }
             AppButton {
                 objectName: "closePreview"

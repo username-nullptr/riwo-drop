@@ -1,6 +1,8 @@
 #include "preview.h"
 #include "controller.h"
 #include "previewrender.h"
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QTemporaryFile>
@@ -366,7 +368,7 @@ Result readPreview(const Remote& source, bool view, const Progress& progress = {
         if (size.isEmpty()) return {"unsupported"};
         reader.setAutoTransform(true);
         const int edge = format=="gif" ? 2048 : 4096;
-        if (size.width()>edge || size.height()>edge)
+        if (!file.imageNote && (size.width()>edge || size.height()>edge))
             reader.setScaledSize(size.scaled(edge,edge,Qt::KeepAspectRatio).expandedTo(QSize(1,1)));
         auto image = reader.read();
         if (image.isNull()) return {"unsupported"};
@@ -509,7 +511,22 @@ void Preview::saveText(const QString& id, const QString& sha, const QString& val
                        const QUrl& destination, const QString& expected, bool reload, bool tableDraft)
 {
     // A cell can gain or lose lines without changing subsequent record endings.
-    controller.saveText({id,sha,value,{},expected,reload,false,tableDraft ? value : original,editPrefix},destination);
+    controller.saveEdit({id,sha,value,{},expected,reload,false,tableDraft ? value : original,editPrefix},destination);
+}
+
+void Preview::applyAnnotation(QImage picture)
+{
+    image = std::move(picture);
+    ++frameNumber;
+    Q_EMIT frameChanged();
+    Q_EMIT imageEdited();
+}
+
+void Preview::saveImage(const QString& id, const QString& sha, const QString& expected, bool reload)
+{
+    FileEdit edit{id,sha,{},{},expected,reload};
+    edit.image = image;
+    controller.saveEdit(std::move(edit),{});
 }
 
 void Preview::copyFile(const QString& key, const QString& savedPath)
@@ -522,8 +539,8 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
     clear();
     const auto source = controller.previewSource(key,savedPath);
 
-    const auto failed = [this,action](const QString& kind) {
-        if (action==Action::Copy) Q_EMIT controller.notice(tr("无法读取或复制文本"),true);
+    const auto failed = [this,action,picture=source.file.imageNote](const QString& kind) {
+        if (action==Action::Copy) Q_EMIT controller.notice(picture ? tr("无法读取或复制图片") : tr("无法读取或复制文本"),true);
         else Q_EMIT ready(kind,0);
     };
     // A blocked filesystem call cannot be forcibly interrupted. Bound the number
@@ -565,13 +582,14 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
     });
     active = worker;
     worker->setParent(this);
-    connect(worker,&QThread::finished,this,[this,worker,result,action] {
+    connect(worker,&QThread::finished,this,[this,worker,result,action,failed,picture=file.imageNote] {
         worker->deleteLater();
         if (active!=worker) return;
         active = nullptr;
         if (action==Action::Copy) {
             if (result->kind=="text") controller.copy(result->text);
-            else Q_EMIT controller.notice(tr("无法读取或复制文本"),true);
+            else if (picture && result->kind=="image") copyImage(result->image);
+            else failed("failed");
             return;
         }
         if (result->kind=="video" || result->kind=="audio")
@@ -772,6 +790,12 @@ QString Preview::fullText() const
     result.reserve(text.size());
     for (int i=0; i<boundaries.size()-1; ++i) result.append(page(i));
     return result;
+}
+
+void Preview::copyImage(const QImage& picture)
+{
+    QGuiApplication::clipboard()->setImage(picture);
+    Q_EMIT controller.notice(tr("图片已复制"),false);
 }
 
 void Preview::copyAll()

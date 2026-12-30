@@ -371,21 +371,13 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
         <translation>Masaüstü uygulaması ve her tarayıcı sekmesi ayrı birer düğüm sayılır. Aynı düğümün bağlantı noktaları birlikte gösterilir.</translation>
     </message>
+    <message>
+        <source>复制图片</source>
+        <translation>Resmi kopyala</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
-    <message>
-        <source>网络恢复后，对方即可下载</source>
-        <translation>Ağ bağlantısı geri geldiğinde indirilebilir</translation>
-    </message>
-    <message>
-        <source>拖放文件到这里</source>
-        <translation>Dosyaları bırakın</translation>
-    </message>
-    <message>
-        <source>添加后，对方即可通过链接下载</source>
-        <translation>Bağlantıyla paylaşın</translation>
-    </message>
     <message>
         <source>选择文件</source>
         <translation>Dosya seç</translation>
@@ -395,12 +387,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Not</translation>
     </message>
     <message>
-        <source>开启局域网分享后，对方即可下载</source>
-        <translation>İndirme için ağ paylaşımını açın</translation>
-    </message>
-    <message>
-        <source>其他 App 仍可下载文件</source>
-        <translation>Diğer uygulamalar dosya indirebilir</translation>
+        <source>截图</source>
+        <translation>Ekran görüntüsü</translation>
     </message>
 </context>
 <context>
@@ -560,6 +548,14 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
         <translation>Güncelleme çıkışta yüklenecek. Ardından Riwo Drop’u elle başlatın.</translation>
+    </message>
+    <message>
+        <source>截图已复制到剪贴板</source>
+        <translation>Ekran görüntüsü panoya kopyalandı</translation>
+    </message>
+    <message>
+        <source>无法截图，请检查屏幕录制权限。</source>
+        <translation>Ekran görüntüsü alınamadı. Ekran kaydı izinlerini kontrol edin.</translation>
     </message>
 </context>
 <context>
@@ -743,6 +739,10 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
         <translation>Kaydetme işlemi etkin düğümlerin (%1) erişimini kesecek. Devam edilsin mi?</translation>
+    </message>
+    <message>
+        <source>标注</source>
+        <translation>İşaretle</translation>
     </message>
 </context>
 <context>
@@ -1045,6 +1045,42 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>更改目录</source>
         <translation>Klasörü değiştir</translation>
+    </message>
+    <message>
+        <source>文件预览时优先显示渲染结果</source>
+        <translation>Dosya önizlemesinde işlenmiş görünümü tercih et</translation>
+    </message>
+    <message>
+        <source>适用于可在纯文本和渲染视图间切换的文件。手动切换后，退出应用前会记住每个文件的选择。</source>
+        <translation>Düz metin ve işlenmiş görünüm arasında geçiş yapılabilen dosyalar için geçerlidir. Görünümü değiştirdiğinizde seçiminiz uygulamadan çıkana kadar her dosya için hatırlanır.</translation>
+    </message>
+    <message>
+        <source>截图快捷键</source>
+        <translation>Ekran görüntüsü kısayolu</translation>
+    </message>
+    <message>
+        <source>按 Ctrl 或 Alt 加字母、数字或 F1–F12，可加 Shift。Esc 取消。</source>
+        <translation>Ctrl veya Alt ile bir harf, rakam ya da F1–F12 kullanın. Shift eklenebilir. Esc iptal eder.</translation>
+    </message>
+    <message>
+        <source>快捷键已被占用，请换一个组合。</source>
+        <translation>Kısayol kullanımda. Başka bir tuş birleşimi seçin.</translation>
+    </message>
+    <message>
+        <source>按下组合键</source>
+        <translation>Kısayola basın</translation>
+    </message>
+    <message>
+        <source>恢复默认</source>
+        <translation>Varsayılana dön</translation>
+    </message>
+    <message>
+        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <translation>Sistem genelinde. İşaretlemek, kopyalamak veya paylaşmak için alan seçin.</translation>
+    </message>
+    <message>
+        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <translation>Uygulama içinde. İşaretlemek, kopyalamak veya paylaşmak için alan seçin.</translation>
     </message>
 </context>
 <context>
@@ -1588,6 +1624,137 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>无法读取或复制文本</source>
         <translation>Metin okunamadı veya kopyalanamadı</translation>
+    </message>
+    <message>
+        <source>无法读取或复制图片</source>
+        <translation>Resim okunamadı veya kopyalanamadı</translation>
+    </message>
+    <message>
+        <source>图片已复制</source>
+        <translation>Resim kopyalandı</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Screenshot</name>
+    <message>
+        <source>截图</source>
+        <translation>Ekran görüntüsü</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Farklı kaydet</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查目标路径。</source>
+        <translation>Kaydedilemedi. Hedef yolu kontrol edin.</translation>
+    </message>
+    <message>
+        <source>拖动移动，滚轮缩放，右键查看更多操作，双击关闭</source>
+        <translation>Taşımak için sürükleyin, yakınlaştırmak için tekerleği kullanın, seçenekler için sağ tıklayın, kapatmak için çift tıklayın.</translation>
+    </message>
+    <message>
+        <source>复制图片</source>
+        <translation>Resmi kopyala</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>矩形</source>
+        <translation>Dikdörtgen</translation>
+    </message>
+    <message>
+        <source>椭圆</source>
+        <translation>Elips</translation>
+    </message>
+    <message>
+        <source>箭头</source>
+        <translation>Ok</translation>
+    </message>
+    <message>
+        <source>画笔</source>
+        <translation>Kalem</translation>
+    </message>
+    <message>
+        <source>马赛克</source>
+        <translation>Mozaik</translation>
+    </message>
+    <message>
+        <source>文字</source>
+        <translation>Metin</translation>
+    </message>
+    <message>
+        <source>表情</source>
+        <translation>Emoji</translation>
+    </message>
+    <message>
+        <source>撤销</source>
+        <translation>Geri al</translation>
+    </message>
+    <message>
+        <source>重做</source>
+        <translation>Yinele</translation>
+    </message>
+    <message>
+        <source>提取文字</source>
+        <translation>Metni çıkar</translation>
+    </message>
+    <message>
+        <source>钉在屏幕上</source>
+        <translation>Ekrana sabitle</translation>
+    </message>
+    <message>
+        <source>添加至分享</source>
+        <translation>Paylaşıma ekle</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>完成并复制</source>
+        <translation>Bitir ve kopyala</translation>
+    </message>
+    <message>
+        <source>大小</source>
+        <translation>Boyut</translation>
+    </message>
+    <message>
+        <source>拖选区域，按 Esc 或右键取消</source>
+        <translation>Alanı seçmek için sürükleyin. İptal için Esc tuşuna basın veya sağ tıklayın.</translation>
+    </message>
+    <message>
+        <source>正在识别文字…</source>
+        <translation>Metin tanınıyor…</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>Tüm metni kopyala</translation>
+    </message>
+    <message>
+        <source>未识别到文字</source>
+        <translation>Metin bulunamadı</translation>
+    </message>
+    <message>
+        <source>完成标注</source>
+        <translation>İşaretleri uygula</translation>
+    </message>
+    <message>
+        <source>识别失败，请检查 OCR 组件和语言文件。</source>
+        <translation>Tanıma başarısız oldu. OCR bileşenlerini ve dil dosyalarını kontrol edin.</translation>
+    </message>
+    <message>
+        <source>描边</source>
+        <translation>Kontur</translation>
+    </message>
+    <message>
+        <source>无描边</source>
+        <translation>Kontur yok</translation>
+    </message>
+    <message>
+        <source>字号</source>
+        <translation>Yazı boyutu</translation>
     </message>
 </context>
 </TS>

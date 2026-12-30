@@ -29,7 +29,10 @@ ctest --test-dir build -C Release --rerun-failed -j 1 --output-on-failure
 | [下载](../test/download_test.cpp) | `download`、`download_ui` | 分片续传、直连与转发、校验失败、副本保护、网络预览计数 |
 | [网页](../test/receive_test.mjs) | `mobile_receive` | 扫码、按需发布、直连回退、预览状态、刷新和缓存 |
 | 进程与主窗口 | `instance`、`desktop`、`preferences` | 重复启动、文件转交、拖放、启动恢复、设置持久化 |
-| 预览与编辑 | `preview`、`preview_formats` | 长文分页、表格编辑、保存冲突、图片、PDF 和音频 |
+| 窗口动画 | `window_motion` | 最大化和还原过程中的标签指示线对齐、窗口位置、圆角和最小化 |
+| 截图 | `screenshot`、`hotkey_windows` | 离屏选区调整、主题切换、工具栏过渡、字号下拉框、文字框伸缩和换行、重新编辑、描边文字在选区四角和中央的像素对比、撤销、复制、钉图关闭、图片便签分享、预览、再次标注、保存、另存和恢复。检查新截图、重新框选和重启后默认无工具选中，手动选择工具后恢复各自设置。内置 OCR 时检查弹框位置和全自动混排识别。Windows 另测原生热键注册、消息和释放 |
+| 文字识别 | `ocr`、`ocr_bundled` | 用本地生成的样图验证异步识别。基础测试在没有引擎时跳过。内置引擎构建另测 12 种语言、小字号混排和深色低对比度多行文字，缺少对应字体时只检查数字及模型文件 |
+| 预览与编辑 | `preview`、`preview_modes`、`preview_formats` | 默认渲染、同名文件的独立选择、重启后的默认值、长文分页、表格编辑、保存冲突、图片、PDF 和音频 |
 | 视频 | `video`、`video_windows` | 播放、拖动定位、断线重试、换版停播。后者仅在 Windows 注册 |
 | 菜单与展示 | `menu`、`tray`、`about`、`themes`、`mobile_themes`、`languages` | 菜单、托盘、组件许可、桌面和网页配色、多语言布局 |
 | 列表交互 | `selection`、`scrolling`、`list_motion` | 多选、滚动、动画、窄窗口、访问节点按钮及列对齐 |
@@ -46,6 +49,7 @@ node --test test/receive_test.mjs
 
 - **缺少网页测试时**，检查 `node --version`。将 Node.js 18.1 及以上版本放入 PATH 后重新配置 CMake。网页脚本用例在 CTest 中合并为 `mobile_receive` 一项。
 - **Windows 离屏测试**需要在当前终端找到 Qt 和第三方 DLL。文字显示方框或布局异常时，用 PowerShell 设置 `$env:QT_QPA_FONTDIR = "$env:WINDIR/Fonts"` 后复测。
+- **Windows 原生窗口动画**可运行 `.\build\window_test.exe -platform windows --motion --native-resize`。测试窗口会短暂最大化再还原，观察是否闪烁。离屏测试只检查布局和动画状态。
 - **Linux 与 WSL** 可用 `fc-match sans` 确认实际字体。改动布局后，分别用系统默认字体和 Ubuntu 字体检查最小窗口下的多语言布局。网络测试使用多个回环地址，有代理时可在子 shell 中设置直连。
 
 ```sh

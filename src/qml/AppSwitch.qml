@@ -4,8 +4,9 @@ import QtQuick.Controls.Basic
 AbstractButton {
     id: control
     property string description: ""
+    property bool prominent: !description
     implicitWidth: 44
-    implicitHeight: Math.max(28,labels.implicitHeight)
+    implicitHeight: Math.max(28,labels.implicitHeight) + topPadding + bottomPadding
     padding: 0
     hoverEnabled: enabled
     // The backing setting determines the state, including after failed writes.
@@ -24,8 +25,10 @@ AbstractButton {
             UiText {
                 text: control.text
                 height: 28
-                font.pixelSize: control.description ? 14 : 18
-                font.weight: control.description ? Font.DemiBold : Font.Bold
+                width: Math.max(1,stateLabel.x-12)
+                font.pixelSize: control.prominent ? 18 : 14
+                font.weight: control.prominent ? Font.Bold : Font.DemiBold
+                fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12
             }
             UiText {
                 visible: !!control.description
@@ -35,6 +38,7 @@ AbstractButton {
             }
         }
         UiText {
+            id: stateLabel
             objectName: control.objectName + "State"
             anchors { right: track.left; rightMargin: 10; verticalCenter: track.verticalCenter }
             text: control.checked ? qsTr("已开启") : qsTr("已关闭")

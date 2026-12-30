@@ -823,6 +823,7 @@ Remote Downloads::previewSource(const QString& key, const QString& savedPath) co
             file.note = row["note"].toString();
             file.textFile = row["textFile"].toBool();
             file.imageFile = row["imageFile"].toBool();
+            file.imageNote = row["imageNote"].toBool();
             file.videoType = row["videoType"].toString();
             file.audioType = row["audioType"].toString();
             file.pdfFile = row["pdfFile"].toBool();
@@ -857,7 +858,8 @@ QVariantMap Downloads::row(const Remote& remote) const
     const auto task = std::ranges::find_if(queue,[&](const Task& t) { return t.remote.key()==key; });
     const bool pending = task!=queue.end();
     return {{"key",key},{"name",file.name},{"bytes",file.bytes},{"sha",file.sha},{"size",formatSize(file.bytes)},
-        {"note",file.note},{"completeNote",file.completeNote()},{"textFile",file.textFile},{"imageFile",file.imageFile},
+        {"note",file.note},{"completeNote",file.completeNote()},{"imageNote",file.imageNote},
+        {"textFile",file.textFile},{"imageFile",file.imageFile},
         {"videoType",file.videoType},{"audioType",file.audioType},{"pdfFile",file.pdfFile},
         {"newVersion",newer && path.isEmpty() && localState.isEmpty()},{"localState",localState},
         {"source",file.source},{"path",path},{"recordId",recordId},{"running",pending},{"failed",failures.contains(key)},
@@ -1100,7 +1102,7 @@ void Downloads::startMany(const QStringList& keys, const QUrl& target, bool all)
     // Only an explicit selection can request another copy of a saved note.
     for (const auto& entry : std::as_const(records)) {
         const auto record = entry.toMap();
-        if (record["localState"].toString().isEmpty() && (all || record["note"].toString().isEmpty()))
+        if (record["localState"].toString().isEmpty() && (all || (record["note"].toString().isEmpty() && !record["imageNote"].toBool())))
             pending.remove(record["key"].toString());
     }
     const auto first = queue.size();

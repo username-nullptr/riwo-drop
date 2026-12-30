@@ -370,21 +370,13 @@
         <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
         <translation>デスクトップアプリとブラウザーの各タブをそれぞれ 1 ノードとして数えます。同じノードのポートはまとめて表示します。</translation>
     </message>
+    <message>
+        <source>复制图片</source>
+        <translation>画像をコピー</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
-    <message>
-        <source>网络恢复后，对方即可下载</source>
-        <translation>接続が戻るとダウンロードできます</translation>
-    </message>
-    <message>
-        <source>拖放文件到这里</source>
-        <translation>ファイルをドロップ</translation>
-    </message>
-    <message>
-        <source>添加后，对方即可通过链接下载</source>
-        <translation>リンクからダウンロードできます</translation>
-    </message>
     <message>
         <source>选择文件</source>
         <translation>ファイル選択</translation>
@@ -394,12 +386,8 @@
         <translation>メモ</translation>
     </message>
     <message>
-        <source>开启局域网分享后，对方即可下载</source>
-        <translation>LAN 共有を開始すると相手がダウンロードできます</translation>
-    </message>
-    <message>
-        <source>其他 App 仍可下载文件</source>
-        <translation>他のアプリからも引き続きダウンロードできます</translation>
+        <source>截图</source>
+        <translation>スクリーンショット</translation>
     </message>
 </context>
 <context>
@@ -559,6 +547,14 @@
     <message>
         <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
         <translation>終了時に更新をインストールします。その後、Riwo Drop を手動で起動してください。</translation>
+    </message>
+    <message>
+        <source>截图已复制到剪贴板</source>
+        <translation>スクリーンショットをクリップボードにコピーしました</translation>
+    </message>
+    <message>
+        <source>无法截图，请检查屏幕录制权限。</source>
+        <translation>画面をキャプチャできません。画面収録の権限を確認してください。</translation>
     </message>
 </context>
 <context>
@@ -742,6 +738,10 @@
     <message>
         <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
         <translation>%1 個のノードがアクセス中です。保存するとアクセスが中断されます。続行しますか？</translation>
+    </message>
+    <message>
+        <source>标注</source>
+        <translation>注釈を追加</translation>
     </message>
 </context>
 <context>
@@ -1044,6 +1044,42 @@
     <message>
         <source>更改目录</source>
         <translation>フォルダー変更</translation>
+    </message>
+    <message>
+        <source>文件预览时优先显示渲染结果</source>
+        <translation>ファイルのプレビュー時にレンダリング結果を優先して表示</translation>
+    </message>
+    <message>
+        <source>适用于可在纯文本和渲染视图间切换的文件。手动切换后，退出应用前会记住每个文件的选择。</source>
+        <translation>プレーンテキストとレンダリング表示を切り替えられるファイルに適用します。表示を切り替えると、アプリを終了するまでファイルごとに選択を記憶します。</translation>
+    </message>
+    <message>
+        <source>截图快捷键</source>
+        <translation>スクリーンショットのショートカット</translation>
+    </message>
+    <message>
+        <source>按 Ctrl 或 Alt 加字母、数字或 F1–F12，可加 Shift。Esc 取消。</source>
+        <translation>Ctrl または Alt ＋ 英数字か F1–F12。Shift も使用可。Esc でキャンセル。</translation>
+    </message>
+    <message>
+        <source>快捷键已被占用，请换一个组合。</source>
+        <translation>使用中のショートカットです。別の組み合わせを選んでください。</translation>
+    </message>
+    <message>
+        <source>按下组合键</source>
+        <translation>キーを押してください</translation>
+    </message>
+    <message>
+        <source>恢复默认</source>
+        <translation>既定に戻す</translation>
+    </message>
+    <message>
+        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <translation>グローバルで有効。範囲選択後に注釈、コピー、共有ができます。</translation>
+    </message>
+    <message>
+        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <translation>アプリ内で有効。範囲選択後に注釈、コピー、共有ができます。</translation>
     </message>
 </context>
 <context>
@@ -1587,6 +1623,137 @@
     <message>
         <source>无法读取或复制文本</source>
         <translation>テキストの読み込みまたはコピーができません</translation>
+    </message>
+    <message>
+        <source>无法读取或复制图片</source>
+        <translation>画像の読み込みまたはコピーができません</translation>
+    </message>
+    <message>
+        <source>图片已复制</source>
+        <translation>画像をコピーしました</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Screenshot</name>
+    <message>
+        <source>截图</source>
+        <translation>スクリーンショット</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>名前を付けて保存</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查目标路径。</source>
+        <translation>保存できません。保存先を確認してください。</translation>
+    </message>
+    <message>
+        <source>拖动移动，滚轮缩放，右键查看更多操作，双击关闭</source>
+        <translation>ドラッグで移動、ホイールで拡大縮小、右クリックでメニュー、ダブルクリックで閉じる</translation>
+    </message>
+    <message>
+        <source>复制图片</source>
+        <translation>画像をコピー</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>矩形</source>
+        <translation>長方形</translation>
+    </message>
+    <message>
+        <source>椭圆</source>
+        <translation>楕円</translation>
+    </message>
+    <message>
+        <source>箭头</source>
+        <translation>矢印</translation>
+    </message>
+    <message>
+        <source>画笔</source>
+        <translation>ペン</translation>
+    </message>
+    <message>
+        <source>马赛克</source>
+        <translation>モザイク</translation>
+    </message>
+    <message>
+        <source>文字</source>
+        <translation>テキスト</translation>
+    </message>
+    <message>
+        <source>表情</source>
+        <translation>絵文字</translation>
+    </message>
+    <message>
+        <source>撤销</source>
+        <translation>元に戻す</translation>
+    </message>
+    <message>
+        <source>重做</source>
+        <translation>やり直す</translation>
+    </message>
+    <message>
+        <source>提取文字</source>
+        <translation>テキストを抽出</translation>
+    </message>
+    <message>
+        <source>钉在屏幕上</source>
+        <translation>画面に固定</translation>
+    </message>
+    <message>
+        <source>添加至分享</source>
+        <translation>共有に追加</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>完成并复制</source>
+        <translation>完了してコピー</translation>
+    </message>
+    <message>
+        <source>大小</source>
+        <translation>サイズ</translation>
+    </message>
+    <message>
+        <source>拖选区域，按 Esc 或右键取消</source>
+        <translation>ドラッグして範囲を選択。Esc または右クリックでキャンセル</translation>
+    </message>
+    <message>
+        <source>正在识别文字…</source>
+        <translation>文字を認識中…</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>全文をコピー</translation>
+    </message>
+    <message>
+        <source>未识别到文字</source>
+        <translation>文字が見つかりません</translation>
+    </message>
+    <message>
+        <source>完成标注</source>
+        <translation>注釈を適用</translation>
+    </message>
+    <message>
+        <source>识别失败，请检查 OCR 组件和语言文件。</source>
+        <translation>認識できませんでした。OCR コンポーネントと言語ファイルを確認してください。</translation>
+    </message>
+    <message>
+        <source>描边</source>
+        <translation>縁取り</translation>
+    </message>
+    <message>
+        <source>无描边</source>
+        <translation>縁取りなし</translation>
+    </message>
+    <message>
+        <source>字号</source>
+        <translation>文字サイズ</translation>
     </message>
 </context>
 </TS>

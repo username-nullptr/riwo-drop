@@ -1,0 +1,17 @@
+Riwo Drop offline text recognition
+
+Tesseract 5.5.6
+https://github.com/tesseract-ocr/tesseract/tree/5.5.6
+Apache License 2.0, see Tesseract.txt.
+
+tessdata_fast 4.1.0
+https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0
+Unmodified language data for chi_sim, chi_tra, deu, eng, fra, ita, jpn, kor, por,
+rus, spa and tur. Apache License 2.0, see Tesseract.txt.
+LatinLight.traineddata is derived from script/Latin.traineddata in that
+release. Riwo Drop removed the large lstm-word-dawg dictionary and retained
+the original recognition network, character set and other components.
+
+Leptonica 1.87.0
+https://github.com/DanBloomberg/leptonica/tree/1.87.0
+See leptonica-license.txt for copyright, license and disclaimer.

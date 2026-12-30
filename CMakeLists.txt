@@ -45,8 +45,7 @@ add_library(drop STATIC src/relay.cpp src/tls.cpp src/network.cpp src/qr.cpp ven
 target_compile_features(drop PUBLIC cxx_std_20)
 target_include_directories(drop PUBLIC src PRIVATE vendor)
 target_compile_definitions(drop PUBLIC QT_NO_KEYWORDS RIWO_OPENSSL_SUPPORT=1)
-target_link_libraries(drop PUBLIC Riwo::websocket Riwo::system Riwo::crypto Qt6::Core Qt6::Network OpenSSL::SSL OpenSSL::Crypto
-    PRIVATE Qt6::Gui)
+target_link_libraries(drop PUBLIC Riwo::websocket Riwo::system Riwo::crypto Qt6::Core Qt6::Gui Qt6::Network OpenSSL::SSL OpenSSL::Crypto)
 if(MSVC)
     target_compile_options(drop PUBLIC /utf-8 /permissive- /bigobj)
     target_compile_definitions(drop PUBLIC _WIN32_WINNT=0x0A00 NOMINMAX)
@@ -56,9 +55,11 @@ qt_add_resources(drop "browser_formats" PREFIX "/" FILES vendor/pdf.min.mjs vend
 qt_add_resources(drop "browser_hash" PREFIX "/" FILES vendor/sha256.umd.min.js licenses/hash-wasm.txt)
 qt_add_resources(drop "browser_markdown" PREFIX "/" FILES vendor/marked.umd.js licenses/marked.txt)
 add_library(drop_ui STATIC src/controller.cpp src/instance.cpp src/updates.cpp src/downloads.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
-    src/previewrender.cpp src/videoplayback.cpp src/art.cpp src/scenery.cpp)
+    src/previewrender.cpp src/videoplayback.cpp src/art.cpp src/scenery.cpp
+    src/screenshot.cpp src/captureoverlay.cpp src/ocr.cpp)
 set(drop_qml
     src/qml/Main.qml src/qml/TopBar.qml src/qml/Hero.qml src/qml/FilePane.qml
+    src/qml/Capture.qml src/qml/PinnedPicture.qml src/qml/PictureSaveDialog.qml src/qml/AppComboBox.qml
     src/qml/SharePanel.qml src/qml/SettingsPage.qml src/qml/AppSwitch.qml
     src/qml/Theme.qml src/qml/UiText.qml src/qml/Glyph.qml src/qml/AppButton.qml
     src/qml/WindowControls.qml src/qml/WindowFrame.qml
@@ -104,11 +105,12 @@ qt_add_translations(drop_ui
         translations/drop_it.ts translations/drop_pt_BR.ts translations/drop_tr.ts
     INCLUDE_DIRECTORIES src
     SOURCES src/downloads.h src/downloads.cpp src/controller.h src/controller.cpp src/nearbycatalog.cpp
-        src/relay.cpp src/preview.cpp src/main.cpp src/traymenu.cpp ${drop_qml}
+        src/relay.cpp src/preview.cpp src/main.cpp src/traymenu.cpp src/screenshot.cpp src/captureoverlay.cpp ${drop_qml}
     LUPDATE_OPTIONS -source-language zh_CN -locations none -no-obsolete
     RESOURCE_PREFIX "/i18n"
 )
-target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::WebSockets Qt6::Multimedia)
+target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::WebSockets Qt6::Multimedia
+    PRIVATE Qt6::Widgets)
 qt_add_executable(RiwoDrop WIN32 src/main.cpp src/traymenu.cpp)
 target_link_libraries(RiwoDrop PRIVATE drop_ui Qt6::Widgets Qt6::Multimedia)
 if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -120,7 +122,7 @@ if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 if(WIN32)
     target_link_libraries(RiwoUpdater PRIVATE shell32 ole32)
-    target_link_libraries(drop_ui PRIVATE comctl32 iphlpapi ole32)
+    target_link_libraries(drop_ui PRIVATE comctl32 dwmapi iphlpapi ole32)
     # All executables link drop and share one runtime directory. Refresh DLLs
     # even when a DLL changes without changing its import library.
     add_custom_target(riwo_runtime
@@ -177,6 +179,12 @@ if(RIWODROP_TESTS)
     add_executable(window_test test/window_test.cpp)
     target_link_libraries(window_test PRIVATE drop_ui Qt6::Test Qt6::Widgets Qt6::Multimedia)
     add_test(NAME desktop COMMAND window_test -platform offscreen)
+    add_test(NAME window_motion COMMAND window_test -platform offscreen --motion)
+    add_test(NAME screenshot COMMAND window_test -platform offscreen --screenshot)
+    add_test(NAME ocr COMMAND window_test -platform offscreen --ocr)
+    set_tests_properties(ocr PROPERTIES TIMEOUT 45 SKIP_RETURN_CODE 77)
+    add_test(NAME preview_modes COMMAND window_test -platform offscreen --preview-modes)
+    set_tests_properties(window_motion screenshot preview_modes PROPERTIES TIMEOUT 30 ENVIRONMENT "QT_QUICK_BACKEND=software")
     add_test(NAME download_ui COMMAND window_test -platform offscreen --downloads)
     add_test(NAME preview COMMAND window_test -platform offscreen --preview)
     add_test(NAME preview_formats COMMAND window_test -platform offscreen --formats)
@@ -184,6 +192,8 @@ if(RIWODROP_TESTS)
     add_test(NAME video COMMAND window_test -platform offscreen --video "${CMAKE_CURRENT_SOURCE_DIR}/test/colors.mp4")
     set_tests_properties(video PROPERTIES TIMEOUT 45 ENVIRONMENT "QT_QUICK_BACKEND=software")
     if(WIN32)
+        add_test(NAME hotkey_windows COMMAND window_test -platform windows --hotkey)
+        set_tests_properties(hotkey_windows PROPERTIES TIMEOUT 10)
         set_property(TEST video APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=ffmpeg")
         add_test(NAME video_windows COMMAND window_test -platform offscreen --video "${CMAKE_CURRENT_SOURCE_DIR}/test/colors.mp4")
         set_tests_properties(video_windows PROPERTIES TIMEOUT 45
@@ -205,7 +215,7 @@ if(RIWODROP_TESTS)
     # Qt's offscreen plugin otherwise measures translated labels as square placeholders.
     if(WIN32 AND IS_DIRECTORY "$ENV{WINDIR}/Fonts")
         file(TO_CMAKE_PATH "$ENV{WINDIR}/Fonts" windows_fonts)
-        set_property(TEST desktop about preview preview_formats preferences selection themes languages APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${windows_fonts}")
+        set_property(TEST desktop window_motion screenshot ocr about preview preview_modes preview_formats preferences selection themes languages APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${windows_fonts}")
     endif()
     add_executable(nearby_test test/nearby_test.cpp)
     target_link_libraries(nearby_test PRIVATE drop_ui Qt6::Test)

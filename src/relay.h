@@ -2,6 +2,7 @@
 #include "network.h"
 #include <QByteArray>
 #include <QByteArrayView>
+#include <QImage>
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QList>
@@ -43,6 +44,7 @@ struct Item {
     bool missing = false; // Local source was removed while shared.
     bool versioned = false; // Remote supports version-bound reads and final HEAD.
     bool review = false; // A different file occupies a previously shared path.
+    bool imageNote = false; // A screenshot stored alongside the text notes.
     QString playbackType() const { return audioType.isEmpty() ? videoType : audioType; }
     bool completeNote() const { return !note.isEmpty() && note.toUtf8().size()==bytes; }
     bool operator==(const Item&) const = default;
@@ -91,7 +93,7 @@ struct State {
 // Updates originate on one I/O thread. Post a copy to the GUI event loop.
 using Observer = std::function<void(const State&, QString message, bool error)>;
 
-struct TextEdit {
+struct FileEdit {
     QString id, sha, text, destination;
     QString expected; // Disk digest confirmed in the conflict dialog, or "missing".
     bool reload = false;
@@ -99,6 +101,7 @@ struct TextEdit {
     // The editor retains the original format even if another program replaces the file.
     QString original;
     QByteArray prefix;
+    QImage image;
 };
 struct EditResult {
     QString status = "failed";
@@ -124,8 +127,9 @@ public:
     void restore(QList<LocalShare> files);
     void share(QString path);
     void note(QString text, QString title = "便签");
+    void imageNote(QImage image, QString title);
     void saveNote(QString id, QString sha, QString text, QString destination, std::function<void(bool)> done);
-    void saveText(TextEdit edit, std::function<void(EditResult)> done);
+    void saveEdit(FileEdit edit, std::function<void(EditResult)> done);
     void remove(QString id);
     void approve(QString id, QString sha);
 private:

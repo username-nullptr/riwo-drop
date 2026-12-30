@@ -371,21 +371,13 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
         <translation>L’application de bureau et chaque onglet du navigateur comptent chacun pour un nœud. Les ports d’un même nœud sont regroupés.</translation>
     </message>
+    <message>
+        <source>复制图片</source>
+        <translation>Copier l’image</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
-    <message>
-        <source>网络恢复后，对方即可下载</source>
-        <translation>Téléchargement possible dès le retour du réseau</translation>
-    </message>
-    <message>
-        <source>拖放文件到这里</source>
-        <translation>Déposez vos fichiers</translation>
-    </message>
-    <message>
-        <source>添加后，对方即可通过链接下载</source>
-        <translation>Partage par lien</translation>
-    </message>
     <message>
         <source>选择文件</source>
         <translation>Choisir les fichiers</translation>
@@ -395,12 +387,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Note</translation>
     </message>
     <message>
-        <source>开启局域网分享后，对方即可下载</source>
-        <translation>Activez le partage en réseau</translation>
-    </message>
-    <message>
-        <source>其他 App 仍可下载文件</source>
-        <translation>Les autres applis peuvent encore télécharger</translation>
+        <source>截图</source>
+        <translation>Capture d’écran</translation>
     </message>
 </context>
 <context>
@@ -560,6 +548,14 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
         <translation>La mise à jour sera installée à la fermeture. Relancez ensuite Riwo Drop manuellement.</translation>
+    </message>
+    <message>
+        <source>截图已复制到剪贴板</source>
+        <translation>Capture copiée dans le presse-papiers</translation>
+    </message>
+    <message>
+        <source>无法截图，请检查屏幕录制权限。</source>
+        <translation>Capture impossible. Vérifiez les autorisations d’enregistrement de l’écran.</translation>
     </message>
 </context>
 <context>
@@ -743,6 +739,10 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
         <translation>L’enregistrement interrompra l’accès des nœuds actifs (%1). Continuer&#xa0;?</translation>
+    </message>
+    <message>
+        <source>标注</source>
+        <translation>Annoter</translation>
     </message>
 </context>
 <context>
@@ -1045,6 +1045,42 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>更改目录</source>
         <translation>Changer de dossier</translation>
+    </message>
+    <message>
+        <source>文件预览时优先显示渲染结果</source>
+        <translation>Privilégier le rendu dans l’aperçu des fichiers</translation>
+    </message>
+    <message>
+        <source>适用于可在纯文本和渲染视图间切换的文件。手动切换后，退出应用前会记住每个文件的选择。</source>
+        <translation>Pour les fichiers avec vue en texte brut et rendu. Après un changement de vue, votre choix est mémorisé pour chaque fichier jusqu’à la fermeture de l’application.</translation>
+    </message>
+    <message>
+        <source>截图快捷键</source>
+        <translation>Raccourci de capture d’écran</translation>
+    </message>
+    <message>
+        <source>按 Ctrl 或 Alt 加字母、数字或 F1–F12，可加 Shift。Esc 取消。</source>
+        <translation>Ctrl ou Alt avec une lettre, un chiffre ou F1–F12. Maj facultatif. Échap pour annuler.</translation>
+    </message>
+    <message>
+        <source>快捷键已被占用，请换一个组合。</source>
+        <translation>Raccourci déjà utilisé. Choisissez une autre combinaison.</translation>
+    </message>
+    <message>
+        <source>按下组合键</source>
+        <translation>Saisir un raccourci</translation>
+    </message>
+    <message>
+        <source>恢复默认</source>
+        <translation>Réinitialiser</translation>
+    </message>
+    <message>
+        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <translation>Raccourci global. Sélectionnez une zone à annoter, copier ou partager.</translation>
+    </message>
+    <message>
+        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <translation>Dans l’application. Sélectionnez une zone à annoter, copier ou partager.</translation>
     </message>
 </context>
 <context>
@@ -1588,6 +1624,137 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>无法读取或复制文本</source>
         <translation>Impossible de lire ou de copier le texte</translation>
+    </message>
+    <message>
+        <source>无法读取或复制图片</source>
+        <translation>Impossible de lire ou de copier l’image</translation>
+    </message>
+    <message>
+        <source>图片已复制</source>
+        <translation>Image copiée</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Screenshot</name>
+    <message>
+        <source>截图</source>
+        <translation>Capture</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Enregistrer sous</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查目标路径。</source>
+        <translation>Échec de l’enregistrement. Vérifiez le chemin de destination.</translation>
+    </message>
+    <message>
+        <source>拖动移动，滚轮缩放，右键查看更多操作，双击关闭</source>
+        <translation>Faites glisser pour déplacer, utilisez la molette pour zoomer, le clic droit pour les options et le double-clic pour fermer.</translation>
+    </message>
+    <message>
+        <source>复制图片</source>
+        <translation>Copier l’image</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <source>矩形</source>
+        <translation>Rectangle</translation>
+    </message>
+    <message>
+        <source>椭圆</source>
+        <translation>Ellipse</translation>
+    </message>
+    <message>
+        <source>箭头</source>
+        <translation>Flèche</translation>
+    </message>
+    <message>
+        <source>画笔</source>
+        <translation>Crayon</translation>
+    </message>
+    <message>
+        <source>马赛克</source>
+        <translation>Pixéliser</translation>
+    </message>
+    <message>
+        <source>文字</source>
+        <translation>Texte</translation>
+    </message>
+    <message>
+        <source>表情</source>
+        <translation>Emoji</translation>
+    </message>
+    <message>
+        <source>撤销</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>重做</source>
+        <translation>Rétablir</translation>
+    </message>
+    <message>
+        <source>提取文字</source>
+        <translation>Extraire le texte</translation>
+    </message>
+    <message>
+        <source>钉在屏幕上</source>
+        <translation>Épingler à l’écran</translation>
+    </message>
+    <message>
+        <source>添加至分享</source>
+        <translation>Ajouter au partage</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>完成并复制</source>
+        <translation>Terminer et copier</translation>
+    </message>
+    <message>
+        <source>大小</source>
+        <translation>Taille</translation>
+    </message>
+    <message>
+        <source>拖选区域，按 Esc 或右键取消</source>
+        <translation>Faites glisser pour sélectionner. Échap ou clic droit pour annuler.</translation>
+    </message>
+    <message>
+        <source>正在识别文字…</source>
+        <translation>Reconnaissance du texte…</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>Copier tout le texte</translation>
+    </message>
+    <message>
+        <source>未识别到文字</source>
+        <translation>Aucun texte détecté</translation>
+    </message>
+    <message>
+        <source>完成标注</source>
+        <translation>Appliquer les annotations</translation>
+    </message>
+    <message>
+        <source>识别失败，请检查 OCR 组件和语言文件。</source>
+        <translation>Échec de la reconnaissance. Vérifiez le moteur OCR et les fichiers de langue.</translation>
+    </message>
+    <message>
+        <source>描边</source>
+        <translation>Contour</translation>
+    </message>
+    <message>
+        <source>无描边</source>
+        <translation>Sans contour</translation>
+    </message>
+    <message>
+        <source>字号</source>
+        <translation>Taille du texte</translation>
     </message>
 </context>
 </TS>

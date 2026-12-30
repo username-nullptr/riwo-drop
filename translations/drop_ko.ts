@@ -370,21 +370,13 @@
         <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
         <translation>데스크톱 앱과 각 브라우저 탭은 각각 하나의 노드로 계산됩니다. 같은 노드의 포트는 묶어서 표시됩니다.</translation>
     </message>
+    <message>
+        <source>复制图片</source>
+        <translation>이미지 복사</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
-    <message>
-        <source>网络恢复后，对方即可下载</source>
-        <translation>다시 연결되면 다운로드할 수 있습니다</translation>
-    </message>
-    <message>
-        <source>拖放文件到这里</source>
-        <translation>파일을 놓으세요</translation>
-    </message>
-    <message>
-        <source>添加后，对方即可通过链接下载</source>
-        <translation>링크로 파일을 다운로드할 수 있습니다</translation>
-    </message>
     <message>
         <source>选择文件</source>
         <translation>파일 선택</translation>
@@ -394,12 +386,8 @@
         <translation>텍스트 메모</translation>
     </message>
     <message>
-        <source>开启局域网分享后，对方即可下载</source>
-        <translation>LAN 공유를 켜면 상대방이 다운로드할 수 있습니다</translation>
-    </message>
-    <message>
-        <source>其他 App 仍可下载文件</source>
-        <translation>다른 앱에서 계속 다운로드할 수 있습니다</translation>
+        <source>截图</source>
+        <translation>스크린샷</translation>
     </message>
 </context>
 <context>
@@ -559,6 +547,14 @@
     <message>
         <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
         <translation>종료할 때 업데이트가 설치됩니다. 설치 후 Riwo Drop을 직접 실행하세요.</translation>
+    </message>
+    <message>
+        <source>截图已复制到剪贴板</source>
+        <translation>스크린샷을 클립보드에 복사했습니다</translation>
+    </message>
+    <message>
+        <source>无法截图，请检查屏幕录制权限。</source>
+        <translation>화면을 캡처할 수 없습니다. 화면 녹화 권한을 확인하세요.</translation>
     </message>
 </context>
 <context>
@@ -742,6 +738,10 @@
     <message>
         <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
         <translation>노드 %1개가 접근 중입니다. 저장하면 접근이 중단됩니다. 계속하시겠습니까?</translation>
+    </message>
+    <message>
+        <source>标注</source>
+        <translation>주석 추가</translation>
     </message>
 </context>
 <context>
@@ -1044,6 +1044,42 @@
     <message>
         <source>更改目录</source>
         <translation>폴더 변경</translation>
+    </message>
+    <message>
+        <source>文件预览时优先显示渲染结果</source>
+        <translation>파일 미리보기에서 렌더링 결과 우선 표시</translation>
+    </message>
+    <message>
+        <source>适用于可在纯文本和渲染视图间切换的文件。手动切换后，退出应用前会记住每个文件的选择。</source>
+        <translation>일반 텍스트와 렌더링 보기 간에 전환할 수 있는 파일에 적용됩니다. 보기를 전환하면 앱을 종료할 때까지 파일별로 선택한 보기를 기억합니다.</translation>
+    </message>
+    <message>
+        <source>截图快捷键</source>
+        <translation>스크린샷 단축키</translation>
+    </message>
+    <message>
+        <source>按 Ctrl 或 Alt 加字母、数字或 F1–F12，可加 Shift。Esc 取消。</source>
+        <translation>Ctrl 또는 Alt와 문자, 숫자 또는 F1–F12를 함께 누르세요. Shift 추가 가능. Esc로 취소.</translation>
+    </message>
+    <message>
+        <source>快捷键已被占用，请换一个组合。</source>
+        <translation>이미 사용 중인 단축키입니다. 다른 조합을 선택하세요.</translation>
+    </message>
+    <message>
+        <source>按下组合键</source>
+        <translation>키 조합 입력</translation>
+    </message>
+    <message>
+        <source>恢复默认</source>
+        <translation>기본값 복원</translation>
+    </message>
+    <message>
+        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <translation>전역 단축키입니다. 영역을 선택해 표시하거나 복사 또는 공유하세요.</translation>
+    </message>
+    <message>
+        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <translation>앱 전용 단축키입니다. 영역을 선택해 표시하거나 복사 또는 공유하세요.</translation>
     </message>
 </context>
 <context>
@@ -1587,6 +1623,137 @@
     <message>
         <source>无法读取或复制文本</source>
         <translation>텍스트를 읽거나 복사할 수 없습니다</translation>
+    </message>
+    <message>
+        <source>无法读取或复制图片</source>
+        <translation>이미지를 읽거나 복사할 수 없습니다</translation>
+    </message>
+    <message>
+        <source>图片已复制</source>
+        <translation>이미지를 복사했습니다</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Screenshot</name>
+    <message>
+        <source>截图</source>
+        <translation>스크린샷</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>다른 이름으로 저장</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查目标路径。</source>
+        <translation>저장할 수 없습니다. 대상 경로를 확인하세요.</translation>
+    </message>
+    <message>
+        <source>拖动移动，滚轮缩放，右键查看更多操作，双击关闭</source>
+        <translation>드래그하여 이동하고 휠로 확대하거나 축소합니다. 우클릭으로 메뉴를 열고 더블클릭으로 닫습니다.</translation>
+    </message>
+    <message>
+        <source>复制图片</source>
+        <translation>이미지 복사</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>닫기</translation>
+    </message>
+    <message>
+        <source>矩形</source>
+        <translation>사각형</translation>
+    </message>
+    <message>
+        <source>椭圆</source>
+        <translation>타원</translation>
+    </message>
+    <message>
+        <source>箭头</source>
+        <translation>화살표</translation>
+    </message>
+    <message>
+        <source>画笔</source>
+        <translation>펜</translation>
+    </message>
+    <message>
+        <source>马赛克</source>
+        <translation>모자이크</translation>
+    </message>
+    <message>
+        <source>文字</source>
+        <translation>텍스트</translation>
+    </message>
+    <message>
+        <source>表情</source>
+        <translation>이모지</translation>
+    </message>
+    <message>
+        <source>撤销</source>
+        <translation>실행 취소</translation>
+    </message>
+    <message>
+        <source>重做</source>
+        <translation>다시 실행</translation>
+    </message>
+    <message>
+        <source>提取文字</source>
+        <translation>텍스트 추출</translation>
+    </message>
+    <message>
+        <source>钉在屏幕上</source>
+        <translation>화면에 고정</translation>
+    </message>
+    <message>
+        <source>添加至分享</source>
+        <translation>공유에 추가</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>취소</translation>
+    </message>
+    <message>
+        <source>完成并复制</source>
+        <translation>완료 및 복사</translation>
+    </message>
+    <message>
+        <source>大小</source>
+        <translation>크기</translation>
+    </message>
+    <message>
+        <source>拖选区域，按 Esc 或右键取消</source>
+        <translation>드래그하여 영역을 선택하세요. Esc 또는 우클릭으로 취소합니다.</translation>
+    </message>
+    <message>
+        <source>正在识别文字…</source>
+        <translation>텍스트 인식 중…</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>전체 복사</translation>
+    </message>
+    <message>
+        <source>未识别到文字</source>
+        <translation>인식된 텍스트가 없습니다</translation>
+    </message>
+    <message>
+        <source>完成标注</source>
+        <translation>주석 적용</translation>
+    </message>
+    <message>
+        <source>识别失败，请检查 OCR 组件和语言文件。</source>
+        <translation>인식에 실패했습니다. OCR 구성 요소와 언어 파일을 확인하세요.</translation>
+    </message>
+    <message>
+        <source>描边</source>
+        <translation>윤곽선</translation>
+    </message>
+    <message>
+        <source>无描边</source>
+        <translation>윤곽선 없음</translation>
+    </message>
+    <message>
+        <source>字号</source>
+        <translation>글자 크기</translation>
     </message>
 </context>
 </TS>

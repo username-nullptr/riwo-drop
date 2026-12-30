@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>
+#include <QImage>
 #include <QTemporaryDir>
 #include <algorithm>
 #include <condition_variable>
@@ -188,9 +189,9 @@ try {
     };
     check(report.textFile && rangeRead("bytes=0-4")==v1.left(5) &&
           body(get("/files")).contains("versioned"),"versioned read advertised");
-    auto save = [&](drop::TextEdit edit) {
+    auto save = [&](drop::FileEdit edit) {
         std::promise<drop::EditResult> promise;
-        relay.saveText(edit,[&](auto result) { promise.set_value(result); });
+        relay.saveEdit(edit,[&](auto result) { promise.set_value(result); });
         return promise.get_future().get();
     };
     auto result = save({report.id,report.sha,"a,b\n3,4\n"});
@@ -208,7 +209,7 @@ try {
     const auto external = wait([&](auto& s) { return s.items.first().sha!=result.sha; }).items.first();
     check(get(url).status().code()==412,"external edit invalidates the old version");
     url = bare+"?v="+external.sha.toStdString();
-    drop::TextEdit draft{report.id,result.sha,"draft",{}, {},false,false,"a,b\r\n3,4\r\n",v2.left(4)};
+    drop::FileEdit draft{report.id,result.sha,"draft",{}, {},false,false,"a,b\r\n3,4\r\n",v2.left(4)};
     auto collision = save(draft);
     check(collision.status=="conflict" && body(get(url))==disk,"external changes prompt without retaining stale content");
     draft.destination = dir.filePath("draft.csv");
@@ -256,7 +257,7 @@ try {
     check(large.remove(),"remove shared text");
     wait([](auto& s){return s.items.first().missing;});
     check(get(directURL).status().code()==410,"deleted file has no cached copy");
-    drop::TextEdit restore{log.id,next.sha,"restored",{}, {},false,false,"new","new"};
+    drop::FileEdit restore{log.id,next.sha,"restored",{}, {},false,false,"new","new"};
     const auto deleted = save(restore);
     check(deleted.status=="conflict" && deleted.sha=="missing","deleted source prompts before saving");
     restore.expected = deleted.sha;
@@ -276,6 +277,20 @@ try {
     check(body(get(replacement))=="private","explicitly publish replacement");
     relay.remove(log.id);
     wait([](auto& s){return s.items.size()==1;});
+
+    QImage picture(32,16,QImage::Format_RGB32);
+    picture.fill(Qt::blue);
+    relay.imageNote(picture,"截图");
+    const auto imageNote = wait([](auto& s) { return s.items.size()==2; }).items.first();
+    const auto manifest = body(get("/files"));
+    check(imageNote.imageNote && imageNote.imageFile && imageNote.note.isEmpty() &&
+          manifest.contains("\"imageNote\":true") && manifest.contains(imageNote.name.toUtf8()) &&
+          !manifest.contains(imageNote.path.toUtf8()),"screenshot has public image metadata and a private path");
+    const auto png = body(get("/get/"+imageNote.id.toStdString()+"?v="+imageNote.sha.toStdString()));
+    check(QImage::fromData(png,"PNG")==picture,"image note serves the original pixels");
+    relay.remove(imageNote.id);
+    wait([](auto& s){return s.items.size()==1;});
+    check(QFile::remove(imageNote.path),"remove test image");
 
     relay.note("中文便签");
     auto note = wait([](auto& s) { return s.items.size() == 2; }).items.first();

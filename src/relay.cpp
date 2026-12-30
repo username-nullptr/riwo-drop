@@ -13,6 +13,7 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QHash>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -213,7 +214,7 @@ QString diskDigest(const QString& path)
     return QString::fromLatin1(hash.result().toHex());
 }
 
-QByteArray editedBytes(const Item& item, const TextEdit& edit)
+QByteArray editedBytes(const Item& item, const FileEdit& edit)
 {
     const auto& text = edit.text;
     auto original = edit.original;
@@ -644,7 +645,7 @@ struct Relay::Impl {
             // HTTP-only pages renew their shares when polling their own manifest.
             if (mine && !item.onDemand) owners.at(item.id).expires = Clock::now()+pollingGrace;
             list.append(QJsonObject{{"id",item.id},{"name",item.name},{"size",item.bytes},
-                {"sha256",item.sha},{"note",item.note},{"textFile",item.textFile},{"imageFile",item.imageFile},
+                {"sha256",item.sha},{"note",item.note},{"imageNote",item.imageNote},{"textFile",item.textFile},{"imageFile",item.imageFile},
                 {"videoType",item.videoType},{"audioType",item.audioType},{"pdfFile",item.pdfFile},
                 {"web",item.source},{"mine",mine},{"host",hostId},{"versioned",true},{"onDemand",item.onDemand},
                 {"source",item.source.isEmpty() ? hostName+" · "+ip : "网页 · "+item.source}});
@@ -1634,16 +1635,22 @@ struct Relay::Impl {
             std::ranges::stable_sort(jobs,{},&Job::bytes);
             for (const auto& job : std::as_const(jobs)) {
                 if (closing) return;
-                prepareFile(job.file.path,{},{},job.file.id,job.cancelled);
+                prepareFile(job.file.path,{},job.file.id,job.cancelled);
             }
         });
     }
 
-    void prepare(QString path, QByteArray text = {}, QString title = {})
+    struct Note {
+        QString title;
+        QByteArray text;
+        QImage image;
+    };
+
+    void prepare(QString path, Note note = {})
     {
         if (!reserveShare(path)) return;
         update(state,{},false);
-        riwo::post(disk,[this,path,text,title] { prepareFile(path,text,title); });
+        riwo::post(disk,[this,path,note] { prepareFile(path,note); });
     }
 
     // Hash and identify the source without making a second copy.
@@ -1732,6 +1739,7 @@ struct Relay::Impl {
                         next.missing = true;
                     } else {
                         scan(next,observed,blocks,!old.note.isEmpty());
+                        next.imageNote = old.imageNote && next.imageFile;
                     }
                 } catch (const std::exception&) { failed = true; }
                 riwo::post(io,[this,id=old.id,next,source,observed,blocks,failed,attempt]() mutable {
@@ -1762,7 +1770,7 @@ struct Relay::Impl {
         });
     }
 
-    void prepareFile(const QString& path, const QByteArray& text, const QString& title,
+    void prepareFile(const QString& path, const Note& note,
                      const QString& id = {}, const std::shared_ptr<std::atomic_bool>& cancelled = {})
     {
         if (closing || (cancelled && *cancelled)) return;
@@ -1773,7 +1781,8 @@ struct Relay::Impl {
         QString error;
         bool missing = false;
         try {
-            item.name = path.isEmpty() ? title + QDateTime::currentDateTime().toString("-hhmmss") + ".txt"
+            item.name = path.isEmpty() ? safeName(note.title) + QDateTime::currentDateTime().toString("-hhmmss") +
+                                         (note.image.isNull() ? ".txt" : ".png")
                                        : QFileInfo(path).fileName();
             missing = !path.isEmpty() && !QFileInfo(path).isFile();
             item.id = id.isEmpty() ? newId() : id;
@@ -1782,14 +1791,21 @@ struct Relay::Impl {
             if (path.isEmpty()) {
                 item.path = QDir(notes).filePath(item.id+"-"+item.name);
                 QFile file(item.path);
-                if (!QDir().mkpath(notes) || !file.open(QIODevice::NewOnly|QIODevice::WriteOnly) ||
-                    file.write(text)!=text.size() || !file.flush())
+                if (!QDir().mkpath(notes) || !file.open(QIODevice::NewOnly|QIODevice::WriteOnly))
                     throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","保存失败"));
+                const bool written = note.image.isNull() ? file.write(note.text)==note.text.size()
+                                                         : note.image.save(&file,"PNG");
+                if (!written || !file.flush()) {
+                    file.remove();
+                    throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","保存失败"));
+                }
             }
-            const bool note = item.name.startsWith(id+"-") && !id.isEmpty() &&
-                              QFileInfo(path).absolutePath()==notes && item.name.endsWith(".txt");
-            if (note) item.name.remove(0,id.size()+1);
-            scan(item,observed,blocks,path.isEmpty() || note,cancelled);
+            const bool restoredNote = !id.isEmpty() && item.name.startsWith(id+"-") &&
+                QFileInfo(path).absolutePath()==notes && (item.name.endsWith(".txt") || item.name.endsWith(".png"));
+            if (restoredNote) item.name.remove(0,id.size()+1);
+            const bool managed = path.isEmpty() || restoredNote;
+            scan(item,observed,blocks,managed && item.name.endsWith(".txt"),cancelled);
+            item.imageNote = managed && item.imageFile && item.name.endsWith(".png");
             if (closing || (cancelled && *cancelled)) return;
         } catch (const std::exception& ex) {
             error = QString::fromUtf8(ex.what());
@@ -1836,14 +1852,18 @@ struct Relay::Impl {
         });
     }
 
-    void saveText(const TextEdit& edit, std::function<void(EditResult)> done)
+    void saveEdit(const FileEdit& edit, std::function<void(EditResult)> done)
     {
         const auto current = std::ranges::find(state.items,edit.id,&Item::id);
         const bool exporting = !edit.destination.isEmpty();
         const QFileInfo target(edit.destination);
-        if (current==state.items.end() || (!current->textFile && edit.prefix.isNull()) || current->path.isEmpty() ||
+        const bool imageEdit = !edit.image.isNull();
+        if (current==state.items.end() || current->path.isEmpty() ||
+            (imageEdit && (!current->imageNote || edit.copyNote)) ||
+            (!imageEdit && !edit.copyNote && !current->textFile && edit.prefix.isNull()) ||
             saving.contains(edit.id) ||
-            (edit.copyNote && (current->note.isEmpty() || !exporting)) ||
+            (edit.copyNote && ((current->note.isEmpty() && !current->imageNote) || !exporting ||
+                               current->missing || current->review || current->sha!=edit.sha)) ||
             (!current->note.isEmpty() && !edit.reload && !edit.copyNote && edit.text.trimmed().isEmpty()) ||
             (exporting && (edit.reload || !target.isAbsolute() ||
                 std::ranges::any_of(state.items,[&](const Item& entry) {
@@ -1866,7 +1886,7 @@ struct Relay::Impl {
         saving.insert(edit.id);
         ++state.preparing;
         update(state,{},false);
-        riwo::post(disk,[this,item=*current,source=local.at(edit.id),edit,exporting,done]() mutable {
+        riwo::post(disk,[this,item=*current,source=local.at(edit.id),edit,exporting,imageEdit,done]() mutable {
             const auto old = item;
             Stamp observed;
             QByteArray blocks;
@@ -1874,12 +1894,14 @@ struct Relay::Impl {
                 if (edit.copyNote) {
                     QFile source(item.path);
                     QSaveFile output(edit.destination);
+                    QCryptographicHash hash(QCryptographicHash::Sha256);
                     if (!source.open(QIODevice::ReadOnly) || !output.open(QIODevice::WriteOnly)) return {};
                     while (!source.atEnd()) {
                         const auto bytes = source.read(chunkSize);
                         if (bytes.isEmpty() || output.write(bytes)!=bytes.size()) return {};
+                        hash.addData(bytes);
                     }
-                    if (output.pos()!=item.bytes || !output.commit()) return {};
+                    if (output.pos()!=item.bytes || hash.result().toHex()!=item.sha.toLatin1() || !output.commit()) return {};
                     return {"exported"};
                 }
                 const auto expected = edit.expected.isEmpty() ? edit.sha : edit.expected;
@@ -1890,10 +1912,17 @@ struct Relay::Impl {
                     if (!source.open(QIODevice::ReadOnly)) return {};
                     bytes = source.readAll();
                     if (source.error()!=QFile::NoError) return {};
-                    QStringDecoder decoder(QStringConverter::encodingForData(bytes).value_or(QStringConverter::Utf8),
-                                           QStringConverter::Flag::Stateless);
-                    const QString decoded = decoder(bytes);
-                    if (decoder.hasError() || decoded.contains(QChar::Null)) return {};
+                    if (imageEdit) {
+                        if (QImage::fromData(bytes,"PNG").isNull()) return {};
+                    } else {
+                        QStringDecoder decoder(QStringConverter::encodingForData(bytes).value_or(QStringConverter::Utf8),
+                                               QStringConverter::Flag::Stateless);
+                        const QString decoded = decoder(bytes);
+                        if (decoder.hasError() || decoded.contains(QChar::Null)) return {};
+                    }
+                } else if (imageEdit) {
+                    QBuffer output(&bytes);
+                    if (!output.open(QIODevice::WriteOnly) || !edit.image.save(&output,"PNG")) return {};
                 } else {
                     bytes = editedBytes(item,edit);
                 }
@@ -1902,7 +1931,8 @@ struct Relay::Impl {
                 if (exporting) return output.commit() ? EditResult{"exported"} : EditResult{};
 
                 item = Item{old.id,old.name,{},bytes.size(),old.path};
-                item.textFile = true;
+                item.textFile = !imageEdit;
+                item.imageNote = item.imageFile = imageEdit;
                 item.sha = QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
                 for (qsizetype pos=0;pos<bytes.size();pos+=webBlock)
                     blocks += QCryptographicHash::hash(QByteArrayView(bytes).sliced(pos,std::min<qsizetype>(webBlock,bytes.size()-pos)),QCryptographicHash::Sha256);
@@ -2090,20 +2120,26 @@ void Relay::share(QString path)
 
 void Relay::note(QString text, QString title)
 {
-    riwo::post(impl->io, [p = impl.get(), text, title] { p->prepare({}, text.toUtf8(), title); });
+    riwo::post(impl->io, [p = impl.get(), text, title] { p->prepare({}, {title,text.toUtf8(),{}}); });
+}
+
+void Relay::imageNote(QImage image, QString title)
+{
+    if (image.isNull()) return;
+    riwo::post(impl->io, [p = impl.get(), image, title] { p->prepare({}, {title,{},image}); });
 }
 
 void Relay::saveNote(QString id, QString sha, QString text, QString destination, std::function<void(bool)> done)
 {
-    saveText({id,sha,text,destination,{},false,!destination.isEmpty()},[done](const EditResult& result) {
+    saveEdit({id,sha,text,destination,{},false,!destination.isEmpty()},[done](const EditResult& result) {
         done(result.status=="saved" || result.status=="exported");
     });
 }
 
-void Relay::saveText(TextEdit edit, std::function<void(EditResult)> done)
+void Relay::saveEdit(FileEdit edit, std::function<void(EditResult)> done)
 {
     riwo::post(impl->io,[p=impl.get(),edit,done] {
-        p->saveText(edit,done);
+        p->saveEdit(edit,done);
     });
 }
 

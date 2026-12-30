@@ -50,6 +50,37 @@ QIcon icon(Glyph glyph, QColor color)
     auto line = [&](QPolygon points) { p.drawPolyline(points); };
     using enum Glyph;
     switch (glyph) {
+    case Rectangle: p.drawRoundedRect(3,5,18,14,1.5,1.5); break;
+    case Ellipse: p.drawEllipse(3,4,18,16); break;
+    case Arrow:
+        p.drawLine(4,20,20,4); line({{10,5},{20,4},{19,14}}); break;
+    case Pencil:
+        line({{4,15},{16,3},{21,8},{9,20},{3,21},{4,15}});
+        p.drawLine(13,6,18,11); break;
+    case Mosaic:
+        for (int i=0; i<9; ++i)
+            p.fillRect(3+i%3*6,3+i/3*6,5,5,i%2 ? mix(color,Qt::black,.48) : color);
+        break;
+    case Text:
+        line({{4,8},{4,4},{20,4},{20,8}});
+        p.drawLine(12,4,12,20); p.drawLine(9,20,15,20); break;
+    case Emoji:
+        p.drawEllipse(2,2,20,20); p.drawPoint(9,9); p.drawPoint(15,9);
+        p.drawArc(7,8,10,9,205*16,130*16); break;
+    case Undo: case Redo: {
+        if (glyph==Redo) { p.translate(24,0); p.scale(-1,1); }
+        line({{9,4},{3,10},{9,16}});
+        QPainterPath path;
+        path.moveTo(4,10); path.cubicTo(14,10,20,9,21,20); p.drawPath(path);
+        break;
+    }
+    case Pin:
+        line({{12,3},{21,12},{17,12},{13,16},{12,20},{4,12},{8,11},{12,7},{12,3}});
+        p.drawLine(8,16,3,21); break;
+    case Ocr:
+        line({{3,8},{3,4},{8,4}}); line({{16,4},{21,4},{21,8}});
+        line({{3,16},{3,20},{8,20}}); line({{16,20},{21,20},{21,16}});
+        p.drawLine(7,9,17,9); p.drawLine(7,12,17,12); p.drawLine(7,15,13,15); break;
     case Plus: p.drawLine(5,12,19,12); p.drawLine(12,5,12,19); break;
     case Note:
         p.drawRoundedRect(4,3,16,18,3,3);

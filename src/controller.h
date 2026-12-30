@@ -28,6 +28,7 @@ class Controller final : public QObject {
     Q_PROPERTY(QString closeAction READ closeAction WRITE setCloseAction NOTIFY closeActionChanged)
     Q_PROPERTY(bool autoStartAvailable READ autoStartAvailable CONSTANT)
     Q_PROPERTY(bool autoStart READ autoStart WRITE setAutoStart NOTIFY autoStartChanged)
+    Q_PROPERTY(bool renderByDefault READ renderByDefault WRITE setRenderByDefault NOTIFY renderByDefaultChanged)
     Q_PROPERTY(bool touchInput READ usingTouch NOTIFY touchInputChanged)
     Q_PROPERTY(bool saved READ saved NOTIFY savedChanged)
     Q_PROPERTY(QVariantMap session READ session NOTIFY sessionChanged)
@@ -63,6 +64,8 @@ public:
     QString closeAction() const { return closing; }
     bool autoStartAvailable() const { return loginItems!=nullptr; }
     bool autoStart() const { return startsAtLogin; }
+    bool renderByDefault() const { return renderMarkupFirst; }
+    void setRenderByDefault(bool enabled);
     bool usingTouch() const { return touchInput; }
     bool saved() const { return prefs.status()==QSettings::NoError; }
     void setTheme(const QString&);
@@ -93,7 +96,7 @@ public:
     Q_INVOKABLE void allowUploads(bool enabled);
     Q_INVOKABLE void addFiles(const QList<QUrl>& urls);
     Q_INVOKABLE void note(const QString& value);
-    void saveText(TextEdit edit, const QUrl& destination);
+    void saveEdit(FileEdit edit, const QUrl& destination);
     Q_INVOKABLE void saveNote(const QString& id, const QString& sha, const QString& text, const QUrl& destination = {});
     Q_INVOKABLE void remove(const QString& id);
     Q_INVOKABLE void approve(const QString& id, const QString& sha) { relay.approve(id,sha); }
@@ -108,6 +111,7 @@ Q_SIGNALS:
     void systemLanguageChanged();
     void closeActionChanged();
     void autoStartChanged();
+    void renderByDefaultChanged();
     void touchInputChanged();
     void savedChanged();
     void sessionChanged();
@@ -119,7 +123,7 @@ Q_SIGNALS:
     void notice(QString text, bool error);
     void installFailed(QString reason, QString detail);
     void updateAvailable(QString message);
-    void textSaved(QString id, QString status, QString sha);
+    void editSaved(QString id, QString status, QString sha);
     void noteSaved(QString id, bool ok, bool exported);
     void tabRequested(int index);
     void networkRequested();
@@ -142,6 +146,7 @@ private:
     QSettings prefs{QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop"};
     QSettings* const loginItems;
     bool startsAtLogin = false;
+    bool renderMarkupFirst = true;
     bool touchInput = false;
     QTranslator qtStrings, appStrings;
     QString locale, systemLanguage, closing, themeName;

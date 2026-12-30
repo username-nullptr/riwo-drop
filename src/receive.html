@@ -965,19 +965,28 @@ function imageType(data,fileSize = data.length) {
   return '';
 }
 
-async function copyText(button,text,label = button) {
+function canCopyImage(file) {
+  return file.imageNote && file.imageFile && navigator.clipboard?.write && window.ClipboardItem;
+}
+
+async function copyContent(button,content,label = button,image = false) {
   const preview = button===$('previewCopy') && previewRequest;
   button.disabled = true;
   try {
-    if (typeof text!=='string' && navigator.clipboard?.write && window.ClipboardItem) {
+    if (image) {
+      await navigator.clipboard.write([new ClipboardItem({'image/png':content.then(data => {
+        if (imageType(data)!=='image/png') throw Error();
+        return new Blob([data],{type:'image/png'});
+      })})]);
+    } else if (typeof content!=='string' && navigator.clipboard?.write && window.ClipboardItem) {
       // Begin clipboard access in the click handler, even while the file is loading.
-      await navigator.clipboard.write([new ClipboardItem({'text/plain':text.then(value =>
+      await navigator.clipboard.write([new ClipboardItem({'text/plain':content.then(value =>
         new Blob([value],{type:'text/plain'}))})]);
-    } else if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(await text);
+    } else if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(await content);
     else {
       // LAN pages commonly use plain HTTP. Keep the selection inside the modal.
       const field = node('textarea');
-      field.value = await text;
+      field.value = await content;
       field.readOnly = true;
       field.style.cssText = 'position:fixed;left:0;top:0;opacity:0';
       (previewDialog.open ? previewDialog : document.body).append(field);
@@ -1519,7 +1528,7 @@ function previewText(text,file,offsets,stream) {
   const copy = $('previewCopy');
   copy.hidden = false;
   copy.textContent = copy.title = '复制全文';
-  copy.onclick = () => copyText(copy,stream ? readForCopy(file,stream.signal) : text);
+  copy.onclick = () => copyContent(copy,stream ? readForCopy(file,stream.signal) : text);
   const pages = offsets.length-1;
   const language = !file.note && codeType(file.name);
   if (language) previewBody.className += ' code';
@@ -1805,7 +1814,7 @@ function editText(file,text,offsets,prefix) {
   const save = $('previewSave'), copy = $('previewCopy');
   copy.hidden = save.hidden = false;
   copy.textContent = copy.title = '复制全文';
-  copy.onclick = () => copyText(copy,value());
+  copy.onclick = () => copyContent(copy,value());
   const localOnly = !enabled;
   save.textContent = localOnly ? '另存为' : file.note ? '保存' : '保存到分享';
   if (!file.note && !localOnly) $('previewError').textContent = '仅更新网页中的分享副本，设备上的原文件保持不变。';
@@ -2069,6 +2078,12 @@ async function showPreview(file) {
         if (request.signal.aborted) return;
         mediaStatus();
         previewImage(picture,request.signal);
+        if (canCopyImage(file)) {
+          const copy = $('previewCopy');
+          copy.hidden = false;
+          copy.textContent = copy.title = '复制图片';
+          copy.onclick = () => copyContent(copy,data ? Promise.resolve(data) : readFile(file),copy,true);
+        }
       };
       picture.onerror = () => {
         if (previewRequest===request) {
@@ -2430,7 +2445,7 @@ $('selectErrors').onclick = () => {
   uploadErrors.all(uploadErrors.chosen.size===rows.length ? [] : rows);
   updateErrors();
 };
-$('copyErrors').onclick = () => copyText($('copyErrors'),errorRows()
+$('copyErrors').onclick = () => copyContent($('copyErrors'),errorRows()
   .filter(row => uploadErrors.chosen.has(row)).map(row => row.textContent).join('\n'));
 $('dismissErrors').onclick = () => {
   for (const row of uploadErrors.chosen) row.remove();
@@ -3043,12 +3058,14 @@ function render() {
       if (!event.target.closest('a,button,details')) return showPreview(f);
     };
     row.append(detail);
-    if (text) {
+    const copyImage = !text && canCopyImage(f);
+    if (text || copyImage) {
       const action = node('button','','quick copy'), label = node('span','复制');
       action.append(icon('M10 9h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM4 15a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2'),label);
       action.title = label.textContent;
       action.setAttribute('aria-label','复制 '+f.name);
-      action.onclick = () => copyText(action,complete ? f.note : readForCopy(f),label);
+      action.onclick = () => copyImage ? copyContent(action,readFile(f),label,true) :
+        copyContent(action,complete ? f.note : readForCopy(f),label);
       row.append(action);
     }
     row.append(fileAction(f));

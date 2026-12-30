@@ -370,21 +370,13 @@
         <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
         <translation>The desktop app and each browser tab count as separate nodes. Ports used by the same node are grouped together.</translation>
     </message>
+    <message>
+        <source>复制图片</source>
+        <translation>Copy image</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
-    <message>
-        <source>网络恢复后，对方即可下载</source>
-        <translation>Downloads resume when the network returns</translation>
-    </message>
-    <message>
-        <source>拖放文件到这里</source>
-        <translation>Drop files here</translation>
-    </message>
-    <message>
-        <source>添加后，对方即可通过链接下载</source>
-        <translation>Share files with a download link</translation>
-    </message>
     <message>
         <source>选择文件</source>
         <translation>Choose files</translation>
@@ -394,12 +386,8 @@
         <translation>Text note</translation>
     </message>
     <message>
-        <source>开启局域网分享后，对方即可下载</source>
-        <translation>Others can download once LAN sharing is on</translation>
-    </message>
-    <message>
-        <source>其他 App 仍可下载文件</source>
-        <translation>Other apps can still download files</translation>
+        <source>截图</source>
+        <translation>Screenshot</translation>
     </message>
 </context>
 <context>
@@ -559,6 +547,14 @@
     <message>
         <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
         <translation>The update will install when you quit. Start Riwo Drop manually afterward.</translation>
+    </message>
+    <message>
+        <source>截图已复制到剪贴板</source>
+        <translation>Screenshot copied to clipboard</translation>
+    </message>
+    <message>
+        <source>无法截图，请检查屏幕录制权限。</source>
+        <translation>Could not take a screenshot. Check screen recording permissions.</translation>
     </message>
 </context>
 <context>
@@ -742,6 +738,10 @@
     <message>
         <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
         <translation>Saving will interrupt access for the active nodes (%1). Save anyway?</translation>
+    </message>
+    <message>
+        <source>标注</source>
+        <translation>Annotate</translation>
     </message>
 </context>
 <context>
@@ -1044,6 +1044,42 @@
     <message>
         <source>更改目录</source>
         <translation>Change folder</translation>
+    </message>
+    <message>
+        <source>文件预览时优先显示渲染结果</source>
+        <translation>Prefer rendered file previews</translation>
+    </message>
+    <message>
+        <source>适用于可在纯文本和渲染视图间切换的文件。手动切换后，退出应用前会记住每个文件的选择。</source>
+        <translation>For files with plain text and rendered views. If you switch views, the app remembers your choice for each file until you quit.</translation>
+    </message>
+    <message>
+        <source>截图快捷键</source>
+        <translation>Screenshot shortcut</translation>
+    </message>
+    <message>
+        <source>按 Ctrl 或 Alt 加字母、数字或 F1–F12，可加 Shift。Esc 取消。</source>
+        <translation>Press Ctrl or Alt with a letter, digit or F1–F12. Shift is optional. Esc cancels.</translation>
+    </message>
+    <message>
+        <source>快捷键已被占用，请换一个组合。</source>
+        <translation>Shortcut already in use. Choose another combination.</translation>
+    </message>
+    <message>
+        <source>按下组合键</source>
+        <translation>Press a shortcut</translation>
+    </message>
+    <message>
+        <source>恢复默认</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
+        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <translation>Global shortcut. Select an area to annotate, copy or share.</translation>
+    </message>
+    <message>
+        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <translation>In-app shortcut. Select an area to annotate, copy or share.</translation>
     </message>
 </context>
 <context>
@@ -1587,6 +1623,137 @@
     <message>
         <source>无法读取或复制文本</source>
         <translation>Could not read or copy text</translation>
+    </message>
+    <message>
+        <source>无法读取或复制图片</source>
+        <translation>Could not read or copy the image</translation>
+    </message>
+    <message>
+        <source>图片已复制</source>
+        <translation>Image copied</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Screenshot</name>
+    <message>
+        <source>截图</source>
+        <translation>Screenshot</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>Save as</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查目标路径。</source>
+        <translation>Could not save. Check the destination.</translation>
+    </message>
+    <message>
+        <source>拖动移动，滚轮缩放，右键查看更多操作，双击关闭</source>
+        <translation>Drag to move, scroll to zoom, right-click for options or double-click to close.</translation>
+    </message>
+    <message>
+        <source>复制图片</source>
+        <translation>Copy image</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>矩形</source>
+        <translation>Rectangle</translation>
+    </message>
+    <message>
+        <source>椭圆</source>
+        <translation>Ellipse</translation>
+    </message>
+    <message>
+        <source>箭头</source>
+        <translation>Arrow</translation>
+    </message>
+    <message>
+        <source>画笔</source>
+        <translation>Pen</translation>
+    </message>
+    <message>
+        <source>马赛克</source>
+        <translation>Pixelate</translation>
+    </message>
+    <message>
+        <source>文字</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>表情</source>
+        <translation>Emoji</translation>
+    </message>
+    <message>
+        <source>撤销</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>重做</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <source>提取文字</source>
+        <translation>Extract text</translation>
+    </message>
+    <message>
+        <source>钉在屏幕上</source>
+        <translation>Pin to screen</translation>
+    </message>
+    <message>
+        <source>添加至分享</source>
+        <translation>Add to shares</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>完成并复制</source>
+        <translation>Done and copy</translation>
+    </message>
+    <message>
+        <source>大小</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>拖选区域，按 Esc 或右键取消</source>
+        <translation>Drag to select an area. Press Esc or right-click to cancel.</translation>
+    </message>
+    <message>
+        <source>正在识别文字…</source>
+        <translation>Recognizing text…</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>Copy all</translation>
+    </message>
+    <message>
+        <source>未识别到文字</source>
+        <translation>No text found</translation>
+    </message>
+    <message>
+        <source>完成标注</source>
+        <translation>Apply annotations</translation>
+    </message>
+    <message>
+        <source>识别失败，请检查 OCR 组件和语言文件。</source>
+        <translation>Recognition failed. Check the OCR engine and language files.</translation>
+    </message>
+    <message>
+        <source>描边</source>
+        <translation>Outline</translation>
+    </message>
+    <message>
+        <source>无描边</source>
+        <translation>No outline</translation>
+    </message>
+    <message>
+        <source>字号</source>
+        <translation>Font size</translation>
     </message>
 </context>
 </TS>

@@ -52,6 +52,10 @@ cpack --config build/CPackConfig.cmake -C Release -D CPACK_RIWODROP_UBUNTU_2404=
 - **Windows** 将主程序、更新助手、Riwo、Qt、MSVC 运行库、OpenSSL 3、nghttp2 和 `qt.conf` 放在同一目录。保留插件、QML、翻译和许可子目录。遇到 `Missing runtime dependency` 时，检查 `DROP_SSL_DLL`、`DROP_CRYPTO_DLL` 和 `DROP_NGHTTP2_DLL` 是否指向对应架构的 DLL。
 - **Linux** 的入口为 `bin/RiwoDrop -> ../lib/riwodrop/RiwoDrop`。TGZ 使用解压目录，DEB 使用 `/usr` 作为前缀。程序通过 `$ORIGIN/lib` 加载 Riwo 和 Qt，通过 `qt.conf` 定位插件。保留归档中的相对符号链接。系统仍需提供兼容的 glibc、libstdc++、OpenSSL、nghttp2、图形和音频依赖。建议在计划支持的最旧系统上构建并复测。
 
+### 离线 OCR
+
+Windows 和 Linux 保持 `RIWODROP_BUNDLE_OCR=ON`。主程序旁的 `ocr/` 包含独立引擎和 `tessdata/`，其中有 12 个语言模型和一个精简的拉丁字母模型。保留整个目录及 `licenses/` 中的许可文件。CPack 封包前会启动引擎并校验所有模型的 SHA-256。可在打包前用 `ctest --test-dir build -R ocr_bundled --output-on-failure` 验证自动识别。
+
 ### WebP 插件
 
 在 [Qt 部署清单](../cmake/QtRuntime.cmake) 中核对 Qt PDF、`qpdf`、`qtiff` 和 `qwebp`。旧版 SDK 若仍捆绑早于 1.3.2 的 libwebp，可使用项目的[插件工程](../cmake/webp/CMakeLists.txt)和匹配的 qtimageformats 源码单独构建。Windows 示例沿用[开发环境](development.md#windows)中的 `$qt`。

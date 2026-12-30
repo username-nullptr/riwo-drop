@@ -371,21 +371,13 @@
         <source>桌面客户端和每个网页标签页各算一个节点。同一节点的多个端口合并显示。</source>
         <translation>桌面用戶端和每個瀏覽器分頁各算一個節點。同一節點的多個連接埠會合併顯示。</translation>
     </message>
+    <message>
+        <source>复制图片</source>
+        <translation>複製圖片</translation>
+    </message>
 </context>
 <context>
     <name>Hero</name>
-    <message>
-        <source>网络恢复后，对方即可下载</source>
-        <translation>網路恢復後，對方即可下載</translation>
-    </message>
-    <message>
-        <source>拖放文件到这里</source>
-        <translation>將檔案拖放到這裡</translation>
-    </message>
-    <message>
-        <source>添加后，对方即可通过链接下载</source>
-        <translation>加入後，對方即可透過連結下載</translation>
-    </message>
     <message>
         <source>选择文件</source>
         <translation>選擇檔案</translation>
@@ -395,12 +387,8 @@
         <translation>文字便箋</translation>
     </message>
     <message>
-        <source>开启局域网分享后，对方即可下载</source>
-        <translation>開啟區域網路分享後，對方即可下載</translation>
-    </message>
-    <message>
-        <source>其他 App 仍可下载文件</source>
-        <translation>其他 App 仍可下載檔案</translation>
+        <source>截图</source>
+        <translation>螢幕截圖</translation>
     </message>
 </context>
 <context>
@@ -560,6 +548,14 @@
     <message>
         <source>将在退出时安装更新，请稍后手动启动 Riwo Drop。</source>
         <translation>將在結束時安裝更新，請稍後手動啟動 Riwo Drop。</translation>
+    </message>
+    <message>
+        <source>截图已复制到剪贴板</source>
+        <translation>螢幕截圖已複製到剪貼簿</translation>
+    </message>
+    <message>
+        <source>无法截图，请检查屏幕录制权限。</source>
+        <translation>無法擷取螢幕，請檢查螢幕錄製權限。</translation>
     </message>
 </context>
 <context>
@@ -743,6 +739,10 @@
     <message>
         <source>%1 个节点正在访问。保存会中断访问，是否继续？</source>
         <translation>%1 個節點正在存取。儲存會中斷存取，是否繼續？</translation>
+    </message>
+    <message>
+        <source>标注</source>
+        <translation>標註</translation>
     </message>
 </context>
 <context>
@@ -1045,6 +1045,42 @@
     <message>
         <source>更改目录</source>
         <translation>變更資料夾</translation>
+    </message>
+    <message>
+        <source>文件预览时优先显示渲染结果</source>
+        <translation>檔案預覽時優先顯示算繪結果</translation>
+    </message>
+    <message>
+        <source>适用于可在纯文本和渲染视图间切换的文件。手动切换后，退出应用前会记住每个文件的选择。</source>
+        <translation>適用於可在純文字與算繪檢視間切換的檔案。手動切換後，結束應用程式前會記住每個檔案的選擇。</translation>
+    </message>
+    <message>
+        <source>截图快捷键</source>
+        <translation>螢幕截圖快速鍵</translation>
+    </message>
+    <message>
+        <source>按 Ctrl 或 Alt 加字母、数字或 F1–F12，可加 Shift。Esc 取消。</source>
+        <translation>按 Ctrl 或 Alt 加字母、數字或 F1–F12，可加 Shift。Esc 取消。</translation>
+    </message>
+    <message>
+        <source>快捷键已被占用，请换一个组合。</source>
+        <translation>快速鍵已被占用，請換一個組合。</translation>
+    </message>
+    <message>
+        <source>按下组合键</source>
+        <translation>按下組合鍵</translation>
+    </message>
+    <message>
+        <source>恢复默认</source>
+        <translation>還原預設值</translation>
+    </message>
+    <message>
+        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <translation>全域生效，選取範圍後可標註、複製或加入分享。</translation>
+    </message>
+    <message>
+        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <translation>應用程式內生效，選取範圍後可標註、複製或加入分享。</translation>
     </message>
 </context>
 <context>
@@ -1588,6 +1624,137 @@
     <message>
         <source>无法读取或复制文本</source>
         <translation>無法讀取或複製文字</translation>
+    </message>
+    <message>
+        <source>无法读取或复制图片</source>
+        <translation>無法讀取或複製圖片</translation>
+    </message>
+    <message>
+        <source>图片已复制</source>
+        <translation>已複製圖片</translation>
+    </message>
+</context>
+<context>
+    <name>drop::Screenshot</name>
+    <message>
+        <source>截图</source>
+        <translation>螢幕擷取</translation>
+    </message>
+    <message>
+        <source>另存为</source>
+        <translation>另存新檔</translation>
+    </message>
+    <message>
+        <source>保存失败，请检查目标路径。</source>
+        <translation>儲存失敗，請檢查目的地路徑。</translation>
+    </message>
+    <message>
+        <source>拖动移动，滚轮缩放，右键查看更多操作，双击关闭</source>
+        <translation>拖曳移動，滾輪縮放，按右鍵查看更多操作，按兩下關閉</translation>
+    </message>
+    <message>
+        <source>复制图片</source>
+        <translation>複製圖片</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>矩形</source>
+        <translation>矩形</translation>
+    </message>
+    <message>
+        <source>椭圆</source>
+        <translation>橢圓</translation>
+    </message>
+    <message>
+        <source>箭头</source>
+        <translation>箭頭</translation>
+    </message>
+    <message>
+        <source>画笔</source>
+        <translation>畫筆</translation>
+    </message>
+    <message>
+        <source>马赛克</source>
+        <translation>馬賽克</translation>
+    </message>
+    <message>
+        <source>文字</source>
+        <translation>文字</translation>
+    </message>
+    <message>
+        <source>表情</source>
+        <translation>表情符號</translation>
+    </message>
+    <message>
+        <source>撤销</source>
+        <translation>復原</translation>
+    </message>
+    <message>
+        <source>重做</source>
+        <translation>重做</translation>
+    </message>
+    <message>
+        <source>提取文字</source>
+        <translation>擷取文字</translation>
+    </message>
+    <message>
+        <source>钉在屏幕上</source>
+        <translation>釘選在螢幕上</translation>
+    </message>
+    <message>
+        <source>添加至分享</source>
+        <translation>加入分享</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>完成并复制</source>
+        <translation>完成並複製</translation>
+    </message>
+    <message>
+        <source>大小</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>拖选区域，按 Esc 或右键取消</source>
+        <translation>拖曳選取範圍，按 Esc 或右鍵取消</translation>
+    </message>
+    <message>
+        <source>正在识别文字…</source>
+        <translation>正在辨識文字…</translation>
+    </message>
+    <message>
+        <source>复制全文</source>
+        <translation>複製全文</translation>
+    </message>
+    <message>
+        <source>未识别到文字</source>
+        <translation>未辨識到文字</translation>
+    </message>
+    <message>
+        <source>完成标注</source>
+        <translation>完成標註</translation>
+    </message>
+    <message>
+        <source>识别失败，请检查 OCR 组件和语言文件。</source>
+        <translation>辨識失敗，請檢查 OCR 元件和語言檔。</translation>
+    </message>
+    <message>
+        <source>描边</source>
+        <translation>描邊</translation>
+    </message>
+    <message>
+        <source>无描边</source>
+        <translation>無描邊</translation>
+    </message>
+    <message>
+        <source>字号</source>
+        <translation>字號</translation>
     </message>
 </context>
 </TS>
