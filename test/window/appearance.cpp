@@ -166,7 +166,7 @@ void protectionThemes(Desktop& ui)
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.target.line }
         }
-    )",QUrl("qrc:/qml/ProtectionSample.qml"));
+    )",QUrl("qrc:/qml/controls/ProtectionSample.qml"));
     QScopedPointer<QObject> object(sample.create());
     auto row = qobject_cast<QQuickItem*>(object.data());
     check(row,"create protection button samples");

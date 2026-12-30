@@ -1,4 +1,4 @@
-#include "nearbycatalog.h"
+#include "network/nearbycatalog.h"
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QNetworkDatagram>

@@ -1,6 +1,6 @@
-#include "controller.h"
-#include "themes.h"
-#include "traymenu.h"
+#include "app/controller.h"
+#include "ui/themes.h"
+#include "app/traymenu.h"
 #include <QApplication>
 #include <QSignalSpy>
 #include <QStandardPaths>

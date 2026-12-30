@@ -41,8 +41,11 @@ else()
 endif()
 
 find_package(OpenSSL 3 REQUIRED)
-add_library(drop STATIC src/relay.cpp src/filescan.cpp src/readertracker.cpp src/filemetadata.cpp
-    src/receiverpage.cpp src/tls.cpp src/network.cpp src/qr.cpp vendor/qrcodegen.cpp)
+add_library(drop STATIC
+    src/share/relay.cpp src/share/readertracker.cpp
+    src/files/filescan.cpp src/files/filemetadata.cpp
+    src/network/tls.cpp src/network/network.cpp src/network/qr.cpp
+    src/web/receiverpage.cpp vendor/qrcodegen.cpp)
 target_compile_features(drop PUBLIC cxx_std_20)
 target_include_directories(drop PUBLIC src PRIVATE vendor)
 target_compile_definitions(drop PUBLIC QT_NO_KEYWORDS RIWO_OPENSSL_SUPPORT=1)
@@ -52,28 +55,36 @@ if(MSVC)
     target_compile_definitions(drop PUBLIC _WIN32_WINNT=0x0A00 NOMINMAX)
 endif()
 qt_add_resources(drop "receiver" PREFIX "/" BASE "src" FILES
-    src/receive.html src/browser-share.js src/structured-preview.js
-    src/browser-formats.js src/browser-preview.js src/browser-download.js
-    src/browser-selection.js src/browser-upload.js)
+    src/web/receive.html src/web/browser-share.js src/web/structured-preview.js
+    src/web/browser-formats.js src/web/browser-preview.js src/web/browser-download.js
+    src/web/browser-selection.js src/web/browser-upload.js)
 qt_add_resources(drop "browser_formats" PREFIX "/" FILES vendor/pdf.min.mjs vendor/pdf.worker.min.mjs vendor/tiff.min.mjs)
 qt_add_resources(drop "browser_hash" PREFIX "/" FILES vendor/sha256.umd.min.js licenses/hash-wasm.txt)
 qt_add_resources(drop "browser_markdown" PREFIX "/" FILES vendor/marked.umd.js licenses/marked.txt)
-add_library(drop_ui STATIC src/controller.cpp src/instance.cpp src/updates.cpp src/downloads.cpp
-    src/downloadrecord.cpp src/downloadhistory.cpp src/downloadscheduler.cpp src/transferengine.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
-    src/previewrender.cpp src/videoplayback.cpp src/art.cpp src/scenery.cpp
-    src/screenshot.cpp src/captureoverlay.cpp src/ocr.cpp)
+add_library(drop_ui STATIC
+    src/app/controller.cpp src/app/instance.cpp src/updates/updates.cpp
+    src/network/nearby.cpp src/network/nearbycatalog.cpp
+    src/downloads/downloads.cpp src/downloads/downloadrecord.cpp src/downloads/downloadhistory.cpp
+    src/downloads/downloadscheduler.cpp src/downloads/transferengine.cpp
+    src/preview/preview.cpp src/preview/previewrender.cpp src/preview/videoplayback.cpp
+    src/ui/art.cpp src/ui/scenery.cpp
+    src/capture/screenshot.cpp src/capture/captureoverlay.cpp src/capture/ocr.cpp)
 set(drop_qml
-    src/qml/Main.qml src/qml/TopBar.qml src/qml/Hero.qml src/qml/FilePane.qml
-    src/qml/Capture.qml src/qml/PinnedPicture.qml src/qml/PictureSaveDialog.qml src/qml/AppComboBox.qml
-    src/qml/SharePanel.qml src/qml/SettingsPage.qml src/qml/AppSwitch.qml
-    src/qml/Theme.qml src/qml/UiText.qml src/qml/Glyph.qml src/qml/AppButton.qml
-    src/qml/WindowControls.qml src/qml/WindowFrame.qml
-    src/qml/MenuSurface.qml src/qml/MenuEnter.qml src/qml/MenuExit.qml
-    src/qml/ListPopup.qml src/qml/ListOption.qml src/qml/HoverFill.qml
-    src/qml/DesktopList.qml src/qml/DesktopScrollView.qml src/qml/ScrollInput.qml src/qml/OverlayScrollBar.qml
-    src/qml/Card.qml src/qml/Sheet.qml src/qml/AboutSheet.qml src/qml/PreviewSheet.qml src/qml/ReaderButton.qml
-    src/qml/PreviewTable.qml src/qml/PreviewImage.qml src/qml/ReaderDetails.qml
-    src/qml/VideoPreview.qml src/qml/UpdateSheet.qml)
+    src/qml/Main.qml
+    src/qml/controls/AppButton.qml src/qml/controls/AppComboBox.qml src/qml/controls/AppSwitch.qml
+    src/qml/controls/Card.qml src/qml/controls/DesktopList.qml src/qml/controls/DesktopScrollView.qml
+    src/qml/controls/Glyph.qml src/qml/controls/HoverFill.qml src/qml/controls/ListOption.qml
+    src/qml/controls/ListPopup.qml src/qml/controls/MenuEnter.qml src/qml/controls/MenuExit.qml
+    src/qml/controls/MenuSurface.qml src/qml/controls/OverlayScrollBar.qml src/qml/controls/ReaderButton.qml
+    src/qml/controls/ScrollInput.qml src/qml/controls/Sheet.qml src/qml/controls/Theme.qml
+    src/qml/controls/UiText.qml
+    src/qml/window/Hero.qml src/qml/window/TopBar.qml src/qml/window/WindowControls.qml
+    src/qml/window/WindowFrame.qml
+    src/qml/sharing/FilePane.qml src/qml/sharing/SharePanel.qml src/qml/sharing/ReaderDetails.qml
+    src/qml/settings/SettingsPage.qml src/qml/settings/AboutSheet.qml src/qml/settings/UpdateSheet.qml
+    src/qml/preview/PreviewSheet.qml src/qml/preview/PreviewTable.qml src/qml/preview/PreviewImage.qml
+    src/qml/preview/VideoPreview.qml
+    src/qml/capture/Capture.qml src/qml/capture/PictureSaveDialog.qml src/qml/capture/PinnedPicture.qml)
 set(RIWODROP_PRERELEASE "" CACHE STRING "Optional preview suffix without the leading dash, e.g. beta.1")
 set(drop_version "${PROJECT_VERSION}")
 if(NOT RIWODROP_PRERELEASE STREQUAL "")
@@ -83,7 +94,7 @@ if(NOT RIWODROP_PRERELEASE STREQUAL "")
     string(APPEND drop_version "-${RIWODROP_PRERELEASE}")
 endif()
 target_compile_definitions(drop_ui PRIVATE DROP_VERSION="${drop_version}")
-set_source_files_properties(src/updates.cpp PROPERTIES COMPILE_DEFINITIONS
+set_source_files_properties(src/updates/updates.cpp PROPERTIES COMPILE_DEFINITIONS
     "DROP_GITEE=\"${RIWODROP_GITEE_REPO}\";DROP_GITHUB=\"${RIWODROP_GITHUB_REPO}\";DROP_UPDATE_KEY=\"${RIWODROP_UPDATE_KEY}\";DROP_PROCESSOR=\"${CMAKE_SYSTEM_PROCESSOR}\"")
 qt_add_resources(drop_ui "notices" PREFIX "/licenses" BASE "licenses" FILES
     licenses/Riwo.txt licenses/Asio.txt licenses/Nayuki.txt
@@ -101,7 +112,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 elseif(WIN32)
     qt_add_resources(drop_ui "windows_notices" PREFIX "/licenses" BASE "licenses" FILES licenses/Qt.txt)
 endif()
-qt_add_resources(drop_ui "desktop" PREFIX "/" BASE "src" FILES ${drop_qml} src/qml/qmldir)
+qt_add_resources(drop_ui "desktop" PREFIX "/" BASE "src" FILES ${drop_qml} src/qml/controls/qmldir)
 set_target_properties(drop_ui PROPERTIES AUTOMOC ON)
 qt_add_translations(drop_ui
     TS_FILES
@@ -110,17 +121,20 @@ qt_add_translations(drop_ui
         translations/drop_de.ts translations/drop_es.ts translations/drop_fr.ts
         translations/drop_it.ts translations/drop_pt_BR.ts translations/drop_tr.ts
     INCLUDE_DIRECTORIES src
-    SOURCES src/downloads.h src/downloads.cpp src/controller.h src/controller.cpp src/nearbycatalog.cpp
-        src/relay.cpp src/filescan.cpp src/preview.cpp src/main.cpp src/traymenu.cpp src/screenshot.cpp src/captureoverlay.cpp ${drop_qml}
+    SOURCES src/downloads/downloads.h src/downloads/downloads.cpp
+        src/app/controller.h src/app/controller.cpp src/network/nearbycatalog.cpp
+        src/share/relay.cpp src/files/filescan.cpp src/preview/preview.cpp
+        src/main.cpp src/app/traymenu.cpp src/capture/screenshot.cpp src/capture/captureoverlay.cpp
+        ${drop_qml}
     LUPDATE_OPTIONS -source-language zh_CN -locations none -no-obsolete
     RESOURCE_PREFIX "/i18n"
 )
 target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::WebSockets Qt6::Multimedia
     PRIVATE Qt6::Widgets)
-qt_add_executable(RiwoDrop WIN32 src/main.cpp src/traymenu.cpp)
+qt_add_executable(RiwoDrop WIN32 src/main.cpp src/app/traymenu.cpp)
 target_link_libraries(RiwoDrop PRIVATE drop_ui Qt6::Widgets Qt6::Multimedia)
 if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    qt_add_executable(RiwoUpdater WIN32 src/updater.cpp src/updatefiles.cpp)
+    qt_add_executable(RiwoUpdater WIN32 src/updates/updater.cpp src/updates/updatefiles.cpp)
     target_link_libraries(RiwoUpdater PRIVATE Qt6::Core)
     target_compile_features(RiwoUpdater PRIVATE cxx_std_20)
     target_compile_definitions(RiwoUpdater PRIVATE DROP_VERSION="${drop_version}")
@@ -155,11 +169,12 @@ if(WIN32)
     endif()
 
     enable_language(RC)
+    target_include_directories(RiwoDrop PRIVATE src/app) # Resource compiler icon lookup
     set(drop_rc "${CMAKE_CURRENT_BINARY_DIR}/riwo-drop.rc")
-    configure_file(src/riwo-drop.rc "${drop_rc}" @ONLY)
+    configure_file(src/app/riwo-drop.rc "${drop_rc}" @ONLY)
     target_sources(RiwoDrop PRIVATE "${drop_rc}")
     set_source_files_properties("${drop_rc}" PROPERTIES
-        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/riwo-drop.ico")
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/app/riwo-drop.ico")
 endif()
 
 option(RIWODROP_TESTS "Build the transfer and UI tests" ON)
@@ -211,7 +226,7 @@ if(RIWODROP_TESTS)
             ENVIRONMENT "QT_QUICK_BACKEND=software;QT_MEDIA_BACKEND=windows;RIWODROP_TEST_TEXTURES=0")
     endif()
     add_test(NAME menu COMMAND window_test -platform offscreen --menu)
-    add_executable(tray_test test/tray_test.cpp src/traymenu.cpp)
+    add_executable(tray_test test/tray_test.cpp src/app/traymenu.cpp)
     target_link_libraries(tray_test PRIVATE drop_ui Qt6::Widgets Qt6::Test)
     add_test(NAME tray COMMAND tray_test -platform offscreen)
     add_test(NAME about COMMAND window_test -platform offscreen --about)
@@ -237,7 +252,7 @@ if(RIWODROP_TESTS)
     add_executable(download_test test/download_test.cpp)
     target_link_libraries(download_test PRIVATE drop_ui Qt6::Test)
     add_test(NAME download COMMAND download_test)
-    add_executable(update_test test/update_test.cpp src/updatefiles.cpp)
+    add_executable(update_test test/update_test.cpp src/updates/updatefiles.cpp)
     set_target_properties(update_test PROPERTIES AUTOMOC ON)
     target_link_libraries(update_test PRIVATE drop_ui Qt6::Test)
     target_compile_definitions(update_test PRIVATE DROP_VERSION="${drop_version}")

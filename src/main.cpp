@@ -1,8 +1,8 @@
-#include "receiverpage.h"
-#include "controller.h"
-#include "art.h"
-#include "instance.h"
-#include "traymenu.h"
+#include "web/receiverpage.h"
+#include "app/controller.h"
+#include "ui/art.h"
+#include "app/instance.h"
+#include "app/traymenu.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -29,9 +29,9 @@ static int checkRuntime()
     const auto args = QCoreApplication::arguments();
     const bool installed = args.size()==3 && args.last().startsWith("--expect-version=");
     if (args.size()==3 && !installed) {
-        const QDir source(args.last());
+        const QDir source(QDir(args.last()).filePath("web"));
         for (const auto& name : drop::receiverFiles()) {
-            QFile bundled(QStringLiteral(":/")+name), input(source.filePath(name));
+            QFile bundled(QStringLiteral(":/web/")+name), input(source.filePath(name));
             if (!bundled.open(QIODevice::ReadOnly) || !input.open(QIODevice::ReadOnly) ||
                 bundled.readAll()!=input.readAll()) {
                 qWarning() << "Missing or outdated web resource" << name;
@@ -48,7 +48,7 @@ static int checkRuntime()
     engine.setInitialProperties({{"visible",false}});
     controller.load(engine);
     if (engine.rootObjects().isEmpty()) return 2;
-    QQmlComponent video(&engine,QUrl("qrc:/qml/VideoPreview.qml"));
+    QQmlComponent video(&engine,QUrl("qrc:/qml/preview/VideoPreview.qml"));
     if (!video.isReady()) {
         qWarning().noquote() << video.errorString();
         return 3;

@@ -2,6 +2,10 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import "controls"
+import "window"
+import "sharing"
+import "settings"
 
 ApplicationWindow {
     id: root

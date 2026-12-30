@@ -1,5 +1,5 @@
-#include "updates.h"
-#include "updatefiles.h"
+#include "updates/updates.h"
+#include "updates/updatefiles.h"
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QJsonArray>

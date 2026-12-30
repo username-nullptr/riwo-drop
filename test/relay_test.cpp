@@ -1,6 +1,6 @@
-#include "readertracker.h"
-#include "webshares.h"
-#include "relay.h"
+#include "share/readertracker.h"
+#include "share/webshares.h"
+#include "share/relay.h"
 #include <riwo/websocket/client.h>
 #include <QCoreApplication>
 #include <QCryptographicHash>

@@ -1,11 +1,11 @@
-#include "nearby.h"
-#include "controller.h"
+#include "network/nearby.h"
+#include "app/controller.h"
 #include <QFile>
 #include <QNetworkDatagram>
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonArray>
-#include "relay.h"
+#include "share/relay.h"
 #include <QCoreApplication>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>

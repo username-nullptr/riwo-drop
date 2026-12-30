@@ -1,4 +1,4 @@
-#include "downloads.h"
+#include "downloads/downloads.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>

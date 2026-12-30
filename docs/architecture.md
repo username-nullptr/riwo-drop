@@ -8,18 +8,18 @@ Riwo Drop 的桌面进程兼任文件服务和网页服务器。手机扫码加�
 
 | 要追踪的行为 | 入口 |
 | --- | --- |
-| 启动、转交文件到已有窗口、托盘 | [main.cpp](../src/main.cpp) → [instance.cpp](../src/instance.cpp)、[traymenu.cpp](../src/traymenu.cpp) |
-| 用户操作、设置、列表合并 | [Main.qml](../src/qml/Main.qml) → [controller.cpp](../src/controller.cpp) |
-| 发布、读取、撤销、过期 | [relay.cpp](../src/relay.cpp) 管理会话和 HTTP 请求，[filescan.cpp](../src/filescan.cpp) 检查原文件 |
-| 文件清单、访问节点、网页归属 | [filemetadata.cpp](../src/filemetadata.cpp)、[readertracker.cpp](../src/readertracker.cpp)、[webshares.h](../src/webshares.h) |
-| 发现设备、拉取清单 | [nearby.cpp](../src/nearby.cpp) → [nearbycatalog.cpp](../src/nearbycatalog.cpp) |
-| 下载调度和传输 | [downloads.cpp](../src/downloads.cpp) → [downloadscheduler.cpp](../src/downloadscheduler.cpp) → [transferengine.cpp](../src/transferengine.cpp) |
-| 本地副本、监听与配置 | [downloadhistory.cpp](../src/downloadhistory.cpp)、[downloadrecord.cpp](../src/downloadrecord.cpp) |
-| 桌面预览 | [PreviewSheet.qml](../src/qml/PreviewSheet.qml) → [preview.cpp](../src/preview.cpp)、[previewrender.cpp](../src/previewrender.cpp)、[videoplayback.cpp](../src/videoplayback.cpp) |
-| 浏览器发布和接收 | [receive.html](../src/receive.html)、[browser-share.js](../src/browser-share.js)、[browser-upload.js](../src/browser-upload.js)、[browser-download.js](../src/browser-download.js) |
-| 网页预览、渲染和多选 | [browser-preview.js](../src/browser-preview.js)、[browser-formats.js](../src/browser-formats.js)、[browser-selection.js](../src/browser-selection.js) |
-| 证书、代理、带宽 | [tls.cpp](../src/tls.cpp)、[network.cpp](../src/network.cpp) |
-| 检查和安装更新 | [updates.cpp](../src/updates.cpp) → [updater.cpp](../src/updater.cpp)、[updatefiles.cpp](../src/updatefiles.cpp) |
+| 启动、转交文件到已有窗口、托盘 | [main.cpp](../src/main.cpp) → [instance.cpp](../src/app/instance.cpp)、[traymenu.cpp](../src/app/traymenu.cpp) |
+| 用户操作、设置、列表合并 | [Main.qml](../src/qml/Main.qml) → [controller.cpp](../src/app/controller.cpp) |
+| 发布、读取、撤销、过期 | [relay.cpp](../src/share/relay.cpp) 管理会话和 HTTP 请求，[filescan.cpp](../src/files/filescan.cpp) 检查原文件 |
+| 文件清单、访问节点、网页归属 | [filemetadata.cpp](../src/files/filemetadata.cpp)、[readertracker.cpp](../src/share/readertracker.cpp)、[webshares.h](../src/share/webshares.h) |
+| 发现设备、拉取清单 | [nearby.cpp](../src/network/nearby.cpp) → [nearbycatalog.cpp](../src/network/nearbycatalog.cpp) |
+| 下载调度和传输 | [downloads.cpp](../src/downloads/downloads.cpp) → [downloadscheduler.cpp](../src/downloads/downloadscheduler.cpp) → [transferengine.cpp](../src/downloads/transferengine.cpp) |
+| 本地副本、监听与配置 | [downloadhistory.cpp](../src/downloads/downloadhistory.cpp)、[downloadrecord.cpp](../src/downloads/downloadrecord.cpp) |
+| 桌面预览 | [PreviewSheet.qml](../src/qml/preview/PreviewSheet.qml) → [preview.cpp](../src/preview/preview.cpp)、[previewrender.cpp](../src/preview/previewrender.cpp)、[videoplayback.cpp](../src/preview/videoplayback.cpp) |
+| 浏览器发布和接收 | [receive.html](../src/web/receive.html)、[browser-share.js](../src/web/browser-share.js)、[browser-upload.js](../src/web/browser-upload.js)、[browser-download.js](../src/web/browser-download.js) |
+| 网页预览、渲染和多选 | [browser-preview.js](../src/web/browser-preview.js)、[browser-formats.js](../src/web/browser-formats.js)、[browser-selection.js](../src/web/browser-selection.js) |
+| 证书、代理、带宽 | [tls.cpp](../src/network/tls.cpp)、[network.cpp](../src/network/network.cpp) |
+| 检查和安装更新 | [updates.cpp](../src/updates/updates.cpp) → [updater.cpp](../src/updates/updater.cpp)、[updatefiles.cpp](../src/updates/updatefiles.cpp) |
 
 ## 端点与清单
 
@@ -110,7 +110,7 @@ flowchart LR
 
 ### 内容处理
 
-- 长文本先读取首段，再预读相邻段。表格解析和代码着色规则由两端共用的 [structured-preview.js](../src/structured-preview.js) 提供。桌面编辑器提交时重新检查磁盘版本，使用 `QSaveFile` 写回。
+- 长文本先读取首段，再预读相邻段。表格解析和代码着色规则由两端共用的 [structured-preview.js](../src/web/structured-preview.js) 提供。桌面编辑器提交时重新检查磁盘版本，使用 `QSaveFile` 写回。
 - 标记文档按静态内容渲染。桌面端在后台绘制可见区域，网页端使用 Worker 和沙箱页面。复杂内容可退回纯文本。
 - PDF 按页渲染，渐进式 JPEG 可先显示低清画面。音视频按需读取。Windows 上可用的 D3D11 设备支持共享视频纹理，其他情况使用通用帧传递路径。
 

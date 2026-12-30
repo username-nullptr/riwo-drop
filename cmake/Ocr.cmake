@@ -1,7 +1,7 @@
 # Build the standalone OCR command separately so its compiler options,
 # image codecs and install rules never leak into the desktop application.
 include(ExternalProject)
-set_property(SOURCE src/ocr.cpp APPEND PROPERTY COMPILE_DEFINITIONS RIWODROP_BUNDLE_OCR)
+set_property(SOURCE src/capture/ocr.cpp APPEND PROPERTY COMPILE_DEFINITIONS RIWODROP_BUNDLE_OCR)
 if(POLICY CMP0177)
     cmake_policy(SET CMP0177 NEW)
 endif()

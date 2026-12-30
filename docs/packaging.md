@@ -72,7 +72,7 @@ cmake -S . -B build "-DRIWODROP_WEBP_PLUGIN=$PWD/build-webp/qwebp.dll"
 
 Windows 和 Linux 原生构建在每次封包前运行 [CheckRuntime.cmake](../cmake/CheckRuntime.cmake)。子进程清除开发环境中的搜索路径覆盖，使用软件渲染。Windows 还会分别检查默认、FFmpeg 和 Windows 原生媒体后端。单次检查超过 30 秒或退出码非零会中止打包。交叉编译和 macOS 不执行这一步。
 
-封包检查会传入源码目录，逐字节比对内嵌的 `receive.html` 和 [receiverFiles()](../src/receiverpage.cpp) 列出的所有网页脚本。手动复查时可运行 `RiwoDrop --check-runtime <项目根目录>/src`。省略目录时只检查运行环境。
+封包检查会传入源码目录，逐字节比对内嵌的 `receive.html` 和 [receiverFiles()](../src/web/receiverpage.cpp) 列出的所有网页脚本。手动复查时可运行 `RiwoDrop --check-runtime <项目根目录>/src`。省略目录时只检查运行环境。
 
 对实际分发包再做一次解压验证。使用没有配置 Qt SDK 的终端。[程序入口](../src/main.cpp)收到 `--check-runtime` 后使用临时配置，离屏加载界面。
 
@@ -120,7 +120,7 @@ if ($check.ExitCode -ne 0) { throw "Riwo Drop runtime check failed ($($check.Exi
 
 ## 签名和附件
 
-每个程序包都要上传同名 `.sha256`。保留 CPack 的原始文件名，例如 `RiwoDrop-Windows-x64.zip` 和 `RiwoDrop-Windows-x64.zip.sha256`。[更新器](../src/updates.cpp)根据安装位置和系统选择包。Windows 程序旁有 `Uninstall.exe` 时匹配安装版，Linux 程序位于 `/usr/lib/riwodrop` 时匹配 DEB。
+每个程序包都要上传同名 `.sha256`。保留 CPack 的原始文件名，例如 `RiwoDrop-Windows-x64.zip` 和 `RiwoDrop-Windows-x64.zip.sha256`。[更新器](../src/updates/updates.cpp)根据安装位置和系统选择包。Windows 程序旁有 `Uninstall.exe` 时匹配安装版，Linux 程序位于 `/usr/lib/riwodrop` 时匹配 DEB。
 
 Windows 应用内更新从临时目录运行当前版本的 `RiwoUpdater.exe`。助手等待原进程退出，重新校验下载包的 SHA-256，然后按 [NSIS 命令行约定](https://nsis.sourceforge.io/Docs/Chapter3.html#installerusage)使用 `/S /D=<原安装目录>`。目录参数须放在最后，含空格时也不加引号。保留安装器的管理员清单，关闭安装前卸载选项。只有安装器成功退出、目标版本与运行时自检均通过后，自动重启模式才会以原用户身份打开新版。旧客户端首次升级到支持该流程的版本时仍使用旧版更新方式。
 
@@ -146,7 +146,7 @@ Windows 应用内更新从临时目录运行当前版本的 `RiwoUpdater.exe`。
 - [ ] 核对「关于」、更新助手、标签、目标架构和包名。保留本次 [CTest 报告](testing.md#运行测试)及解包自检结果。
 - [ ] 在目标系统验证安装、卸载、首次启动、托盘、文件选择、语言、音视频和[跨设备收发](testing.md#跨设备验收)。
 - [ ] 用上一版本验证[便携版升级和回滚](testing.md#构建与升级回归)。`RiwoUpdater` 先单独自检候选包，成功后替换文件并再次自检。替换或第二次自检失败会尝试回滚。恢复失败请保留缓存中的 `updates/update-*/backup`。
-- [ ] 核对[许可文件](../licenses/)、[Linux 组件声明](../licenses/linux/)、[Qt 说明](../cmake/Qt-Linux.txt)和[关于页](../src/qml/AboutSheet.qml)。确认包内 `licenses/` 包含对应的 [Windows](windows-sources.md) 或 [Linux](linux-sources.md) 多媒体插件重建说明，源码地址、校验值和编译选项与实际分发组件一致。
+- [ ] 核对[许可文件](../licenses/)、[Linux 组件声明](../licenses/linux/)、[Qt 说明](../cmake/Qt-Linux.txt)和[关于页](../src/qml/settings/AboutSheet.qml)。确认包内 `licenses/` 包含对应的 [Windows](windows-sources.md) 或 [Linux](linux-sources.md) 多媒体插件重建说明，源码地址、校验值和编译选项与实际分发组件一致。
 
 ## 发布和复查
 

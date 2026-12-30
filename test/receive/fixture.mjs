@@ -4,9 +4,9 @@ import { runInNewContext } from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { File } from 'node:buffer';
 
-const html = readFileSync(new URL('../../src/receive.html', import.meta.url), 'utf8')
+const html = readFileSync(new URL('../../src/web/receive.html', import.meta.url), 'utf8')
   .replace(/\/\*((?:browser-[a-z]+|structured-preview))\*\//g,
-    (_,name) => readFileSync(new URL('../../src/'+name+'.js',import.meta.url),'utf8'))
+    (_,name) => readFileSync(new URL('../../src/web/'+name+'.js',import.meta.url),'utf8'))
   .replace('/*marked*/',() => readFileSync(new URL('../../vendor/marked.umd.js',import.meta.url),'utf8'))
   .replace('/*sha256*/',() => readFileSync(new URL('../../vendor/sha256.umd.min.js',import.meta.url),'utf8'));
 const file = {host:'pc',source:'Desktop',id:'abc', name:'演示 + #.txt', size:4, sha256:'hash'};

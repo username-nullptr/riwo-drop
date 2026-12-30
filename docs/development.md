@@ -22,7 +22,7 @@ Windows 和 Linux 默认构建独立的 Tesseract 和 Leptonica，首次构建�
 
 开发时可以用 `-DRIWODROP_BUNDLE_OCR=OFF` 跳过内置引擎构建。此时「提取文字」使用 PATH 中的 Tesseract，识别范围取决于本机安装的语言数据。
 
-应用支持的语言与模型代码在 [languages.h](../src/languages.h) 中维护。新增语言时，同步更新模型校验表、许可说明和 `ocr_bundled` 样图。仓库中的 `vendor/LatinLight.traineddata` 源自 [tessdata_fast 4.1.0 的拉丁字母模型](https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/script/Latin.traineddata)，保留重音字符识别能力。复现时在空目录用 `combine_tessdata -u Latin.traineddata LatinLight.` 解包，移出 `LatinLight.lstm-word-dawg`，再用 `combine_tessdata LatinLight.` 重组。
+应用支持的语言与模型代码在 [languages.h](../src/ui/languages.h) 中维护。新增语言时，同步更新模型校验表、许可说明和 `ocr_bundled` 样图。仓库中的 `vendor/LatinLight.traineddata` 源自 [tessdata_fast 4.1.0 的拉丁字母模型](https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/script/Latin.traineddata)，保留重音字符识别能力。复现时在空目录用 `combine_tessdata -u Latin.traineddata LatinLight.` 解包，移出 `LatinLight.lstm-word-dawg`，再用 `combine_tessdata LatinLight.` 重组。
 
 ## 选择 Riwo 依赖
 
@@ -96,7 +96,17 @@ ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error
 
 ## 修改界面与翻译
 
-桌面入口为 [Main.qml](../src/qml/Main.qml)。新增 QML 文件后更新 `drop_qml` 资源清单。新增 Qt 模块时，同时检查构建依赖和打包清单。网页入口为 [receive.html](../src/receive.html)。页面通过同名注释位置内嵌脚本，以便手机离线加载。新增脚本时同步更新页面、[receiverFiles()](../src/receiverpage.cpp) 和 CMake 的 `receiver` 资源清单。修改后可先用 `node --test test/receive_test.mjs` 验证脚本，再重新编译应用以更新内嵌页面。
+C++ 入口在 [main.cpp](../src/main.cpp)。跨目录引用头文件时以 `src/` 为起点，例如 `#include "downloads/downloads.h"`。同目录头文件可直接使用文件名。
+
+| 目录 | 内容 |
+| --- | --- |
+| `app/`、`ui/` | 应用控制、单实例、托盘、平台资源，以及主题、语言和绘制 |
+| `files/`、`network/`、`share/` | 文件识别与清单字段、局域网发现与网络配置、分享会话和访问记录 |
+| `downloads/`、`preview/`、`capture/`、`updates/` | 下载、预览、截图与文字识别、应用更新 |
+| `web/` | 网页模板、浏览器脚本、共享解析脚本和页面组装代码 |
+| `qml/` | 主窗口入口，按 controls、window、sharing、settings、preview 和 capture 划分组件 |
+
+桌面入口为 [Main.qml](../src/qml/Main.qml)。新增 QML 文件后更新 `drop_qml` 资源清单。共用控件在 [controls/qmldir](../src/qml/controls/qmldir) 注册，其他目录使用相对路径导入。新增 Qt 模块时，同时检查构建依赖和打包清单。网页入口为 [receive.html](../src/web/receive.html)。页面通过同名注释位置内嵌脚本，以便手机离线加载。新增脚本时同步更新页面、[receiverFiles()](../src/web/receiverpage.cpp) 和 CMake 的 `receiver` 资源清单。修改后可先用 `node --test test/receive_test.mjs` 验证脚本，再重新编译应用以更新内嵌页面。
 
 简体中文是源语言。QML 使用 `qsTr()`，C++ 使用 Qt 翻译接口。更新文案后执行 `cmake --build build --target update_translations`，用 Qt Linguist 编辑 [TS 文件](../translations/)，重新构建后切换语言检查布局。
 
@@ -104,12 +114,12 @@ ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error
 
 **除特殊情况外，桌面 UI 统一使用 QML 描述。** 窗口内容、布局、按钮、下拉框、弹窗、主题和过渡动画都放在 QML 中。C++ 负责数据、业务逻辑、系统接口和像素绘制。需要系统原生对话框、平台专用能力或自定义高性能绘制时，可以使用原生接口，并在实现处说明原因。
 
-截图工具栏、文字编辑和识别面板见 [Capture.qml](../src/qml/Capture.qml)，钉图交互见 [PinnedPicture.qml](../src/qml/PinnedPicture.qml)。[CaptureOverlay](../src/captureoverlay.cpp) 负责抓图后的选区计算、标注绘制与导出。新下拉框复用 [AppComboBox](../src/qml/AppComboBox.qml)，设置页语言和截图字号使用同一组件。
+截图工具栏、文字编辑和识别面板见 [Capture.qml](../src/qml/capture/Capture.qml)，钉图交互见 [PinnedPicture.qml](../src/qml/capture/PinnedPicture.qml)。[CaptureOverlay](../src/capture/captureoverlay.cpp) 负责抓图后的选区计算、标注绘制与导出。新下拉框复用 [AppComboBox](../src/qml/controls/AppComboBox.qml)，设置页语言和截图字号使用同一组件。
 
-- **按钮**优先复用 [AppButton](../src/qml/AppButton.qml) 和 [AppSwitch](../src/qml/AppSwitch.qml)。自定义控件在根节点使用 `Theme.ButtonCursor {}`。整块点击区域随启用状态切换光标。纯图标按钮提供提示和可访问名称。
+- **按钮**优先复用 [AppButton](../src/qml/controls/AppButton.qml) 和 [AppSwitch](../src/qml/controls/AppSwitch.qml)。自定义控件在根节点使用 `Theme.ButtonCursor {}`。整块点击区域随启用状态切换光标。纯图标按钮提供提示和可访问名称。
 - **共享保护**按钮在文案前放圆形感叹号。蓝色 `notice` 用于打开或下载新版本，橙色 `warning` 用于确认分享、重新加载或中断访问，红色 `danger` 用于强制保存、覆盖、丢弃草稿和删除副本。多次确认按实际后果保留最高风险级别。取消、自动编号和访问节点计数仍用常规样式。
-- **保护按钮配色**在[每套主题](../src/themes.h)中分别定义三级底色和前景色。[共享调色板](../src/controller.cpp)统一生成悬停色和边框色，桌面用 `AppButton.kind` 选取，网页用 `data-protection` 选取。禁用时改用当前主题的中性色。新增主题时按[界面截图与对比度检查](testing.md#界面截图)复核。
-- **滚动**优先使用 [DesktopList](../src/qml/DesktopList.qml) 或 [DesktopScrollView](../src/qml/DesktopScrollView.qml)。自定义视图接入 [ScrollInput](../src/qml/ScrollInput.qml) 和 [OverlayScrollBar](../src/qml/OverlayScrollBar.qml)。手指可滑动，鼠标和触控板按输入直接滚动并打断惯性。鼠标拖动文字可选取，拖动空白不滚动。固定标签栏保留键盘导航。
+- **保护按钮配色**在[每套主题](../src/ui/themes.h)中分别定义三级底色和前景色。[共享调色板](../src/app/controller.cpp)统一生成悬停色和边框色，桌面用 `AppButton.kind` 选取，网页用 `data-protection` 选取。禁用时改用当前主题的中性色。新增主题时按[界面截图与对比度检查](testing.md#界面截图)复核。
+- **滚动**优先使用 [DesktopList](../src/qml/controls/DesktopList.qml) 或 [DesktopScrollView](../src/qml/controls/DesktopScrollView.qml)。自定义视图接入 [ScrollInput](../src/qml/controls/ScrollInput.qml) 和 [OverlayScrollBar](../src/qml/controls/OverlayScrollBar.qml)。手指可滑动，鼠标和触控板按输入直接滚动并打断惯性。鼠标拖动文字可选取，拖动空白不滚动。固定标签栏保留键盘导航。
 - **表格**将选中、编辑单元格和保存文件分开。输入法确认候选词时不要提前提交。切换原文与表格要保留草稿。外部分享和已下载副本保持只读。
-- **文件行**为访问节点和复制按钮预留固定列宽，文本与操作区至少间隔 14 个逻辑像素。长路径从中间省略。桌面列表和预览共用 [ReaderButton](../src/qml/ReaderButton.qml)，节点图标和数字无底色，归零时一起隐藏。
+- **文件行**为访问节点和复制按钮预留固定列宽，文本与操作区至少间隔 14 个逻辑像素。长路径从中间省略。桌面列表和预览共用 [ReaderButton](../src/qml/controls/ReaderButton.qml)，节点图标和数字无底色，归零时一起隐藏。
 - **平台差异**优先使用 Qt 和 Riwo 的跨平台接口。涉及系统 API 或图形设备时，将平台依赖限制在对应构建分支，并保留通用路径。视频相关改动需分别验证[纹理共享与回退](testing.md#windows-视频纹理共享)。
