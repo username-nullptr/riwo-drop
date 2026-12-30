@@ -42,6 +42,7 @@ class Controller final : public QObject {
     Q_PROPERTY(QString localName READ localName CONSTANT)
 public:
     explicit Controller(nearby::Config network = {}, QSettings* loginItems = nullptr);
+    static void loadStartup(QQmlApplicationEngine&);
     void load(QQmlApplicationEngine&);
     void startUpdates();
     Q_INVOKABLE void installUpdate(bool restart = true);
@@ -61,7 +62,6 @@ public:
     QString effectiveLanguage() const { return locale=="system" ? systemLanguage : locale; }
     QVariantList languageOptions() const;
     static QString matchLanguage(const QStringList& preferences);
-    static void installTranslations(QTranslator& qtStrings, QTranslator& appStrings, QString code = {});
     QString closeAction() const { return closing; }
     bool autoStartAvailable() const { return loginItems!=nullptr; }
     bool autoStart() const { return startsAtLogin; }

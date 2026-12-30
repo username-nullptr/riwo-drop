@@ -1192,8 +1192,12 @@
 <context>
     <name>Startup</name>
     <message>
-        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
-        <translation>Riwo Drop уже запущен. Переключитесь на открытое окно или откройте его из области уведомлений.</translation>
+        <source>Riwo Drop 已在运行</source>
+        <translation>Riwo Drop уже запущен</translation>
+    </message>
+    <message>
+        <source>请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Переключитесь на открытое окно или откройте его из области уведомлений.</translation>
     </message>
 </context>
 <context>

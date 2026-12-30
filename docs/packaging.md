@@ -50,7 +50,13 @@ Linux x86-64 发布包默认启用 `RIWODROP_UBUNTU_1804`。按[Ubuntu 18.04 构
 
 ### 离线 OCR
 
-Windows 和 Linux 保持 `RIWODROP_BUNDLE_OCR=ON`。主程序旁的 `ocr/` 包含独立引擎和 `tessdata/`，其中有 12 个语言模型和一个精简的拉丁字母模型。保留整个目录及 `licenses/` 中的许可文件。CPack 封包前会启动引擎并校验所有模型的 SHA-256。可在打包前用 `ctest --test-dir build -R ocr_bundled --output-on-failure` 验证自动识别。
+Windows 和 Linux 保持 `RIWODROP_BUNDLE_OCR=ON`。主程序旁的 `ocr/` 包含独立引擎和 `tessdata/`，其中有 12 个语言模型和一个精简的拉丁字母模型。保留整个目录及 `licenses/` 中的许可文件。CPack 封包前会启动引擎并校验所有模型的 SHA-256。可在打包前用 `ctest --test-dir build -C Release -R "^ocr_bundled$" --output-on-failure --no-tests=error` 验证自动识别。
+
+### Windows 原生视频插件
+
+使用 MSVC 和 Qt 6.5.2 时，CMake 会查找 SDK 旁的 `../Src/qtmultimedia`，在构建目录里[重建 Windows 插件](../cmake/windowsmedia/CMakeLists.txt)，修复暂停时跳转偶发等待约 5 秒的问题。需要对应版本的 Qt 私有头文件。源码放在其他位置时，配置时传入 `"-DRIWODROP_QTMULTIMEDIA_SOURCE=C:/work/qtmultimedia-everywhere-src-6.5.2"`。没有找到源码或显式传入空路径时，构建会警告并使用原版插件，包内没有该修复。其他 Qt 版本继续使用各自的 SDK 插件。
+
+发布前确认配置日志包含 `Building Windows media plugin with paused seek fix`，并运行[原生视频回归](testing.md#windows-视频纹理共享)。解包后核对 `multimedia/windowsmediaplugin.dll` 与 `build/qtmedia/Release/multimedia/windowsmediaplugin.dll` 的摘要一致，保留 `licenses/windowsmedia/CMakeLists.txt` 和[重建说明](windows-sources.md)。默认 FFmpeg 后端保持不变。
 
 ### WebP 插件
 
@@ -68,9 +74,15 @@ cmake -S . -B build "-DRIWODROP_WEBP_PLUGIN=$PWD/build-webp/qwebp.dll"
 
 Windows 和 Linux 原生构建在每次封包前运行 [CheckRuntime.cmake](../cmake/CheckRuntime.cmake)。子进程清除开发环境中的搜索路径覆盖，使用软件渲染。Windows 还会分别检查默认、FFmpeg 和 Windows 原生媒体后端。单次检查超过 30 秒或退出码非零会中止打包。交叉编译和 macOS 不执行这一步。
 
-封包检查会传入源码目录，逐字节比对内嵌的 `receive.html` 和 [receiverFiles()](../src/web/receiverpage.cpp) 列出的所有网页脚本。手动复查时可运行 `RiwoDrop --check-runtime <项目根目录>/src`。省略目录时只检查运行环境。
+[程序入口](../src/main.cpp)在单实例检查前处理 `--check-runtime`，使用临时配置离屏加载主窗口。根据检查目的选择下列一种调用方式。要同时核对资源和版本，请分两次执行。
 
-对实际分发包再做一次解压验证。使用没有配置 Qt SDK 的终端。[程序入口](../src/main.cpp)收到 `--check-runtime` 后使用临时配置，离屏加载界面。
+| 传给 RiwoDrop 的参数 | 检查内容 |
+| --- | --- |
+| `--check-runtime` | 检查主界面、视频组件、媒体后端、TLS、Qt 翻译和解码插件。解压后的程序可以独立执行 |
+| `--check-runtime <项目根目录>/src` | CPack 使用此方式。先逐字节比对 [receiverFiles()](../src/web/receiverpage.cpp) 列出的 HTML 和脚本，再检查运行环境。程序会自行追加 `web/` |
+| `--check-runtime --expect-version=0.2.0` | 比对程序内置版本并检查运行环境。替换为目标版本，不带标签的 `v`，预览版保留后缀，例如 `0.2.0-beta.1` |
+
+自检最多接受一个附加参数。多传参数会走正常启动流程。重复启动提示由 [instance 测试](testing.md#独立测试程序)覆盖，OCR 模型由封包脚本另行检查。
 
 | 退出码 | 检查结果或排查方向 |
 | --- | --- |
@@ -83,8 +95,9 @@ Windows 和 Linux 原生构建在每次封包前运行 [CheckRuntime.cmake](../c
 | 6 | 无法加载 Qt 中文翻译，检查 `translations/qt_zh_CN.qm` 和 `qt.conf` |
 | 7 | 图片或 PDF 解码不可用，检查 `qwebp`、`qtiff`、`qpdf` 和 Qt PDF |
 | 8 | 指定目录内的网页资源缺失或与内嵌版本不同，请核对源码目录并重新编译、打包 |
+| 9 | `--expect-version` 的值与程序内置版本不一致，核对版本号、预览版后缀和实际执行的文件 |
 
-程序在自检前就退出时，先查[系统依赖和平台插件](troubleshooting.md#程序无法启动)。
+程序在自检前就退出时，先查[系统依赖和平台插件](troubleshooting.md#程序无法启动)。封包成功后，使用没有配置 Qt SDK 的终端，对实际分发包再做一次解压验证。
 
 ### Windows ZIP
 

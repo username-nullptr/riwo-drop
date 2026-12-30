@@ -1193,8 +1193,12 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
 <context>
     <name>Startup</name>
     <message>
-        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
-        <translation>Riwo Drop wird bereits ausgeführt. Wechseln Sie zum vorhandenen Fenster oder öffnen Sie es über den Infobereich.</translation>
+        <source>Riwo Drop 已在运行</source>
+        <translation>Riwo Drop wird bereits ausgeführt</translation>
+    </message>
+    <message>
+        <source>请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Wechseln Sie zum vorhandenen Fenster oder öffnen Sie es über den Infobereich.</translation>
     </message>
 </context>
 <context>

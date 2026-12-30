@@ -1193,8 +1193,12 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
 <context>
     <name>Startup</name>
     <message>
-        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
-        <translation>Riwo Drop è già in esecuzione. Passa alla finestra esistente o aprila dall’area di notifica.</translation>
+        <source>Riwo Drop 已在运行</source>
+        <translation>Riwo Drop è già in esecuzione</translation>
+    </message>
+    <message>
+        <source>请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Passa alla finestra esistente o aprila dall’area di notifica.</translation>
     </message>
 </context>
 <context>

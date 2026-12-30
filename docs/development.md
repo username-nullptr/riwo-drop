@@ -4,6 +4,10 @@
 
 从包含 [CMakeLists.txt](../CMakeLists.txt) 的 RiwoDrop 根目录执行。示例使用 Ninja 和 Release 配置，统一把生成物放在 `build/`。Windows 和 Linux 各用自己的构建目录。
 
+首次构建时，先[选择 Riwo 依赖](#选择-riwo-依赖)，再按 [Windows](#windows) 或 [Linux 与 WSL](#linux-与-wsl) 配置，最后[编译和验证](#编译和验证)。已有构建目录时，可以直接按[构建目标](#构建目标)或[界面与网页资源](#修改界面与翻译)定位改动。
+
+只修改网页脚本时，装好 Node.js 后即可在根目录运行 `node --test test/receive_test.mjs`。这一步从源码加载网页，不依赖 Qt 或 Riwo。要让手机扫码看到变化，还要重新构建并运行桌面程序。
+
 ## 准备依赖
 
 | 依赖 | 要准备的内容 |
@@ -12,7 +16,7 @@
 | Qt 6.5 及以上桌面 SDK | Quick、Quick Controls 2、Network、Widgets、Linguist Tools、Multimedia。运行桌面测试还需要 Test 和 WebSockets |
 | OpenSSL 3.2 及以上、nghttp2 | 与目标架构匹配的开发头文件和库。UDP 加密发现需要 HPKE 和 X25519 |
 | Riwo 动态库 | Core、System、Crypto、HTTP、WebSocket，包含文件系统监听，启用 TLS 和 HTTP/2 |
-| Node.js 18.1 及以上 | 在配置 CMake 前放入 PATH，以注册网页测试 `mobile_receive` |
+| Node.js（仅网页测试需要） | CMake 检测到 18.1 及以上版本才会注册 `mobile_receive`。测试还使用 `node:buffer` 的 `File`，建议用较新的 LTS 版本 |
 
 预览和打包还需要 Qt PDF、SVG、Image Formats、Quick Basic、Layouts、Dialogs、Effects、Shapes、Multimedia 和平台插件。完整部署清单见 [QtRuntime.cmake](../cmake/QtRuntime.cmake)。示例的 Qt 路径使用 6.5.2，请换成本机 SDK。
 
@@ -33,7 +37,7 @@ Windows 和 Linux 默认构建独立的 Tesseract 和 Leptonica，首次构建�
 | 安装前缀，包含头文件、动态库和 `RiwoConfig.cmake` | 把前缀加入 `CMAKE_PREFIX_PATH`。也可用 `Riwo_DIR` 指向配置文件所在目录 | `using installed Riwo` |
 | 源码根目录，包含 `CMakeLists.txt` 和 `riwo.h` | 在平台配置命令末尾追加 `-DRIWO_SOURCE=/path/to/riwo`，可省去 SDK 前缀 | `building Riwo from` |
 
-指定源码后，Riwo 会随应用一起编译。工程不会自动搜索相邻目录。由源码切回 SDK 时，传入 `-DRIWO_SOURCE=` 清空缓存值。更换编译器、架构或 Qt SDK 时建议换用新的构建目录。
+指定源码后，Riwo 会随应用一起编译。工程不会自动搜索相邻目录。如果工作区里有并列的 `apps/RiwoDrop/` 和 `riwo/`，可在 `apps/RiwoDrop/` 下给配置命令加 `-DRIWO_SOURCE=../../riwo`。由源码切回 SDK 时，传入 `-DRIWO_SOURCE=` 清空缓存值。更换编译器、架构或 Qt SDK 时建议换用新的构建目录。
 
 ### 从源码单独安装 Riwo
 
@@ -66,7 +70,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$qt
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$qt;$deps" "-DOPENSSL_ROOT_DIR=$deps" "-DRIWO_OPENSSL_INSTALL_PREFIX=$deps" "-DRIWO_SOURCE=C:/src/riwo"
 ```
 
-构建后在当前终端运行 `.\build\RiwoDrop.exe`。开发版从 PATH 加载 Qt。使用 Visual Studio 等多配置生成器时，可执行文件通常在 `build/Release/`。
+完成[编译和验证](#编译和验证)后在当前终端运行 `.\build\RiwoDrop.exe`。开发版从 PATH 加载 Qt。使用 Visual Studio 等多配置生成器时，可执行文件通常在 `build/Release/`。
 
 ## Linux 与 WSL
 
@@ -92,25 +96,44 @@ ctest --test-dir build -C Release -N
 ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error
 ```
 
-只编译程序可加 `--target RiwoDrop`。若配置时传入 `-DRIWODROP_TESTS=OFF`，不会生成测试目标。缺少用例、字体或回环地址连接失败时，查看[测试环境](testing.md#测试环境)。
+只编译程序可加 `--target RiwoDrop`。若配置时传入 `-DRIWODROP_TESTS=OFF`，不会生成测试目标。只编译特定目标时，CTest 仍会列出已注册但尚未编译的测试。按[改动范围](testing.md#按改动选择测试)选择要运行的用例。缺少用例、字体或回环地址连接失败时，查看[测试环境](testing.md#测试环境)。
 
 首次配置前若需要安装程序，请准备对应打包工具。版本号、更新源、签名公钥和 WebP 插件参数见[打包指南](packaging.md)。
 
+## 构建目标
+
+源码按功能分目录，编译边界由 [CMakeLists.txt](../CMakeLists.txt) 决定。跨目录引用头文件时以 `src/` 为起点，例如 `#include "downloads/downloads.h"`。同目录头文件可直接使用文件名。
+
+| 目标 | 编译内容 | 依赖关系 |
+| --- | --- | --- |
+| `drop` 静态库 | 文件扫描与清单、分享服务与读者跟踪、会话证书、限速、二维码、网页组装和内嵌资源 | 链接 Riwo、OpenSSL 和 Qt Core、Gui。`relay_test` 直接链接此库 |
+| `drop_ui` 静态库 | 控制器与实例检查、设备发现与 HTTP 客户端、下载、预览、截图、更新检查、绘制、QML 和翻译 | 链接 `drop` 和 Qt Quick、Quick Controls 2、Network、Multimedia |
+| `RiwoDrop` | [程序入口](../src/main.cpp)、[托盘菜单](../src/app/traymenu.cpp)及 Windows 图标资源 | 链接 `drop_ui` 和 Qt Widgets 等。Windows 和 Linux 构建时还会生成更新助手 |
+| `RiwoUpdater` | [更新助手](../src/updates/updater.cpp)和[文件替换](../src/updates/updatefiles.cpp) | 独立进程，使用 Qt Core，Windows 另链接系统库 |
+
+例如，`src/network/` 中的证书和限速属于 `drop`，发现与 HTTP 客户端属于 `drop_ui`。新增实现文件时，先看哪个目标需要它。涉及程序运行时的对象关系，参见[架构与数据流](architecture.md)。
+
 ## 修改界面与翻译
 
-C++ 入口在 [main.cpp](../src/main.cpp)。跨目录引用头文件时以 `src/` 为起点，例如 `#include "downloads/downloads.h"`。同目录头文件可直接使用文件名。
+### 桌面资源
 
-| 目录 | 内容 |
-| --- | --- |
-| `app/`、`ui/` | 应用控制、单实例、托盘、平台资源，以及主题、语言和绘制 |
-| `files/`、`network/`、`share/` | 文件识别与清单字段、局域网发现与网络配置、分享会话和访问记录 |
-| `downloads/`、`preview/`、`capture/`、`updates/` | 下载、预览、截图与文字识别、应用更新 |
-| `web/` | 网页模板、浏览器脚本、共享解析脚本和页面组装代码 |
-| `qml/` | 主窗口入口，按 controls、window、sharing、settings、preview 和 capture 划分组件 |
+主窗口从 [Main.qml](../src/qml/Main.qml) 加载，重复启动提示从 [Startup.qml](../src/qml/Startup.qml) 加载。两者的 [QML 上下文](architecture.md#启动与桌面界面)不同。窗口框架和拖放横幅放在 [window/](../src/qml/window/)，列表和分享面板放在 [sharing/](../src/qml/sharing/)。[settings/](../src/qml/settings/)、[preview/](../src/qml/preview/) 和 [capture/](../src/qml/capture/) 分别维护设置、预览和截图组件。
 
-桌面入口为 [Main.qml](../src/qml/Main.qml)。新增 QML 文件后更新 `drop_qml` 资源清单。共用控件在 [controls/qmldir](../src/qml/controls/qmldir) 注册，其他目录使用相对路径导入。新增 Qt 模块时，同时检查构建依赖和打包清单。网页入口为 [receive.html](../src/web/receive.html)。页面通过同名注释位置内嵌脚本，以便手机离线加载。新增脚本时同步更新页面、[receiverFiles()](../src/web/receiverpage.cpp) 和 CMake 的 `receiver` 资源清单。修改后可先用 `node --test test/receive_test.mjs` 验证脚本，再重新编译应用以更新内嵌页面。
+新增 QML 文件后，加入 `drop_qml`。它同时用于 `desktop` 资源和翻译提取，资源路径相对于 `src/`，例如 `qrc:/qml/preview/VideoPreview.qml`。共用控件在 [controls/qmldir](../src/qml/controls/qmldir) 注册，其他目录使用相对路径导入。新增 Qt 模块时，同时检查构建依赖和[部署清单](../cmake/QtRuntime.cmake)。
 
-简体中文是源语言。QML 使用 `qsTr()`，C++ 使用 Qt 翻译接口。更新文案后执行 `cmake --build build --target update_translations`，用 Qt Linguist 编辑 [TS 文件](../translations/)，重新构建后切换语言检查布局。
+### 网页资源
+
+[receiverPage()](../src/web/receiverpage.cpp) 将脚本嵌入 [receive.html](../src/web/receive.html) 并缓存静态模板。新增脚本时按以下顺序检查。
+
+1. 在 HTML 中按脚本的执行顺序插入占位注释。例如，`browser-preview.js` 对应 `/*browser-preview*/`。
+2. 将脚本加入 `receiverFiles()` 和 CMake 的 `receiver` 资源清单。检查 [fixture.mjs](../test/receive/fixture.mjs) 的替换规则能匹配新注释。
+3. 运行[网页测试](testing.md#网页测试)，再构建 `RiwoDrop`。从菜单退出旧进程，启动新程序后点「打开网页版」验证。打包时会[比对内嵌资源与源码](packaging.md#运行时自检)。
+
+[structured-preview.js](../src/web/structured-preview.js) 也由 [PreviewSheet.qml](../src/qml/preview/PreviewSheet.qml) 导入，并由 [previewrender.cpp](../src/preview/previewrender.cpp) 加载。修改它时，同时运行 `preview_formats` 和 `mobile_receive`。
+
+### 翻译
+
+简体中文是源语言。QML 使用 `qsTr()`，C++ 使用 Qt 翻译接口。新 C++ 文件包含翻译文案时，检查 `qt_add_translations` 的 `SOURCES` 列表。执行 `cmake --build build --target update_translations`，用 Qt Linguist 编辑 [TS 文件](../translations/)。重新构建后运行 `languages` 和 `instance`，分别检查主窗口和重复启动提示。
 
 ### 界面交互规则
 

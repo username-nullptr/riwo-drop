@@ -1193,8 +1193,12 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
 <context>
     <name>Startup</name>
     <message>
-        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
-        <translation>O Riwo Drop já está em execução. Alterne para a janela existente ou abra-a pela bandeja do sistema.</translation>
+        <source>Riwo Drop 已在运行</source>
+        <translation>O Riwo Drop já está em execução</translation>
+    </message>
+    <message>
+        <source>请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Alterne para a janela existente ou abra-a pela bandeja do sistema.</translation>
     </message>
 </context>
 <context>

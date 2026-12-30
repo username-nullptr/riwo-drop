@@ -80,8 +80,12 @@ int main(int argc, char** argv)
     QQuickStyle::setStyle("Basic");
     if (check) return checkRuntime();
     const auto instance = drop::startInstance(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
-    if (instance==drop::InstanceResult::AlreadyRunning) return 0;
     if (instance==drop::InstanceResult::Failed) return 1;
+    if (instance==drop::InstanceResult::AlreadyRunning) {
+        QQmlApplicationEngine engine;
+        drop::Controller::loadStartup(engine);
+        return engine.rootObjects().isEmpty() ? 1 : app.exec();
+    }
     QList<QUrl> files;
     for (const auto& arg : app.arguments().mid(1)) {
         QFileInfo file(arg);

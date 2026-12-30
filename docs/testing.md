@@ -1,6 +1,6 @@
 # 测试与验收
 
-[首页](../README.md) · [构建](development.md) · [选择测试](#按改动选择测试) · [跨设备验收](#跨设备验收) · [打包](packaging.md)
+[首页](../README.md) · [构建](development.md) · [选择测试](#按改动选择测试) · [桌面](#桌面窗口测试) · [网页](#网页测试) · [跨设备验收](#跨设备验收) · [打包](packaging.md)
 
 ## 运行测试
 
@@ -20,26 +20,62 @@ ctest --test-dir build -C Release --rerun-failed -j 1 --output-on-failure
 
 ## 按改动选择测试
 
-完整注册条件见 [CMakeLists.txt](../CMakeLists.txt)。桌面窗口测试大多由 [window_test.cpp](../test/window_test.cpp) 按启动参数分发到 [各业务测试文件](../test/window/)，共享的窗口夹具在 [desktop.h](../test/window/desktop.h)。网页测试使用 [统一入口](../test/receive_test.mjs)，也可单独运行某一组，如 `node --test test/receive/transfers.mjs`。
+先根据下面的表找到 **CTest 名称**。构建时用可执行目标名，例如 `instance_test` 和 `window_test`。用 `ctest -R` 筛选时使用注册名，例如 `instance` 和 `desktop`。下面的示例适用于改动启动提示、拖放或共用控件后。
 
-| 改动 | CTest 名称 | 重点检查 |
+```sh
+cmake --build build --config Release --parallel 4 --target instance_test window_test
+ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(instance|desktop|languages)$"
+```
+
+注册条件见 [CMakeLists.txt](../CMakeLists.txt) 和 [Ocr.cmake](../cmake/Ocr.cmake)。`hotkey_windows`、`video_windows` 仅在 Windows 注册。`ocr_bundled` 依赖内置 OCR，`mobile_receive` 取决于配置时找到的 Node.js。用 `ctest --test-dir build -C Release -N` 确认所需用例确实存在。
+
+### 独立测试程序
+
+| 测试源码 | CTest 名称 | 重点检查 |
 | --- | --- | --- |
-| [文件服务](../test/relay_test.cpp) | `relay` | 范围请求、文件替换、版本拒绝、访问节点信息隔离、网页归属、撤销和过期 |
-| [发现](../test/nearby_test.cpp)和[清单](../test/catalog_test.cpp) | `nearby`、`catalog` | 多网卡、端口、刷新合并、乱序、断线恢复 |
-| [代理](../test/proxy_test.cpp) | `proxy` | 直连、HTTP CONNECT、SOCKS5、代理切换、Linux 环境变量与绕过规则、指纹和 IP 校验、拒绝、取消、超时及更新证书校验 |
-| [下载](../test/download_test.cpp) | `download`、`download_ui`、`download_history` | 分片续传、直连与转发、校验失败、副本保护、网络预览计数，以及连续删除三个编号副本后 1,200 毫秒内恢复原件记录 |
-| [网页](../test/receive_test.mjs) | `mobile_receive` | 扫码、按需发布、直连回退、预览状态、刷新和缓存 |
-| 进程与主窗口 | `instance`、`desktop`、`preferences` | 重复启动提示、退出后重新启动、拖放、启动恢复、设置持久化 |
-| 窗口动画 | `window_motion` | 最大化和还原过程中的标签指示线对齐、窗口位置、圆角和最小化 |
-| 截图 | `screenshot`、`hotkey_windows` | 离屏选区调整、主题切换、工具栏过渡、字号下拉框、文字框伸缩和换行、重新编辑、描边文字在选区四角和中央的像素对比、撤销、复制、钉图关闭、图片便签分享、预览、再次标注、保存、另存和恢复。检查新截图、重新框选和重启后默认无工具选中，手动选择工具后恢复各自设置。靠近屏幕边缘时在同一位置再次点击七种工具，检查退出、移动选区和保留标注。再次点击粗细、主色、描边或表情时只复位该项。内置 OCR 时检查弹框位置和全自动混排识别。Windows 另测原生热键注册、消息和释放 |
-| 文字识别 | `ocr`、`ocr_bundled` | 用本地生成的样图验证异步识别。基础测试在没有引擎时跳过。内置引擎另测 12 种语言、小字号混排和深色多行文字。当系统缺少字形，动态样图只检查数字及模型文件。两张固定样图始终校验简体中英混排和完整韩文 |
-| 预览与编辑 | `preview`、`preview_modes`、`preview_formats` | 默认渲染、同名文件的独立选择、重启后的默认值、长文分页、表格编辑、保存冲突、图片、PDF 和音频 |
-| 视频 | `video`、`video_windows` | 播放、拖动定位、断线重试、换版停播。后者仅在 Windows 注册 |
-| 菜单与展示 | `menu`、`tray`、`about`、`themes`、`mobile_themes`、`languages` | 菜单、托盘、组件许可、桌面和网页配色、多语言布局 |
-| 列表交互 | `selection`、`scrolling`、`list_motion` | 多选、滚动、动画、窄窗口、访问节点按钮及列对齐 |
-| [软件更新](../test/update_test.cpp) | `updates`、`about` | 版本选择、主备切换、下载校验、安装和回滚 |
+| [instance_test.cpp](../test/instance_test.cpp) | `instance` | 重复启动、锁目录不可用、退出后重启。用深浅两套主题遍历所有语言，检查提示布局、按钮和键盘关闭，以及第二个进程未初始化分享 |
+| [relay_test.cpp](../test/relay_test.cpp) | `relay` | 范围请求、替换、版本拒绝、访问节点隔离、网页归属、撤销和过期 |
+| [nearby_test.cpp](../test/nearby_test.cpp)、[catalog_test.cpp](../test/catalog_test.cpp) | `nearby`、`catalog` | 多网卡、加密发现、端口、清单刷新合并、乱序和断线恢复 |
+| [proxy_test.cpp](../test/proxy_test.cpp) | `proxy` | 直连、HTTP CONNECT、SOCKS5、代理切换、Linux 环境变量与绕过规则、指纹和 IP 校验、拒绝、取消、超时及更新证书校验 |
+| [download_test.cpp](../test/download_test.cpp) | `download`、`download_history` | 分片续传、直连回退、校验失败和副本保护。后者带 `--numbered-copies`，检查连续删除三个编号副本后 1,200 毫秒内恢复原件记录 |
+| [tray_test.cpp](../test/tray_test.cpp) | `tray` | 托盘菜单、主题和操作 |
+| [update_test.cpp](../test/update_test.cpp) | `updates` | 版本选择、主备切换、下载校验、安装和回滚 |
 
-例如，修改访问节点显示后，可一起验证服务、桌面、网页和视频预览。只修改网页脚本时也可单独执行最后一行。
+### 桌面窗口测试
+
+[window_test.cpp](../test/window_test.cpp) 按参数分发测试，共用窗口和交互辅助函数见 [desktop.h](../test/window/desktop.h)。**修改下载进度时记得运行 `desktop`**，它还会执行文件拖放和启动恢复。
+
+| CTest 名称 | 实现 | 重点检查 |
+| --- | --- | --- |
+| `desktop` | [sharing.cpp](../test/window/sharing.cpp)、[downloads.cpp](../test/window/downloads.cpp)、[preferences.cpp](../test/window/preferences.cpp) | 文件拖入和移出、纸飞机与提示、分享开关与网卡变化、下载进度操作、列表和设置恢复 |
+| `download_ui` | [transfers.cpp](../test/window/transfers.cpp) | 网页分享进入外部列表、下载操作、冲突和网络预览计数 |
+| `preferences` | [preferences.cpp](../test/window/preferences.cpp) | 关闭行为、网络选项、目录和设置持久化 |
+| `window_motion`、`menu`、`about` | [shell.cpp](../test/window/shell.cpp) | 最大化和还原、标签指示线、圆角和最小化、标题栏菜单、版本及许可 |
+| `themes`、`mobile_themes`、`languages` | [appearance.cpp](../test/window/appearance.cpp) | 桌面和网页配色、多语言布局 |
+| `selection`、`scrolling`、`list_motion` | [lists.cpp](../test/window/lists.cpp) | 多选、滚动、动画、窄窗口、访问节点按钮和列对齐 |
+| `preview`、`preview_modes` | [preview.cpp](../test/window/preview.cpp) | 长文分页、编辑、默认渲染、同名文件各自的选择和重启后的默认值 |
+| `preview_formats` | [formats.cpp](../test/window/formats.cpp) | 表格编辑、保存冲突、图片、PDF、音频等格式 |
+| `video`、`video_windows` | [video.cpp](../test/window/video.cpp) | 播放、拖动定位、断线重试、换版停播。Windows 分别使用 FFmpeg 和原生后端 |
+| `windows_seek` | [windows_seek_test.cpp](../test/windows_seek_test.cpp) | 重建 Qt 6.5.2 原生插件时注册，在接近换帧的时刻暂停，跳转后检查蓝帧和暂停状态 |
+| `screenshot`、`hotkey_windows` | [capture.cpp](../test/window/capture.cpp) | 前者使用离屏画布，后者检查 Windows 热键冲突、注册、消息和释放 |
+| `ocr`、`ocr_bundled` | [window_test.cpp](../test/window_test.cpp) | 异步识别、语言模型和混排样图，见[截图与识别](#截图与识别) |
+
+### 网页测试
+
+[receive_test.mjs](../test/receive_test.mjs) 导入下列测试组。CTest 将它们合并为 `mobile_receive` 一项。单独运行一组时直接传入文件名，例如 `node --test test/receive/transfers.mjs`。
+
+| 修改内容 | 测试文件 |
+| --- | --- |
+| 二维码、连接、标签页身份、重连和清单刷新 | [connection.mjs](../test/receive/connection.mjs)、[refresh.mjs](../test/receive/refresh.mjs) |
+| 发布、编辑分享、直连回退、断点、访问节点和校验 | [publishing.mjs](../test/receive/publishing.mjs)、[transfers.mjs](../test/receive/transfers.mjs) |
+| 图片、音视频、PDF、文档编辑、表格和长文分页 | [media.mjs](../test/receive/media.mjs)、[documents.mjs](../test/receive/documents.mjs)、[paging.mjs](../test/receive/paging.mjs) |
+| 跨页多选、批量操作、目录和重名处理 | [selection.mjs](../test/receive/selection.mjs) |
+
+[fixture.mjs](../test/receive/fixture.mjs) 直接加载源码，用模拟的浏览器对象、连接和时钟执行页面脚本。内嵌资源由[打包自检](packaging.md#运行时自检)比对，手机权限、实际扫码和跨设备传输见[跨设备验收](#跨设备验收)。
+
+### 跨模块回归
+
+修改访问节点显示后，可一起验证服务、桌面、网页和视频预览。只修改网页脚本时也可单独执行最后一行。
 
 ```sh
 ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(relay|download_ui|download|download_history|mobile_receive|list_motion|video|video_windows)$"
@@ -54,7 +90,7 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(pro
 
 ## 测试环境
 
-- **缺少网页测试时**，检查 `node --version`。将 Node.js 18.1 及以上版本放入 PATH 后重新配置 CMake。网页脚本用例在 CTest 中合并为 `mobile_receive` 一项。
+- **缺少网页测试时**，检查 `node --version` 和 `build/CMakeCache.txt` 中的 `NODE_EXECUTABLE`。配置时 CMake 要求 Node.js 18.1 及以上版本。若测试报 `node:buffer` 没有导出 `File`，换用较新的 LTS 版本。更换路径后可运行 `cmake -S . -B build -U NODE_EXECUTABLE` 重新查找。
 - **Windows 离屏测试**需要在当前终端找到 Qt 和第三方 DLL。文字显示方框或布局异常时，用 PowerShell 设置 `$env:QT_QPA_FONTDIR = "$env:WINDIR/Fonts"` 后复测。
 - **Windows 原生窗口动画**可运行 `.\build\window_test.exe -platform windows --motion --native-resize`。测试窗口会短暂最大化再还原，观察是否闪烁。离屏测试只检查布局和动画状态。
 - **Linux 与 WSL** 可用 `fc-match sans` 确认实际字体。改动布局后，分别用系统默认字体和 Ubuntu 字体检查最小窗口下的多语言布局。网络测试使用多个回环地址，有代理时可在子 shell 中设置直连。
@@ -69,13 +105,28 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(pro
 )
 ```
 
+### 截图与识别
+
+修改截图交互时，运行 `screenshot`，按[区域截图](usage.md#区域截图)复查以下操作。
+
+- 调整选区、切换主题、切换工具和重新框选。新截图、重新框选和重启后默认不选中工具。手动选择工具后应恢复各自设置。
+- 在屏幕边缘再次点击七种工具，检查退出、移动选区和保留标注。再次点击粗细、主色、描边或表情时只复位该项。
+- 检查字号下拉框、文字框伸缩和换行、重新编辑、选区四角和中央的描边文字、撤销、复制与关闭钉图。
+- 分享图片便签，预览后重新标注，分别检查保存、另存和重启恢复。启用内置 OCR 时也检查识别面板位置和混排结果。
+
+`ocr` 在引擎不可用时返回 77，CTest 将它标为跳过。`ocr_bundled` 检查 12 种语言、小字号混排和深色多行文字。系统缺少字形时，动态语言样图只检查数字及模型文件。固定样图 [ocr-mixed.pgm](../test/ocr-mixed.pgm) 和 [ocr-ko.pgm](../test/ocr-ko.pgm) 始终验证中英混排和韩文。
+
 ### 界面截图
 
-下面的命令只为本次测试开启截图。到测试工作目录（通常是 `build/`）查看 `qml-reader-active.png`、`qml-reader-narrow.png` 和 `qml-reader-tip.png`。
+下面的命令只为本次测试开启截图。图片保存在测试工作目录，通常是 `build/`。
 
 ```sh
-cmake -E env RIWODROP_SHOTS=1 ctest --test-dir build -C Release -R "^(list_motion|themes)$" --output-on-failure
+cmake -E env RIWODROP_SHOTS=1 ctest --test-dir build -C Release -R "^(instance|desktop|list_motion|themes)$" --output-on-failure --no-tests=error
 ```
+
+- `instance` 生成 `qml-startup-<语言>-<主题>.png`，可对照深浅主题下的标题、提示和按钮。
+- `desktop` 生成 `qml-flight.png` 和 `qml-flight-drag.png`，分别显示拖入文件前后的横幅。
+- `list_motion` 生成 `qml-reader-active.png`、`qml-reader-narrow.png` 和 `qml-reader-tip.png`。
 
 按[界面交互规则](development.md#界面交互规则)复查实际窗口。让文本、便签和长路径视频出现在同一页。访问节点数量从零变为非零再归零时，节点图标和数字应无底色，操作列保持对齐。检查鼠标悬停提示、键盘操作、触摸惯性及滚轮打断。
 
@@ -84,6 +135,12 @@ cmake -E env RIWODROP_SHOTS=1 ctest --test-dir build -C Release -R "^(list_motio
 共享保护回归还覆盖 `list_motion`、`preview_formats`、`download_ui`、`selection`、`video` 和 `mobile_receive`。窄窗口切换长译文后，确认分享按钮与路径仍需留出间隔。模拟访问中保存、同路径替换、覆盖和取消，检查确认前不会发布新文件或丢失草稿。启用截图后可查看 `qml-protection-*.png`。
 
 ### Windows 视频纹理共享
+
+重建[Windows 原生插件](packaging.md#windows-原生视频插件)后，CTest 为 `windows_seek` 和 `video_windows` 优先加载构建目录中的插件。单独运行 `ctest --test-dir build -C Release -R "^windows_seek$" --repeat until-fail:20 --no-tests=error -V` 可查看每次暂停位置及跳转耗时。手动从开发目录启动程序或测试时，在当前 PowerShell 会话中优先指定修复版插件。已打包程序使用自身的 `qt.conf`。
+
+```powershell
+$env:QT_PLUGIN_PATH = (Resolve-Path ./build/qtmedia/Release).Path
+```
 
 常规 CTest 使用软件渲染。要检查真实图形设备，在 Windows 图形会话中用 PowerShell 运行以下命令。示例采用 Ninja 构建目录。前两次要求 D3D11 共享纹理，第三次要求 OpenGL 回退到普通视频帧。传帧方式不能证明硬件解码已开启。
 
@@ -104,7 +161,7 @@ cmake -E env --unset=QT_QUICK_BACKEND QT_MEDIA_BACKEND=windows QSG_RHI_BACKEND=o
 1. 电脑 A 分享一条短便签和一个大文件。电脑 B 应自动发现两项。手机扫码后应能看到相同内容。
 2. 电脑 B 用桌面端预览便签，加载完后保持打开至少 5 秒。A 仍应显示「1 个节点正在访问」。再在 B 上用两个浏览器标签页预览同一条便签，A 应显示 3 个节点、同一个 IP。关闭两个标签页，数字应回到 1。关闭桌面预览后，详情短暂显示「刚刚访问」，随后隐藏图标。
 3. B 下载大文件，中途暂停再继续，完成后核对内容。A 取消该文件的分享，B 的副本仍应可用。
-4. 手机网页发布文件，保持发送页在线。电脑首次预览时应显示「远程文件 · 网络访问」，手机端可看到访问节点，进入多选后仍能看到数量。点击节点详情并从右上角关闭。另一部手机和电脑分别下载，检查直连和断线回退。电脑从「外部分享」再次打开同版本文件时应显示「已下载 · 本地文件」，手机端不新增节点。关闭最后一个发送页，确认条目撤下，已下载副本仍然保留。
+4. 手机网页发布文件，保持发送页在线。电脑首次预览时应显示「远程文件 · 网络访问」，手机端可看到访问节点，进入多选后仍能看到数量。退出多选后点击节点详情并从右上角关闭。另一部手机和电脑分别下载，检查直连和断线回退。电脑从「外部分享」再次打开同版本文件时应显示「已下载 · 本地文件」，手机端不新增节点。关闭最后一个发送页，确认条目撤下，已下载副本仍然保留。
 5. 在 A 修改有效期，验证旧链接失效、新二维码可用。停止分享后，确认其他设备无法继续从 A 获取文件。
 
 ## 构建与升级回归

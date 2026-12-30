@@ -17,8 +17,14 @@ set(qt_translations "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}")
 
 if(WIN32)
     set(qt_plugin_dir ".")
-    list(APPEND qt_plugins platforms/qwindows multimedia/ffmpegmediaplugin multimedia/windowsmediaplugin
+    list(APPEND qt_plugins platforms/qwindows multimedia/ffmpegmediaplugin
         networkinformation/qnetworklistmanager)
+    if(TARGET windowsmediaplugin)
+        install(TARGETS windowsmediaplugin LIBRARY DESTINATION multimedia)
+        install(FILES cmake/windowsmedia/CMakeLists.txt DESTINATION licenses/windowsmedia)
+    else()
+        list(APPEND qt_plugins multimedia/windowsmediaplugin)
+    endif()
     # The 6.5.2 kit links FFmpeg into the plugin. Other kits may ship DLLs.
     foreach(codec IN ITEMS avcodec avformat avutil swresample swscale avfilter avdevice)
         file(GLOB runtime "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS}/${codec}-[0-9]*.dll")

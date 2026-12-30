@@ -1193,8 +1193,12 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
 <context>
     <name>Startup</name>
     <message>
-        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
-        <translation>Riwo Drop zaten çalışıyor. Mevcut pencereye geçin veya sistem tepsisinden açın.</translation>
+        <source>Riwo Drop 已在运行</source>
+        <translation>Riwo Drop zaten çalışıyor</translation>
+    </message>
+    <message>
+        <source>请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Mevcut pencereye geçin veya sistem tepsisinden açın.</translation>
     </message>
 </context>
 <context>

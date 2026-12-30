@@ -16,7 +16,34 @@ of Riwo Drop. The Windows Media Foundation plugin is also included.
   `coin/provisioning/common/shared/ffmpeg_config_options.txt` describe
   the MSVC build used by the kit.
 
-## Build and replace
+## Windows Media Foundation
+
+Packages containing `licenses/windowsmedia/CMakeLists.txt` ship a modified
+`multimedia/windowsmediaplugin.dll`. Riwo Drop's change to Qt 6.5.2
+in `evr/evrcustompresenter.cpp` gives an early, requeued video sample a
+minimum wait of one millisecond after playback-rate scaling. Otherwise a
+paused presentation clock can keep the scheduler from servicing flush
+requests. The build script contains the complete change and applies it
+to a build-directory copy of the file. The plugin remains replaceable.
+
+Use Qt Multimedia 6.5.2 from the archive above and the matching MSVC kit
+with private headers. In a VS x64 developer PowerShell, from the unpacked
+application directory, run the following with your local paths.
+
+```powershell
+$qt = "C:/Qt/6.5.2/msvc2019_64"
+$src = "C:/work/qtmultimedia-everywhere-src-6.5.2"
+cmake -S licenses/windowsmedia -B build-wmf -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$qt" "-DRIWODROP_QTMULTIMEDIA_SOURCE=$src"
+cmake --build build-wmf --parallel 4
+```
+
+Close the application and copy the rebuilt
+`build-wmf/qtmedia/Release/multimedia/windowsmediaplugin.dll` into
+`multimedia/` in a test copy. Set `QT_MEDIA_BACKEND=windows`, run
+`RiwoDrop.exe --check-runtime`, then test paused seeking. Packages
+without the build script use the original SDK plugin.
+
+## FFmpeg
 
 Use a compatible Qt 6.5.2 x64 kit with private development headers,
 MSVC, CMake, Ninja, MSYS2, Make and NASM. Start an MSYS2 shell that

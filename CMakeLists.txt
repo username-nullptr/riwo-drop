@@ -71,7 +71,7 @@ add_library(drop_ui STATIC
     src/ui/art.cpp src/ui/scenery.cpp
     src/capture/screenshot.cpp src/capture/captureoverlay.cpp src/capture/ocr.cpp)
 set(drop_qml
-    src/qml/Main.qml
+    src/qml/Main.qml src/qml/Startup.qml
     src/qml/controls/AppButton.qml src/qml/controls/AppComboBox.qml src/qml/controls/AppSwitch.qml
     src/qml/controls/Card.qml src/qml/controls/DesktopList.qml src/qml/controls/DesktopScrollView.qml
     src/qml/controls/Glyph.qml src/qml/controls/HoverFill.qml src/qml/controls/ListOption.qml
@@ -130,8 +130,7 @@ qt_add_translations(drop_ui
     LUPDATE_OPTIONS -source-language zh_CN -locations none -no-obsolete
     RESOURCE_PREFIX "/i18n"
 )
-target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Multimedia
-    PRIVATE Qt6::Widgets)
+target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Multimedia)
 qt_add_executable(RiwoDrop WIN32 src/main.cpp src/app/traymenu.cpp)
 target_link_libraries(RiwoDrop PRIVATE drop_ui Qt6::Widgets Qt6::Multimedia)
 if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -144,6 +143,20 @@ endif()
 if(WIN32)
     target_link_libraries(RiwoUpdater PRIVATE shell32 ole32)
     target_link_libraries(drop_ui PRIVATE comctl32 dwmapi iphlpapi ole32 crypt32 windowsapp)
+    # Qt 6.5.2's EVR scheduler can spin on a paused presentation clock.
+    if(MSVC AND Qt6_VERSION VERSION_EQUAL "6.5.2")
+        set(media_source "${QT6_INSTALL_PREFIX}/../Src/qtmultimedia")
+        if(NOT EXISTS "${media_source}/.cmake.conf")
+            set(media_source "")
+        endif()
+        set(RIWODROP_QTMULTIMEDIA_SOURCE "${media_source}" CACHE PATH "Qt 6.5.2 sources for the Windows EVR fix")
+        if(RIWODROP_QTMULTIMEDIA_SOURCE)
+            add_subdirectory(cmake/windowsmedia)
+            add_dependencies(RiwoDrop windowsmediaplugin)
+        else()
+            message(WARNING "Using the SDK Windows media plugin without the paused seek fix. Set RIWODROP_QTMULTIMEDIA_SOURCE to the Qt 6.5.2 qtmultimedia tree.")
+        endif()
+    endif()
     # All executables link drop and share one runtime directory. Refresh DLLs
     # even when a DLL changes without changing its import library.
     add_custom_target(riwo_runtime
@@ -195,9 +208,9 @@ if(RIWODROP_TESTS)
     endif()
     find_package(Qt6 6.5 REQUIRED COMPONENTS Test WebSockets)
     add_executable(instance_test test/instance_test.cpp)
-    target_link_libraries(instance_test PRIVATE drop_ui Qt6::Widgets)
+    target_link_libraries(instance_test PRIVATE drop_ui Qt6::Test)
     add_test(NAME instance COMMAND instance_test)
-    set_tests_properties(instance PROPERTIES TIMEOUT 45)
+    set_tests_properties(instance PROPERTIES TIMEOUT 45 ENVIRONMENT "QT_QUICK_BACKEND=software")
     add_executable(window_test test/window_test.cpp
         test/window/shell.cpp test/window/lists.cpp test/window/appearance.cpp
         test/window/sharing.cpp test/window/preferences.cpp test/window/downloads.cpp
@@ -225,6 +238,17 @@ if(RIWODROP_TESTS)
         add_test(NAME video_windows COMMAND window_test -platform offscreen --video "${CMAKE_CURRENT_SOURCE_DIR}/test/colors.mp4")
         set_tests_properties(video_windows PROPERTIES TIMEOUT 45
             ENVIRONMENT "QT_QUICK_BACKEND=software;QT_MEDIA_BACKEND=windows;RIWODROP_TEST_TEXTURES=0")
+        if(TARGET windowsmediaplugin)
+            add_dependencies(window_test windowsmediaplugin)
+            add_executable(windows_seek_test test/windows_seek_test.cpp)
+            target_link_libraries(windows_seek_test PRIVATE Qt6::Multimedia Qt6::Test)
+            add_dependencies(windows_seek_test windowsmediaplugin)
+            add_test(NAME windows_seek COMMAND windows_seek_test -platform offscreen
+                "${CMAKE_CURRENT_SOURCE_DIR}/test/colors.mp4")
+            set_tests_properties(windows_seek PROPERTIES TIMEOUT 20 ENVIRONMENT "QT_MEDIA_BACKEND=windows")
+            set_property(TEST video_windows windows_seek APPEND PROPERTY ENVIRONMENT_MODIFICATION
+                "QT_PLUGIN_PATH=path_list_prepend:$<TARGET_FILE_DIR:windowsmediaplugin>/..")
+        endif()
     endif()
     add_test(NAME menu COMMAND window_test -platform offscreen --menu)
     add_executable(tray_test test/tray_test.cpp src/app/traymenu.cpp)

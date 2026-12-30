@@ -1193,8 +1193,12 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
 <context>
     <name>Startup</name>
     <message>
-        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
-        <translation>Riwo Drop est déjà en cours d’exécution. Accédez à la fenêtre existante ou ouvrez-la depuis la zone de notification.</translation>
+        <source>Riwo Drop 已在运行</source>
+        <translation>Riwo Drop est déjà en cours d’exécution</translation>
+    </message>
+    <message>
+        <source>请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Accédez à la fenêtre existante ou ouvrez-la depuis la zone de notification.</translation>
     </message>
 </context>
 <context>

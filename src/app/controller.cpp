@@ -63,6 +63,22 @@ QString savedLanguage(const QSettings& prefs)
     return code=="system" || supportedLanguage(code) ? code : QStringLiteral("zh_CN");
 }
 
+void installTranslations(QTranslator& qtStrings, QTranslator& appStrings, const QString& code)
+{
+    const auto deployed = QCoreApplication::applicationDirPath()+"/translations";
+    if (code!="en" && (qtStrings.load("qt_"+code,deployed) ||
+        qtStrings.load("qtbase_"+code,QLibraryInfo::path(QLibraryInfo::TranslationsPath))))
+        QCoreApplication::installTranslator(&qtStrings);
+    if (code!="zh_CN" && appStrings.load(":/i18n/drop_"+code+".qm"))
+        QCoreApplication::installTranslator(&appStrings);
+}
+
+const Theme& savedTheme(const QSettings& prefs)
+{
+    const auto theme = findTheme(prefs.value("ui/theme").toString());
+    return theme ? *theme : *findTheme("Dark");
+}
+
 const QStringList closeActions{"quit","tray"};
 constexpr int maxMinutes = 9999*24*60;
 
@@ -160,8 +176,7 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
     }
     relay.setHost(hostId,localName());
     restoreShares();
-    themeName = prefs.value("ui/theme").toString();
-    if (!findTheme(themeName)) themeName = "Dark";
+    themeName = savedTheme(prefs).name;
     relay.setTheme(webTheme(themeName));
     systemLanguage = matchLanguage(QLocale::system().uiLanguages());
     locale = savedLanguage(prefs);
@@ -269,6 +284,25 @@ QString Controller::licenseText(const QString& name) const
     QFile file(":/licenses/"+name+".txt");
     if (name.contains('/') || name.contains('\\') || !file.open(QIODevice::ReadOnly|QIODevice::Text)) return {};
     return QString::fromUtf8(file.readAll());
+}
+
+void Controller::loadStartup(QQmlApplicationEngine& engine)
+{
+    // Constructing a Controller in the secondary process would restore shares and start discovery.
+    QSettings settings(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    settings.setFallbacksEnabled(false);
+    auto language = savedLanguage(settings);
+    if (language=="system") language = matchLanguage(QLocale::system().uiLanguages());
+    auto qt = new QTranslator(&engine);
+    auto app = new QTranslator(&engine);
+    installTranslations(*qt,*app,language);
+
+    const auto& theme = savedTheme(settings);
+    engine.addImageProvider("art",new Artwork);
+    engine.rootContext()->setContextProperty("bridge",QVariantMap{
+        {"theme",theme.name},{"palettes",QVariantMap{{theme.name,palette(theme)}}},{"effectiveLanguage",language}
+    });
+    engine.load(QUrl("qrc:/qml/Startup.qml"));
 }
 
 void Controller::load(QQmlApplicationEngine& engine)
@@ -413,22 +447,6 @@ QVariantList Controller::languageOptions() const
     }
     result.prepend(QVariantMap{{"code","system"},{"name",detected}});
     return result;
-}
-
-void Controller::installTranslations(QTranslator& qtStrings, QTranslator& appStrings, QString code)
-{
-    if (code.isEmpty()) {
-        QSettings settings(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
-        settings.setFallbacksEnabled(false);
-        code = savedLanguage(settings);
-        if (code=="system") code = matchLanguage(QLocale::system().uiLanguages());
-    }
-    const auto deployed = QCoreApplication::applicationDirPath()+"/translations";
-    if (code!="en" && (qtStrings.load("qt_"+code,deployed) ||
-        qtStrings.load("qtbase_"+code,QLibraryInfo::path(QLibraryInfo::TranslationsPath))))
-        QCoreApplication::installTranslator(&qtStrings);
-    if (code!="zh_CN" && appStrings.load(":/i18n/drop_"+code+".qm"))
-        QCoreApplication::installTranslator(&appStrings);
 }
 
 void Controller::translate()
