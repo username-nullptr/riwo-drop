@@ -1,10 +1,5 @@
 #include "network.h"
 #include <QLocale>
-#include <QNetworkAccessManager>
-#include <QNetworkProxyFactory>
-#include <QNetworkReply>
-#include <QSslCertificate>
-#include <QSslConfiguration>
 #include <QThread>
 #include <algorithm>
 
@@ -40,47 +35,5 @@ Bandwidth::Read Bandwidth::reserve(qint64 requested)
     next = std::max(next,now-std::chrono::milliseconds(25))+
            std::chrono::nanoseconds(bytes*1000000000/rate);
     return {bytes,std::max(Clock::duration::zero(),next-now)};
-}
-
-class SystemProxy final : public QNetworkProxyFactory {
-    QList<QNetworkProxy> queryProxy(const QNetworkProxyQuery& query) override
-    {
-        return systemProxyForQuery(query);
-    }
-};
-
-void configureProxy(QNetworkAccessManager& manager, const NetworkOptions& options)
-{
-    manager.clearConnectionCache();
-    if (options.proxy=="system") manager.setProxyFactory(new SystemProxy);
-    else if (options.proxy=="direct") manager.setProxy(QNetworkProxy::NoProxy);
-    else manager.setProxy(QNetworkProxy(options.proxy=="socks5" ? QNetworkProxy::Socks5Proxy :
-                                        QNetworkProxy::HttpProxy,options.host,quint16(options.port)));
-}
-
-// A LAN fingerprint binds the TLS session to this discovery response. It does
-// not authenticate the UDP announcement. Never relax errors for other peers.
-void verifyPeer(QNetworkReply* reply, const QByteArray& fingerprint)
-{
-    if (fingerprint.isEmpty()) return;
-    const auto matches = [reply,fingerprint] {
-        return reply->sslConfiguration().peerCertificate().digest(QCryptographicHash::Sha256).toHex()==fingerprint;
-    };
-    QObject::connect(reply,&QNetworkReply::encrypted,reply,[reply,matches] {
-        if (!matches()) reply->abort();
-    });
-    // Qt can reuse an already encrypted socket without emitting encrypted().
-    QObject::connect(reply,&QNetworkReply::metaDataChanged,reply,[reply,matches] {
-        if (!matches()) reply->abort();
-    });
-    QObject::connect(reply,&QNetworkReply::sslErrors,reply,[reply,matches](const QList<QSslError>& errors) {
-        if (!matches()) return;
-        for (const auto& error : errors)
-            if (error.error()!=QSslError::SelfSignedCertificate &&
-                error.error()!=QSslError::CertificateUntrusted &&
-                error.error()!=QSslError::UnableToGetLocalIssuerCertificate &&
-                error.error()!=QSslError::UnableToVerifyFirstCertificate) return;
-        reply->ignoreSslErrors(errors);
-    });
 }
 } // namespace drop

@@ -8,7 +8,7 @@ Riwo Drop 的桌面进程兼任文件服务和网页服务器。手机扫码加�
 
 | 要追踪的行为 | 入口 |
 | --- | --- |
-| 启动、转交文件到已有窗口、托盘 | [main.cpp](../src/main.cpp) → [instance.cpp](../src/app/instance.cpp)、[traymenu.cpp](../src/app/traymenu.cpp) |
+| 启动、单实例检查、托盘 | [main.cpp](../src/main.cpp) → [instance.cpp](../src/app/instance.cpp)、[traymenu.cpp](../src/app/traymenu.cpp) |
 | 用户操作、设置、列表合并 | [Main.qml](../src/qml/Main.qml) → [controller.cpp](../src/app/controller.cpp) |
 | 发布、读取、撤销、过期 | [relay.cpp](../src/share/relay.cpp) 管理会话和 HTTP 请求，[filescan.cpp](../src/files/filescan.cpp) 检查原文件 |
 | 文件清单、访问节点、网页归属 | [filemetadata.cpp](../src/files/filemetadata.cpp)、[readertracker.cpp](../src/share/readertracker.cpp)、[webshares.h](../src/share/webshares.h) |
@@ -18,8 +18,10 @@ Riwo Drop 的桌面进程兼任文件服务和网页服务器。手机扫码加�
 | 桌面预览 | [PreviewSheet.qml](../src/qml/preview/PreviewSheet.qml) → [preview.cpp](../src/preview/preview.cpp)、[previewrender.cpp](../src/preview/previewrender.cpp)、[videoplayback.cpp](../src/preview/videoplayback.cpp) |
 | 浏览器发布和接收 | [receive.html](../src/web/receive.html)、[browser-share.js](../src/web/browser-share.js)、[browser-upload.js](../src/web/browser-upload.js)、[browser-download.js](../src/web/browser-download.js) |
 | 网页预览、渲染和多选 | [browser-preview.js](../src/web/browser-preview.js)、[browser-formats.js](../src/web/browser-formats.js)、[browser-selection.js](../src/web/browser-selection.js) |
-| 证书、代理、带宽 | [tls.cpp](../src/network/tls.cpp)、[network.cpp](../src/network/network.cpp) |
+| 证书、代理、带宽 | [tls.cpp](../src/network/tls.cpp)、[httpclient.cpp](../src/network/httpclient.cpp)、[pinnedconnector.cpp](../src/network/pinnedconnector.cpp)、[platformnetwork.cpp](../src/network/platformnetwork.cpp)、[network.cpp](../src/network/network.cpp) |
 | 检查和安装更新 | [updates.cpp](../src/updates/updates.cpp) → [updater.cpp](../src/updates/updater.cpp)、[updatefiles.cpp](../src/updates/updatefiles.cpp) |
+
+启动时通过 `riwo::system::process::set_single()` 获取锁持有者的进程 ID，并与 `self_pid()` 比较。检测到已有实例时，新进程显示提示，关闭提示后退出。已有窗口和分享列表保持原样。
 
 ## 端点与清单
 
@@ -50,7 +52,15 @@ flowchart LR
 3. 短暂错误保留上次有效结果。约 7 秒收不到回复或持续取不到清单时，下一轮扫描会移除离线来源。有效空清单、404 和 410 可以直接清除该端点的条目。
 4. 网页通过 `/live` 接收刷新通知，并周期性复查清单。网页重连时，发送页重新声明自己能提供的文件。
 
-启用 HTTPS 时，桌面端通过发现消息取得对方自签名证书的指纹。UDP 发现本身没有身份认证，因此仍需在可信网络中使用。
+「启用加密传输」沿用 `network/https` 偏好。开启时清除此前的发现记录并停止旧的 UDP 监听。Asio 在每轮、每张网卡上只发送版本头和临时 X25519 公钥。设备名、端口、会话 ID、清单版本和 TLS 指纹放在加密回复中。回复使用 [OpenSSL HPKE](https://docs.openssl.org/3.5/man3/OSSL_HPKE_CTX_new/)（[RFC 9180](https://www.rfc-editor.org/rfc/rfc9180.html) 基础模式，HKDF-SHA256、AES-256-GCM），将探测包作为附加认证数据。接收端丢弃解密失败、缺少指纹或来自上一轮的回复。关闭开关时也发送旧版探测，以便发现明文分享。
+
+免配对发现没有预先信任的设备身份。同网段设备仍能主动查询分享。IP、端口等网络元数据仍然可见。系统 DNS 和代理协商由网络环境决定，传输加密不能替代可信局域网。
+
+桌面端的清单、下载、预览和更新统一使用 [Riwo HTTP 客户端](../src/network/httpclient.cpp)。普通 HTTP 和软件更新使用 Riwo 内置代理支持。局域网 HTTPS 使用 Riwo 的 `transport_connector` 接口，通过 Asio 直连或建立 HTTP CONNECT、SOCKS5 隧道。发送请求路径前，TLS 握手会检查证书指纹、IP 和有效期。代理拒绝连接、超时或指纹不符都会终止请求。连接池按代理、指纹和用途隔离。远程播放器通过可定位的 `QIODevice` 读取同一客户端提供的分段数据。更新单独使用系统信任的根证书和重定向白名单。
+
+“跟随系统”在 Windows 上通过 [Windows 代理配置接口](https://learn.microsoft.com/en-us/uwp/api/windows.networking.connectivity.networkinformation.getproxyconfigurationasync?view=winrt-28000) 查询目标地址的路由，在 Linux 上由 Riwo 读取代理和绕过规则环境变量。桌面联网代码仅在[网卡枚举](../src/network/interfaces.cpp)时调用 Qt Network。Qt Core 负责向界面分发事件。
+
+每个请求在等待响应头之前就持有自己的会话流。取消预览、暂停下载或销毁回复时，客户端在网络线程上取消对应的流。正常读到末尾时释放流引用，后续分片可以复用连接。升级 Riwo 时需检查 `httpclient.cpp` 使用的 `riwo::http::detail::client_state` 接口，并回归取消与连接复用。
 
 ### HTTP 接口
 
@@ -82,8 +92,8 @@ flowchart LR
 | 接收方 | 数据路径 |
 | --- | --- |
 | 另一网页 | 主机交换协商信息，两个浏览器优先通过 WebRTC 传输 |
-| 另一桌面端下载 | 接收端临时监听，发送页通过 WebSocket 回连请求方。HTTPS 场景使用 WSS |
-| 主机、播放器或直连失败的接收方 | 主机向发送页按需请求最多 512 KiB 的块，通过 HTTP 响应转发 |
+| 另一桌面端下载 | 接收端临时监听，发送页通过 WebSocket 回连请求方。启用加密传输时使用 WSS，复用接收端的 Riwo TLS 上下文 |
+| 主机、播放器或直连失败的接收方 | 主机向发送页按需请求最多 512 KiB 的块，通过 HTTP 响应转发，启用加密传输时只用 HTTPS |
 
 网页的 `X-Riwo-Client` 身份留在主机来源内。请求其他电脑的文件时不携带该身份或分享页地址。浏览器本地保存的副本决定了刷新后能否恢复发送。
 

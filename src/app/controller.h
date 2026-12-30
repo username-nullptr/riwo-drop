@@ -61,6 +61,7 @@ public:
     QString effectiveLanguage() const { return locale=="system" ? systemLanguage : locale; }
     QVariantList languageOptions() const;
     static QString matchLanguage(const QStringList& preferences);
+    static void installTranslations(QTranslator& qtStrings, QTranslator& appStrings, QString code = {});
     QString closeAction() const { return closing; }
     bool autoStartAvailable() const { return loginItems!=nullptr; }
     bool autoStart() const { return startsAtLogin; }

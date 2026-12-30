@@ -1,15 +1,9 @@
 #pragma once
-#include <QLocalServer>
-#include <QUrl>
+#include <QString>
 
 namespace drop {
-class SingleInstance final : public QLocalServer {
-    Q_OBJECT
-public:
-    enum Result { Primary, Forwarded, Failed };
-    Result start(const QString& directory, const QList<QUrl>& files);
+enum class InstanceResult { Primary, AlreadyRunning, Failed };
 
-Q_SIGNALS:
-    void activated(const QList<QUrl>& files);
-};
+// Call once at startup, before opening files or starting any services.
+InstanceResult startInstance(const QString& directory);
 } // namespace drop

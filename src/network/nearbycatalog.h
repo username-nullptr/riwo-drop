@@ -4,14 +4,14 @@
 #include <QElapsedTimer>
 #include <QDeadlineTimer>
 #include <QMap>
-#include <QNetworkAccessManager>
+#include "httpclient.h"
 #include <QTimer>
 #include <memory>
 #include <vector>
 
 namespace drop {
 
-// All discovery and manifest I/O lives on the Qt event loop.
+// The GUI owns the catalog. HTTP replies arrive from the Riwo I/O thread.
 class NearbyCatalog final : public QObject {
     Q_OBJECT
 public:
@@ -39,7 +39,7 @@ private:
         nearby::Device device;
         QElapsedTimer age, lastSuccess, failingSince;
         QDeadlineTimer expires{QDeadlineTimer::Forever};
-        QNetworkReply* pending = nullptr;
+        HttpClient* pending = nullptr;
         bool refreshAgain = false;
         QList<Remote> files;
         QMap<QString,QString> removed;
@@ -62,7 +62,7 @@ private:
     QMap<QUrl,Peer> peers;
     QList<Remote> combined;
     QMap<QString,QString> withdrawn, lost;
-    QNetworkAccessManager manager;
+    NetworkOptions options;
     std::unique_ptr<nearby::Search> finder;
     QTimer refresh;
 #ifdef Q_OS_WIN

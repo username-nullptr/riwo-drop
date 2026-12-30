@@ -502,8 +502,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Dosyaları sürükleyin veya Ctrl+O ile seçin. Ctrl+N ile not oluşturun. Yerel paylaşımlar yeniden başlatıldığında geri yüklenir. Paylaşımı durdurmak asıl dosyaları silmez.</translation>
     </message>
     <message>
-        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
-        <translation>Yerel ağ paylaşımı açıkken aynı alt ağdaki cihazlar dosyaları görebilir ve indirebilir. Telefonda web istemcisini açmak için QR kodunu tarayın. Aktarımlar şifrelenmez, yalnızca güvenilir ağları kullanın.</translation>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开网页客户端。可在网络设置中启用加密传输，请仅在可信网络使用。</source>
+        <translation>Aynı alt ağdaki cihazlar paylaşılan dosyaları görebilir ve indirebilir. Web istemcisini açmak için QR kodunu tarayın. Ağ ayarlarında şifrelemeyi etkinleştirin ve yalnızca güvenilir ağları kullanın.</translation>
     </message>
     <message>
         <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
@@ -891,16 +891,16 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Protokol değişince yeni bağlantı oluşturulur</translation>
     </message>
     <message>
-        <source>启用 HTTPS</source>
-        <translation>HTTPS’yi etkinleştir</translation>
+        <source>启用加密传输</source>
+        <translation>Şifreli aktarımı etkinleştir</translation>
     </message>
     <message>
         <source>启用 HTTP/2</source>
         <translation>HTTP/2’yi etkinleştir</translation>
     </message>
     <message>
-        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
-        <translation>Kendinden imzalı sertifika tarayıcıda güven uyarısına neden olabilir.</translation>
+        <source>加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。</source>
+        <translation>Cihaz keşfi ve aktarımlar şifrelenir. Yalnızca şifreli paylaşımlara bağlanılır. Tarayıcı kendinden imzalı sertifika için uyarı verebilir.</translation>
     </message>
     <message>
         <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
@@ -1075,11 +1075,11 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Varsayılana dön</translation>
     </message>
     <message>
-        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <source>全局生效，选区后可标注、复制或分享。</source>
         <translation>Sistem genelinde. İşaretlemek, kopyalamak veya paylaşmak için alan seçin.</translation>
     </message>
     <message>
-        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <source>应用内生效，选区后可标注、复制或分享。</source>
         <translation>Uygulama içinde. İşaretlemek, kopyalamak veya paylaşmak için alan seçin.</translation>
     </message>
 </context>
@@ -1184,6 +1184,13 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
     <message>
         <source>开启后，所有直连局域网的 App 均可下载</source>
         <translation>Paylaşım açıldığında bağlı tüm yerel ağlardaki uygulamalar dosya indirebilir.</translation>
+    </message>
+</context>
+<context>
+    <name>Startup</name>
+    <message>
+        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Riwo Drop zaten çalışıyor. Mevcut pencereye geçin veya sistem tepsisinden açın.</translation>
     </message>
 </context>
 <context>
@@ -1697,6 +1704,10 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Yinele</translation>
     </message>
     <message>
+        <source>重新选取</source>
+        <translation>Yeniden seç</translation>
+    </message>
+    <message>
         <source>提取文字</source>
         <translation>Metni çıkar</translation>
     </message>
@@ -1705,8 +1716,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
         <translation>Ekrana sabitle</translation>
     </message>
     <message>
-        <source>添加至分享</source>
-        <translation>Paylaşıma ekle</translation>
+        <source>分享</source>
+        <translation>Paylaş</translation>
     </message>
     <message>
         <source>取消</source>

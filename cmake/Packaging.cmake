@@ -69,12 +69,21 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         set(CPACK_DEBIAN_PACKAGE_NAME riwodrop)
         set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Riwo Drop")
         set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+        # Resolve private Qt dependencies even if a plugin was built in a
+        # different SDK prefix. dpkg-shlibdeps runs from the staging root.
+        set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS_PRIVATE_DIRS "./usr/lib/riwodrop/lib")
         set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     endif()
 
     # Keep qt.conf and the entire Qt runtime private, even under /usr.
     set(drop_dir "lib/riwodrop")
     set_target_properties(RiwoDrop RiwoUpdater PROPERTIES INSTALL_RPATH "$ORIGIN/lib")
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+        option(RIWODROP_UBUNTU_1804 "Package for Ubuntu 18.04 x86-64 and check the glibc 2.27 baseline" ON)
+        if(RIWODROP_UBUNTU_1804)
+            include("${CMAKE_CURRENT_LIST_DIR}/LinuxRuntime.cmake")
+        endif()
+    endif()
     install(TARGETS RiwoDrop RiwoUpdater RUNTIME DESTINATION "${drop_dir}")
     foreach(module IN LISTS drop_modules)
         get_target_property(riwo_imported Riwo::${module} IMPORTED)

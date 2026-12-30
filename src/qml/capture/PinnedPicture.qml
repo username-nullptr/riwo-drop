@@ -8,24 +8,47 @@ Item {
     required property size original
     required property rect workArea
     property real zoom: 1
-    readonly property int footer: closeButton.height+6
+    readonly property int inset: 28
+    readonly property int footer: closeButton.height+closeButton.anchors.topMargin
     function resizeTo(factor) {
+        const imageX = picture.x+surface.x
         zoom = factor
-        picture.width = Math.max(closeButton.width,surface.width)
-        picture.height = surface.height+footer
-        picture.x = Math.min(picture.x,workArea.right-picture.width)
+        picture.width = surface.x+surface.width+inset
+        picture.height = inset+surface.height+footer
+        picture.x = Math.min(imageX-surface.x,workArea.right-picture.width)
         picture.y = Math.min(picture.y,workArea.bottom-picture.height)
     }
     Component.onCompleted: {
-        // Only scale down when the image and its controls cannot both fit.
-        resizeTo(Math.min(1,workArea.width/original.width,(workArea.height-footer)/original.height))
+        // Keep the image at the capture origin when the frame fits on screen.
+        picture.x -= surface.x
+        picture.y -= surface.y
+        resizeTo(Math.min(1,(workArea.width-2*inset)/original.width,(workArea.height-inset-footer)/original.height))
         picture.x = Math.max(workArea.left,picture.x)
         picture.y = Math.max(workArea.top,picture.y)
+    }
+    // Stretch only the straight edges so the blur stays constant at any zoom.
+    BorderImage {
+        anchors.fill: surface; anchors.margins: -root.inset
+        source: "image://art/pin-shadow/"+Theme.mode+"/"+root.inset
+        border { left: root.inset; top: root.inset; right: root.inset; bottom: root.inset }
+    }
+    Rectangle {
+        anchors.fill: surface; anchors.margins: -3
+        color: "transparent"; border.color: "#d008101a"
+        radius: 3
+    }
+    Rectangle {
+        anchors.fill: surface; anchors.margins: -2
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.dark ? Qt.tint(Theme.ink,Qt.alpha(Theme.focus,.32)) : "white"
+        radius: 2
     }
     Item {
         id: surface
         objectName: "pinnedImage"
-        anchors.right: parent.right
+        x: root.inset+Math.max(0,closeButton.width-width)
+        y: root.inset
         width: Math.max(1,Math.round(root.original.width*root.zoom))
         height: Math.max(1,Math.round(root.original.height*root.zoom))
     }
@@ -37,8 +60,8 @@ Item {
         property point anchor
         onPressed: event => {
             if (event.button===Qt.RightButton) {
-                actions.x = Math.min(event.x,width-actions.width)
-                actions.y = Math.min(event.y,height-actions.height)
+                actions.x = Math.min(surface.x+event.x,root.width-actions.width)
+                actions.y = Math.min(surface.y+event.y,root.height-actions.height)
                 actions.open()
             } else anchor = Qt.point(event.x,event.y)
         }
@@ -64,7 +87,7 @@ Item {
     AppButton {
         id: closeButton
         objectName: "closePin"
-        anchors { top: surface.bottom; topMargin: 6; right: surface.right }
+        anchors { top: surface.bottom; topMargin: 10; right: surface.right }
         width: 30; height: 30
         glyph: "Close"; glyphSize: 17
         Accessible.name: qsTranslate("drop::Screenshot","关闭")

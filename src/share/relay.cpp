@@ -488,7 +488,10 @@ struct Relay::Impl {
             list.append(row);
         }
         // LAN manifests are deliberately one hop. Never re-advertise another host's files.
-        if (!lan) for (const auto& file : std::as_const(external)) list.append(file);
+        if (!lan) for (const auto& file : std::as_const(external)) {
+            if (secure && !file.toObject()["url"].toString().startsWith("https://")) continue;
+            list.append(file);
+        }
         QJsonObject data{{"files",list},{"host",hostId},{"removed",removed}};
         if (state.expires!=Clock::time_point::max())
             data.insert("remainingMs",qint64(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -565,14 +568,13 @@ struct Relay::Impl {
     {
         auto context = tls;
         auto fingerprint = state.fingerprint;
-        auto receiver = state.receiverTls;
         if (secure && (!tls || state.address!=address))
-            context = sessionCertificate(address,fingerprint,config.protocols,&receiver);
+            context = sessionCertificate(address,fingerprint,config.protocols);
         server = bindServer(address,sessionPort,context);
         sessionPort = server->acceptor().local_endpoint().port();
         tls = std::move(context);
         state.fingerprint = fingerprint;
-        state.receiverTls = std::move(receiver);
+        state.receiverTls = tls;
         state.address = address;
         state.link = (tls ? "https://" : "http://")+address+":"+QString::number(sessionPort)+"/s/"+token;
         // Encode once per binding, using the same link and pixels as the desktop.
@@ -583,6 +585,9 @@ struct Relay::Impl {
             if (!valid(e)) return missing(e);
             auto html = receiverPage();
             if (html.isEmpty()) return respond(e,Status::internal_server_error,"页面加载失败");
+            if (secure) html.replace("<meta charset=\"utf-8\">",
+                "<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" "
+                "content=\"connect-src https: wss: blob: data:; media-src https: blob: data:; img-src https: blob: data:\">");
             html.replace("{{share-qr}}",qr);
             auto initial = QJsonDocument(theme).toJson(QJsonDocument::Compact);
             html.replace("/*initial-theme*/",initial.replace("<","\\u003c"));

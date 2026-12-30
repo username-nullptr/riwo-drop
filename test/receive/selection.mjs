@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { webcrypto } from 'node:crypto';
 import { File } from 'node:buffer';
+import { setTimeout as delay } from 'node:timers/promises';
 import { file, receiver, settle } from './fixture.mjs';
 
 test('file selections span pages and refreshes but reset when switching lists',async () => {
@@ -111,6 +112,15 @@ test('task multiselect pauses, resumes and cancels a range without stopping unre
 });
 
 test('download to a folder handles cancellation, unavailable APIs, and duplicate names',async () => {
+  // WebCrypto completes on a worker. A fixed count of setImmediate turns
+  // can elapse before that worker gets any CPU time on a busy test host.
+  async function waitFor(done,description) {
+    const deadline = performance.now()+2000;
+    while (!done()) {
+      if (performance.now()>=deadline) assert.fail(description);
+      await delay(5);
+    }
+  }
   const page = receiver(1);
   await settle();
   const bytes = Buffer.from('copy');
@@ -146,21 +156,20 @@ test('download to a folder handles cancellation, unavailable APIs, and duplicate
     return new Response(bytes,{status:206,headers:{'Content-Length':'4','Content-Range':'bytes 0-3/4'}});
   };
   await e.downloadTo.onclick();
-  for (let i=0;i<100 && !e.nameConflict.open;++i) await settle();
-  assert.ok(e.nameConflict.open);
+  await waitFor(()=>e.nameConflict.open,'expected a file name conflict dialog');
   assert.equal(e.conflictPath.textContent,'target/photo.txt');
   assert.equal(e.applyConflict.hidden,false);
   assert.equal(e.applyToBatch.checked,false);
   e.applyToBatch.checked = true;
   e.numberConflict.onclick();
-  for (let i=0;i<100 && !saved.get('photo (2).txt');++i) await settle();
+  await waitFor(()=>saved.get('photo (2).txt') && !e.downloadAll.disabled,'expected both copies to finish');
   assert.deepEqual(requests,['/s/key/get/b?v='+sha256,'/s/key/get/c?v='+sha256]);
   assert.deepEqual([...saved],[['photo.txt','original'],['photo (1).txt','copy'],['photo (2).txt','copy']]);
   assert.equal(e.downloadAll.disabled,false);
   page.showDirectoryPicker = async () => ({getFileHandle:async()=>{ throw Error('permission'); }});
   await e.downloadTo.onclick();
   const row = e.transfers.children[2].children;
-  for (let i=0;i<100 && row[1].textContent!=='保存';++i) await settle();
+  await waitFor(()=>row[1].textContent==='保存','expected manual download after permission failure');
   assert.match(row[0].children[2].textContent,/手动下载/);
   let manual;
   page.downloadFile = copy => { manual = copy; };

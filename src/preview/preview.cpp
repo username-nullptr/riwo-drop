@@ -10,7 +10,7 @@
 #include <QFileInfo>
 #include <QImageReader>
 #include <QElapsedTimer>
-#include <QNetworkReply>
+#include "network/httpclient.h"
 #include <optional>
 #include <QStringConverter>
 #include <QThread>
@@ -22,17 +22,13 @@ constexpr qsizetype pageSize = 64*1024;
 
 // The lifetime of this connection follows the sheet, independently of the
 // worker fetching the file or prefetching the next text section.
-void keepPreviewOpen(QNetworkAccessManager* manager, const QUrl& url, const QByteArray& fingerprint, int delay = 1000)
+void keepPreviewOpen(HttpClient* manager, const QUrl& url, const QByteArray& fingerprint, int delay = 1000)
 {
-    QNetworkRequest request(url);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
-    request.setTransferTimeout(15000);
-    auto reply = manager->get(request);
-    verifyPeer(reply,fingerprint);
-    QObject::connect(reply,&QNetworkReply::readyRead,reply,[reply] { reply->readAll(); });
-    QObject::connect(reply,&QNetworkReply::finished,manager,[manager,reply,url,fingerprint,delay] {
+    auto reply = manager->get({url},fingerprint);
+    QObject::connect(reply,&HttpReply::readyRead,reply,[reply] { reply->readAll(); });
+    QObject::connect(reply,&HttpReply::finished,manager,[manager,reply,url,fingerprint,delay] {
         reply->deleteLater();
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const int status = reply->status;
         // Older peers and revoked or superseded files have no active view.
         if (status && status!=200 && status!=409 && status<500) return;
         const int wait = status==200 ? 1000 : delay;
@@ -487,6 +483,12 @@ void Preview::advance(int direction)
 Preview::Preview(Controller& controller)
     : QQuickImageProvider(QQuickImageProvider::Image), controller(controller), table(new CellModel(this))
 {
+    connect(&controller,&Controller::networkChanged,this,[this] {
+        if (plaintext && this->controller.https()) {
+            clear();
+            Q_EMIT ready("failed",0);
+        }
+    });
     connect(this,&Preview::ready,this,[this](const QString& kind) {
         if (kind=="failed" || kind=="unsupported") viewConnection.reset();
     });
@@ -547,9 +549,10 @@ void Preview::read(const QString& key, const QString& savedPath, Action action)
     // of abandoned jobs and detach late replies from the current preview.
     if (findChildren<QThread*>().size()>=4) return failed("failed");
     const auto& file = source.file;
+    if (file.path.isEmpty() && !source.allowed()) return failed("failed");
+    plaintext = source.base.scheme()=="http";
     if (action==Action::View && file.path.isEmpty() && file.versioned) {
-        viewConnection = std::make_unique<QNetworkAccessManager>();
-        configureProxy(*viewConnection,source.network);
+        viewConnection = std::make_unique<HttpClient>(source.network);
         auto url = source.readUrl();
         url.setPath(url.path()+"/view");
         keepPreviewOpen(viewConnection.get(),url,source.fingerprint);
@@ -824,6 +827,7 @@ void Preview::copyAll()
 
 void Preview::clear()
 {
+    plaintext = false;
     delete highlighter.data();
     setTable({});
     original.clear();

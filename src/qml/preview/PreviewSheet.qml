@@ -419,7 +419,7 @@ Sheet {
         function onReadProgress(percent) { sheet.progress = percent }
         function onMediaReady(source,audio) {
             sheet.kind = audio ? "audio" : "video"
-            video.setSource("VideoPreview.qml", { mediaUrl: source, audioOnly: audio, fileName: title.text })
+            video.setSource("VideoPreview.qml", { mediaUrl: source, mediaKey: sheet.mediaKey, audioOnly: audio, fileName: title.text })
         }
         function onPdfPageReady(index,pages) {
             sheet.turning = sheet.retry = false

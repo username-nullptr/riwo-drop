@@ -8,6 +8,7 @@ ColumnLayout {
     id: video
     objectName: "videoPreview"
     required property url mediaUrl
+    required property string mediaKey
     property bool audioOnly: false
     property string fileName: ""
     spacing: 8
@@ -50,7 +51,7 @@ ColumnLayout {
         interval: 300
         running: video.buffering
     }
-    Component.onCompleted: player.open(mediaUrl,screen.videoSink,audioOnly)
+    Component.onCompleted: player.open(mediaUrl,screen.videoSink,audioOnly,mediaKey)
     Component.onDestruction: shutdown()
     Shortcut { sequence: "Space"; enabled: video.visible && !video.failed && !video.closing; onActivated: video.player.toggle() }
     Rectangle {

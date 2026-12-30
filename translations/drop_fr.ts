@@ -502,8 +502,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Déposez des fichiers ou utilisez Ctrl+O pour les choisir et Ctrl+N pour créer une note. Les partages locaux sont restaurés au redémarrage. Arrêter le partage conserve les originaux.</translation>
     </message>
     <message>
-        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
-        <translation>Une fois le partage activé, les appareils du même sous-réseau peuvent voir et télécharger les fichiers. Scannez le code QR sur mobile pour ouvrir le client web. Les transferts ne sont pas chiffrés, utilisez uniquement un réseau de confiance.</translation>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开网页客户端。可在网络设置中启用加密传输，请仅在可信网络使用。</source>
+        <translation>Les appareils du sous-réseau peuvent consulter et télécharger les fichiers partagés. Scannez le code QR pour ouvrir le client web. Activez le chiffrement dans les paramètres réseau et utilisez uniquement des réseaux de confiance.</translation>
     </message>
     <message>
         <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
@@ -891,16 +891,16 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Changer de protocole crée un nouveau lien</translation>
     </message>
     <message>
-        <source>启用 HTTPS</source>
-        <translation>Activer HTTPS</translation>
+        <source>启用加密传输</source>
+        <translation>Chiffrer les transferts</translation>
     </message>
     <message>
         <source>启用 HTTP/2</source>
         <translation>Activer HTTP/2</translation>
     </message>
     <message>
-        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
-        <translation>Le certificat autosigné peut déclencher un avertissement dans le navigateur.</translation>
+        <source>加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。</source>
+        <translation>Chiffre la découverte et les transferts. Seuls les partages chiffrés sont accessibles. Le certificat autosigné peut déclencher une alerte du navigateur.</translation>
     </message>
     <message>
         <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
@@ -1075,11 +1075,11 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Réinitialiser</translation>
     </message>
     <message>
-        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <source>全局生效，选区后可标注、复制或分享。</source>
         <translation>Raccourci global. Sélectionnez une zone à annoter, copier ou partager.</translation>
     </message>
     <message>
-        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <source>应用内生效，选区后可标注、复制或分享。</source>
         <translation>Dans l’application. Sélectionnez une zone à annoter, copier ou partager.</translation>
     </message>
 </context>
@@ -1184,6 +1184,13 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
     <message>
         <source>开启后，所有直连局域网的 App 均可下载</source>
         <translation>Une fois le partage activé, les applis de tous les réseaux locaux connectés peuvent télécharger les fichiers.</translation>
+    </message>
+</context>
+<context>
+    <name>Startup</name>
+    <message>
+        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Riwo Drop est déjà en cours d’exécution. Accédez à la fenêtre existante ou ouvrez-la depuis la zone de notification.</translation>
     </message>
 </context>
 <context>
@@ -1697,6 +1704,10 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Rétablir</translation>
     </message>
     <message>
+        <source>重新选取</source>
+        <translation>Sélectionner à nouveau</translation>
+    </message>
+    <message>
         <source>提取文字</source>
         <translation>Extraire le texte</translation>
     </message>
@@ -1705,8 +1716,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
         <translation>Épingler à l’écran</translation>
     </message>
     <message>
-        <source>添加至分享</source>
-        <translation>Ajouter au partage</translation>
+        <source>分享</source>
+        <translation>Partager</translation>
     </message>
     <message>
         <source>取消</source>

@@ -1,3 +1,5 @@
+#include <riwo/http/server/tls.h>
+#include <riwo/websocket/server.h>
 #include "transferengine.h"
 #include "files/fileidentity.h"
 #include <riwo/crypto/sha256.h>
@@ -7,15 +9,12 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLockFile>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
+#include "network/httpclient.h"
 #include <QRegularExpression>
 #include <QSaveFile>
-#include <QSslConfiguration>
+#include <QCoreApplication>
 #include <QTimer>
 #include <QUuid>
-#include <QWebSocket>
-#include <QWebSocketServer>
 #include <algorithm>
 #include <array>
 #include <thread>
@@ -25,26 +24,15 @@ namespace drop {
 namespace {
 constexpr int blockSize = 128*1024;
 
-QNetworkRequest request(const QUrl& base, const QString& path)
-{
-    QUrl url(base);
-    if (!path.isEmpty()) url.setPath(url.path()+path);
-    QNetworkRequest req(url);
-    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
-    req.setRawHeader("Accept-Encoding","identity");
-    req.setTransferTimeout(15000);
-    return req;
-}
-
 // One event loop and connection pool per download, regardless of file size.
 // Only the first range writes directly. Later ranges wait in bounded buffers
 // until all previous bytes are on disk, so a .part is always a valid prefix.
-TransferResult fetch(const Remote& remote, QIODevice& part, TransferState& progress, qint64 start, qint64 end = -1)
+TransferResult fetch(const Remote& remote, QIODevice& part, TransferState& progress, qint64 start, qint64 end = -1, bool media = false)
 {
     constexpr qint64 span = 2*1024*1024;
     constexpr int lanes = 4;
     struct Slice {
-        QNetworkReply* reply = nullptr;
+        HttpReply* reply = nullptr;
         qint64 first = 0, end = 0, received = 0;
         QByteArray data;
         bool checked = false;
@@ -53,8 +41,7 @@ TransferResult fetch(const Remote& remote, QIODevice& part, TransferState& progr
     const bool preview = end>=0;
     if (!preview) end = size;
     const bool bounded = end!=size || size-start>span;
-    QNetworkAccessManager manager;
-    configureProxy(manager,remote.network);
+    HttpClient manager(remote.network);
     std::array<Slice,lanes> slices;
     while (start<end) {
         if (progress.interrupted()) return TransferResult::Paused;
@@ -67,17 +54,17 @@ TransferResult fetch(const Remote& remote, QIODevice& part, TransferState& progr
             auto reply = slice.reply;
             if (!slice.checked) {
                 const bool range = bounded || slice.first!=0;
-                const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                const auto status = reply->status;
                 if (!status || status==408 || status==409 || status==429 || status>=500) return TransferResult::Network;
                 if (status==410) return TransferResult::Deleted;
-                if ((remote.file.versioned && (status==200 || status==206) && !reply->hasRawHeader("X-File-SHA256")) ||
-                    status==412 || (reply->hasRawHeader("X-File-SHA256") &&
-                    reply->rawHeader("X-File-SHA256")!=remote.file.sha.toLatin1())) return TransferResult::Updated;
+                if ((remote.file.versioned && (status==200 || status==206) && !reply->headers.contains("X-File-SHA256")) ||
+                    status==412 || (reply->headers.contains("X-File-SHA256") &&
+                    reply->headers.value("X-File-SHA256")!=remote.file.sha.toLatin1())) return TransferResult::Updated;
                 const auto expected = "bytes "+QByteArray::number(slice.first)+"-"+
                     QByteArray::number(slice.end-1)+"/"+QByteArray::number(size);
                 if (status!=(range ? 206 : 200) ||
-                    (range && reply->rawHeader("Content-Range")!=expected) ||
-                    reply->header(QNetworkRequest::ContentLengthHeader).toLongLong()!=slice.end-slice.first)
+                    (range && reply->headers.value("Content-Range")!=expected) ||
+                    reply->headers.value("Content-Length").toLongLong()!=slice.end-slice.first)
                     return TransferResult::Changed;
                 slice.checked = true;
             }
@@ -104,7 +91,7 @@ TransferResult fetch(const Remote& remote, QIODevice& part, TransferState& progr
             if (result!=TransferResult::Saved) return;
             result = drain(slice);
             if (finished && result==TransferResult::Saved) {
-                if (slice.reply->error()!=QNetworkReply::NoError || slice.received!=slice.end-slice.first)
+                if (slice.reply->error!=HttpReply::NoError || slice.received!=slice.end-slice.first)
                     result = TransferResult::Network;
                 --pending;
             }
@@ -118,15 +105,13 @@ TransferResult fetch(const Remote& remote, QIODevice& part, TransferState& progr
             slice.received = 0;
             slice.checked = false;
             slice.data.resize(0);
-            auto req = request(remote.readUrl(preview ? "preview" : ""),{});
-            if (bounded || slice.first) req.setRawHeader("Range","bytes="+QByteArray::number(slice.first)+"-"+
+            HttpRequest req{remote.readUrl(media ? "play" : preview ? "preview" : "")};
+            if (bounded || slice.first) req.headers.insert("Range","bytes="+QByteArray::number(slice.first)+"-"+
                 (bounded ? QByteArray::number(slice.end-1) : QByteArray{}));
-            auto reply = slice.reply = manager.get(req);
+            auto reply = slice.reply = manager.get(req,remote.fingerprint);
             ++pending;
-            verifyPeer(reply,remote.fingerprint);
-            reply->setReadBufferSize(2*blockSize);
-            QObject::connect(reply,&QNetworkReply::readyRead,&loop,[&] { consume(slice,false); });
-            QObject::connect(reply,&QNetworkReply::finished,&loop,[&] { consume(slice,true); });
+            QObject::connect(reply,&HttpReply::readyRead,&loop,[&] { consume(slice,false); });
+            QObject::connect(reply,&HttpReply::finished,&loop,[&] { consume(slice,true); });
             if (reply->isFinished()) consume(slice,true);
         }
         QObject::connect(&cancel,&QTimer::timeout,&loop,[&] { if (progress.interrupted()) loop.quit(); });
@@ -155,73 +140,69 @@ TransferResult directBrowser(const Remote& remote,QFile& part,TransferState& pro
 {
     const bool secure = remote.base.scheme()=="https";
     if (secure && !progress.receiverTls) return TransferResult::Network;
-    QWebSocketServer server("Riwo Drop",secure ? QWebSocketServer::SecureMode : QWebSocketServer::NonSecureMode);
-    if (secure) server.setSslConfiguration(*progress.receiverTls);
-    server.setProxy(QNetworkProxy::NoProxy);
-    if (!server.listen(QHostAddress::AnyIPv4,0)) return TransferResult::Network;
+    namespace http = riwo::http;
+    namespace ws = riwo::websocket;
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+    constexpr qint64 block = 512*1024;
     const auto nonce = QUuid::createUuid().toString(QUuid::Id128);
-    QNetworkAccessManager manager;
-    configureProxy(manager,remote.network);
-    auto req = request(remote.base,"/connect/"+remote.file.id);
-    req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
-    const QJsonObject offer{{"nonce",nonce},{"port",int(server.serverPort())},{"secure",secure},
-                            {"node",Remote::accessNode()},{"start",part.pos()},{"sha256",remote.file.sha}};
-    QEventLoop loop;
-    QTimer timeout,cancel;
+    const auto token = nonce.toStdString();
+    auto deadline = Clock::now()+3500ms;
     TransferResult result = TransferResult::Network;
-    QWebSocket* sender = nullptr;
-    auto reply = manager.post(req,QJsonDocument(offer).toJson(QJsonDocument::Compact));
-    verifyPeer(reply,remote.fingerprint);
-    QObject::connect(reply,&QNetworkReply::finished,&loop,[&] {
-        if (!sender && reply->error()!=QNetworkReply::NoError) loop.quit();
-    });
-    QObject::connect(&server,&QWebSocketServer::newConnection,&loop,[&] {
-        auto socket = server.nextPendingConnection();
-        if (!socket) return;
-        socket->setParent(&server);
-        if (sender || socket->requestUrl().path()!="/"+nonce) {
-            socket->abort();
-            socket->deleteLater();
-            return;
-        }
-        server.close();
-        sender = socket;
-        static constexpr qint64 block = 512*1024;
-        sender->setMaxAllowedIncomingMessageSize(block);
-        sender->setMaxAllowedIncomingFrameSize(block);
-        QObject::connect(sender,&QWebSocket::disconnected,&loop,&QEventLoop::quit);
-        QObject::connect(sender,&QWebSocket::binaryMessageReceived,&loop,[&](const QByteArray& data) {
-            if (data.size()!=std::min<qint64>(block,remote.file.bytes-part.pos())) {
-                loop.quit();
-                return;
-            }
+    bool connected = false, done = false;
+    riwo::io_context_t io;
+    http::acceptor_wrap acceptor{http::acceptor_wrap::acceptor_t(io)};
+    if (secure) acceptor = http::make_tls_acceptor(std::move(acceptor),progress.receiverTls);
+    ws::server_config config;
+    config.default_upgrade.stream.max_message_size = config.default_upgrade.stream.max_frame_size = block;
+    ws::server server(std::move(acceptor),config);
+    riwo::error_code error;
+    server.bind({riwo::ip_type::v4,0},error);
+    if (error) return result;
+    server.on_connection("/"+token,[&](ws::accept_result sender) -> riwo::awaitable<void> {
+        if (std::exchange(connected,true)) co_return;
+        while (!progress.interrupted()) {
+            auto [writeError,n] = co_await sender.stream.write_text(token,asio::as_tuple(riwo::use_awaitable));
+            if (writeError) break;
+            auto [readError,message] = co_await sender.stream.read<std::string>(asio::as_tuple(riwo::use_awaitable));
+            const auto& data = message.body;
+            if (readError || message.type!=ws::message_type::binary ||
+                data.size()!=std::min<qint64>(block,remote.file.bytes-part.pos())) break;
             if (const auto& limit = remote.network.download) {
-                for (qint64 n=data.size(); n>0 && !progress.interrupted();) {
-                    const auto budget = limit->reserve(n);
+                for (qint64 remaining=data.size(); remaining>0 && !progress.interrupted();) {
+                    const auto budget = limit->reserve(remaining);
                     std::this_thread::sleep_for(budget.wait);
-                    n -= budget.bytes;
+                    remaining -= budget.bytes;
                 }
             }
-            if (progress.interrupted()) { loop.quit(); return; }
-            if (part.write(data)!=data.size()) { result = TransferResult::Disk; loop.quit(); return; }
+            if (progress.interrupted()) break;
+            if (part.write(data.data(),data.size())!=qint64(data.size())) { result = TransferResult::Disk; break; }
             progress.received = part.pos();
-            if (part.pos()==remote.file.bytes) {
-                result = TransferResult::Saved;
-                loop.quit();
-            } else {
-                timeout.start(15000);
-                sender->sendTextMessage(nonce);
-            }
-        });
-        sender->sendTextMessage(nonce);
+            if (part.pos()==remote.file.bytes) { result = TransferResult::Saved; break; }
+            deadline = Clock::now()+15s;
+        }
+        done = true;
     });
-    QObject::connect(&timeout,&QTimer::timeout,&loop,&QEventLoop::quit);
-    QObject::connect(&cancel,&QTimer::timeout,&loop,[&] { if (progress.interrupted()) loop.quit(); });
-    timeout.start(3500);
-    cancel.start(50);
-    loop.exec();
-    if (sender) sender->abort();
-    if (!reply->isFinished()) reply->abort();
+    server.start(error);
+    if (error) return result;
+    const auto port = server.http_server().acceptor().local_endpoint().port();
+    HttpClient manager(remote.network);
+    HttpRequest req{remote.base};
+    req.url.setPath(req.url.path()+"/connect/"+remote.file.id);
+    req.headers.insert("Content-Type","application/json");
+    const QJsonObject offer{{"nonce",nonce},{"port",int(port)},{"secure",secure},
+                            {"node",Remote::accessNode()},{"start",part.pos()},{"sha256",remote.file.sha}};
+    auto reply = manager.post(req,remote.fingerprint,QJsonDocument(offer).toJson(QJsonDocument::Compact));
+    // Run the one-shot receiver on the file worker. Never let an idle browser
+    // prevent cancellation, and never write to the partial from another thread.
+    while (!done && !progress.interrupted() && Clock::now()<deadline && !io.stopped()) {
+        io.run_for(25ms);
+        QCoreApplication::sendPostedEvents(&manager,QEvent::MetaCall);
+        if (!connected && reply->isFinished() && (reply->error!=HttpReply::NoError ||
+            reply->status!=200)) break;
+    }
+    server.stop();
+    io.stop();
     return progress.interrupted() ? TransferResult::Paused : result;
 }
 
@@ -266,6 +247,7 @@ DownloadConflict existingTarget(const QString& path)
 TransferOutcome download(const Remote& remote, const QDir& folder, bool number,
                  const DownloadConflict& overwrite, const DownloadRecord& saved, TransferState& progress)
 {
+    if (!remote.allowed()) return {TransferResult::Network};
     const auto& file = remote.file;
     const auto target = folder.filePath(file.name);
     // Compare the current target on the worker, including while the watcher is
@@ -325,26 +307,24 @@ TransferOutcome download(const Remote& remote, const QDir& folder, bool number,
     if (progress.interrupted()) return {TransferResult::Paused};
     // The server can revoke even an empty file, or a fully resumed partial,
     // while it is being verified. Check membership before committing the file.
-    QNetworkAccessManager manager;
-    configureProxy(manager,remote.network);
-    auto head = manager.head(request(remote.readUrl(),{}));
-    verifyPeer(head,remote.fingerprint);
+    HttpClient manager(remote.network);
+    auto head = manager.head({remote.readUrl()},remote.fingerprint);
     QEventLoop loop;
     QTimer timer;
-    QObject::connect(head,&QNetworkReply::finished,&loop,&QEventLoop::quit);
+    QObject::connect(head,&HttpReply::finished,&loop,&QEventLoop::quit);
     QObject::connect(&timer,&QTimer::timeout,&loop,[&] { if (progress.interrupted()) head->abort(); });
     timer.start(50);
     if (!head->isFinished()) loop.exec();
     if (progress.interrupted()) return {TransferResult::Paused};
-    const int status = head->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const int status = head->status;
     if (status==410) return {TransferResult::Deleted};
-    if (status==200 && remote.file.versioned && (!head->hasRawHeader("X-File-SHA256") ||
-        head->header(QNetworkRequest::ContentLengthHeader).toLongLong()!=file.bytes)) return {TransferResult::Updated};
+    if (status==200 && remote.file.versioned && (!head->headers.contains("X-File-SHA256") ||
+        head->headers.value("Content-Length").toLongLong()!=file.bytes)) return {TransferResult::Updated};
     if (status==409) return {TransferResult::Network};
-    if (status==412 || (head->hasRawHeader("X-File-SHA256") &&
-        head->rawHeader("X-File-SHA256")!=file.sha.toLatin1())) return {TransferResult::Updated};
+    if (status==412 || (head->headers.contains("X-File-SHA256") &&
+        head->headers.value("X-File-SHA256")!=file.sha.toLatin1())) return {TransferResult::Updated};
     if (status==404 || status==403) return {TransferResult::Changed};
-    if (head->error()!=QNetworkReply::NoError || status!=200) return {TransferResult::Network};
+    if (head->error!=HttpReply::NoError || status!=200) return {TransferResult::Network};
 
     // Check again after verification. A late collision keeps the verified partial
     // for the next run without consuming a transfer slot while the dialog is open.
@@ -378,10 +358,16 @@ TransferOutcome download(const Remote& remote, const QDir& folder, bool number,
     return {TransferResult::Disk};
 }
 
+bool fetchMedia(const Remote& source, QIODevice& output, qint64 first, qint64 end, TransferState& state)
+{
+    return source.allowed() && first>=0 && first<=end && end<=source.file.bytes &&
+           fetch(source,output,state,first,end,true)==TransferResult::Saved;
+}
+
 bool fetchPreview(const Remote& source, QIODevice& output, qint64 first, qint64 end)
 {
     TransferState preview;
-    return !source.base.isEmpty() && first>=0 && first<=end && end<=source.file.bytes &&
+    return source.allowed() && first>=0 && first<=end && end<=source.file.bytes &&
            fetch(source,output,preview,first,end)==TransferResult::Saved;
 }
 

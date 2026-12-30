@@ -1,7 +1,6 @@
 #include "nearbycatalog.h"
 #include <QCoreApplication>
 #include <QJsonDocument>
-#include <QNetworkReply>
 #include <QRegularExpression>
 #include <QSet>
 #include <algorithm>
@@ -36,7 +35,7 @@ std::optional<QList<Remote>> parseManifest(const QJsonObject& root, const nearby
     if (!hostPattern.match(host).hasMatch() || files.size()>256) return std::nullopt;
     QSet<QString> ids;
     QList<Remote> result;
-    const auto ip = device.ip.toString();
+    const auto ip = QString::fromStdString(device.ip.to_string());
     for (const auto& value : files) {
         const auto row = value.toObject();
         Item file{row["id"].toString(),safeName(row["name"].toString()),
@@ -70,7 +69,6 @@ std::optional<QList<Remote>> parseManifest(const QJsonObject& root, const nearby
 
 NearbyCatalog::NearbyCatalog(nearby::Config config) : config(std::move(config))
 {
-    configureProxy(manager,{});
     connect(&refresh,&QTimer::timeout,this,&NearbyCatalog::scan);
 #ifdef Q_OS_WIN
     // Coalesce address changes during DHCP. The regular scan remains a fallback.
@@ -88,9 +86,25 @@ NearbyCatalog::~NearbyCatalog()
 #endif
 }
 
-void NearbyCatalog::setNetwork(const NetworkOptions& options)
+void NearbyCatalog::setNetwork(const NetworkOptions& next)
 {
-    configureProxy(manager,options);
+    const bool changed = options.encryptedOnly!=next.encryptedOnly;
+    options = next;
+    if (changed) {
+        finder.reset();
+        responders.clear();
+        // A legacy plaintext announcement could have supplied a TLS pin.
+        // Require fresh encrypted discovery before trusting any endpoint.
+        if (options.encryptedOnly) {
+            for (const auto& peer : std::as_const(peers)) {
+                for (const auto& file : peer.files) lost[file.identity()] = "offline";
+                delete peer.pending;
+            }
+            peers.clear();
+        }
+        rebuild(CatalogChange::Offline);
+        if (refresh.isActive()) scan();
+    }
     for (const auto& endpoint : peers.keys()) invalidate(endpoint);
 }
 
@@ -111,12 +125,13 @@ void NearbyCatalog::advertise(const State& state)
     if (!state.running()) return;
     // Keep the other networks' UDP sockets open, including queued discovery queries.
     std::erase_if(responders,[&](const auto& ad) {
-        const auto endpoint = state.lan.constFind(ad.network.address.ip().toString());
+        const auto endpoint = state.lan.constFind(ad.network.address());
         return !interfaces.contains(ad.network) || endpoint==state.lan.cend() || *endpoint!=ad.endpoint;
     });
     for (const auto& net : std::as_const(interfaces)) {
-        const auto endpoint = state.lan.constFind(net.address.ip().toString());
-        if (endpoint==state.lan.cend() || std::ranges::any_of(responders,[&](const auto& ad) {
+        const auto endpoint = state.lan.constFind(net.address());
+        if (endpoint==state.lan.cend() || options.encryptedOnly==endpoint->fingerprint.isEmpty() ||
+            std::ranges::any_of(responders,[&](const auto& ad) {
             return ad.network==net;
         })) continue;
         auto responder = std::make_unique<nearby::Responder>();
@@ -133,9 +148,9 @@ void NearbyCatalog::manifestChanged()
 
 void NearbyCatalog::remember(const nearby::Device& device)
 {
-    if (device.id==localId) return;
+    if (device.id==localId || (options.encryptedOnly && device.fingerprint.isEmpty())) return;
     for (const auto& net : interfaces)
-        if (device.ip==net.address.ip()) return;
+        if (device.ip==net.ip) return;
     const auto base = device.endpoint();
     if (auto it=peers.find(base); it!=peers.end()) {
         it->age.restart();
@@ -162,7 +177,7 @@ void NearbyCatalog::refreshInterfaces()
 {
     auto current = config.interfaces();
     for (auto& net : current)
-        if (net.id.isEmpty()) net.id = net.address.ip().toString();
+        if (net.id.isEmpty()) net.id = net.address();
     const bool changed = interfaces!=current;
     if (changed) interfaces = std::move(current);
     // Discover peers on every connected network, regardless of our publishing address.
@@ -170,7 +185,7 @@ void NearbyCatalog::refreshInterfaces()
     if (changed || !finder || finder->channelCount()!=interfaces.size()) {
         finder = std::make_unique<nearby::Search>(interfaces,[this](const auto& device) {
             remember(device);
-        },config.udpPort);
+        },config.udpPort,options.encryptedOnly);
     }
     Q_EMIT interfacesChecked(changed);
 }
@@ -181,17 +196,13 @@ void NearbyCatalog::scan()
     bool changed = false;
     for (auto it=peers.begin(); it!=peers.end();) {
         const bool reachable = std::ranges::any_of(interfaces,[&](const auto& net) {
-            return it->device.ip.isInSubnet(net.address.ip(),net.address.prefixLength());
+            return net.accepts(it->device.ip);
         });
         const bool expired = it->expires.hasExpired();
         if (expired || !reachable || it->age.elapsed()>=config.peerTimeoutMs) {
             for (const auto& file : std::as_const(it->files))
                 lost[file.identity()] = expired ? "expired" : "offline";
-            if (it->pending) {
-                disconnect(it->pending,nullptr,this,nullptr);
-                it->pending->abort();
-                it->pending->deleteLater();
-            }
+            delete it->pending;
             it = peers.erase(it);
             changed = true;
             continue;
@@ -221,31 +232,30 @@ void NearbyCatalog::invalidate(const QUrl& base)
         it->refreshAgain = true;
         return;
     }
-    QNetworkRequest request(QUrl(base.toString()+"/files"));
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
-    request.setTransferTimeout(4000);
-    auto reply = it->pending = manager.get(request);
-    verifyPeer(reply,it->device.fingerprint);
-    reply->setReadBufferSize(manifestLimit+1);
-    connect(reply,&QNetworkReply::readyRead,this,[reply] {
+    // Isolate an in-flight manifest so dropping a peer closes the socket
+    // immediately, even when the server has not yet sent response headers.
+    auto client = it->pending = new HttpClient(options,this);
+    HttpRequest request{QUrl(base.toString()+"/files"),4000};
+    auto reply = client->get(request,it->device.fingerprint);
+    connect(reply,&HttpReply::readyRead,this,[reply] {
         if (reply->bytesAvailable()>manifestLimit) reply->abort();
     });
-    connect(reply,&QNetworkReply::finished,this,[this,reply,base] {
-        reply->deleteLater();
+    connect(reply,&HttpReply::finished,this,[this,client,reply,base] {
+        client->deleteLater();
         auto it = peers.find(base);
-        if (it==peers.end() || it->pending!=reply) return;
+        if (it==peers.end() || it->pending!=client) return;
         it->pending = nullptr;
         // A newer hint arrived in flight. Never apply a superseded withdrawal.
         if (std::exchange(it->refreshAgain,false)) {
             invalidate(base);
             return;
         }
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const int status = reply->status;
         std::optional<QList<Remote>> files;
         QMap<QString,QString> removed;
         if (status==404 || status==410) {
             files.emplace();
-        } else if (status==200 && reply->error()==QNetworkReply::NoError &&
+        } else if (status==200 && reply->error==HttpReply::NoError &&
                    reply->bytesAvailable()<=manifestLimit) {
             const auto root = QJsonDocument::fromJson(reply->readAll()).object();
             files = parseManifest(root,it->device);

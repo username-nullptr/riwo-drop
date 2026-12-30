@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QNetworkDatagram>
+#include <QUdpSocket>
 #include <QPointer>
 #include <QSignalSpy>
 #include <QTcpServer>
@@ -82,11 +83,29 @@ struct Peer {
     net::Config config(int recheck = 30000) const
     {
         net::Network local;
-        local.address.setIp(QHostAddress::LocalHost);
-        local.address.setPrefixLength(8);
+        local.ip = asio::ip::address_v4::loopback();
+        local.prefix = 8;
         return {[local]{ return QList{local}; },queries.localPort(),60,1200,recheck};
     }
 };
+
+void switchEncryption()
+{
+    Peer peer;
+    drop::NearbyCatalog catalog(peer.config());
+    catalog.start("local");
+    wait([&]{ return !catalog.files().isEmpty(); },"plain catalog before switch");
+    const auto requests = peer.requests;
+    const auto probes = peer.heartbeats;
+    drop::NetworkOptions options;
+    options.encryptedOnly = true;
+    catalog.setNetwork(options);
+    wait([&]{ return peer.heartbeats>=probes+4; },"continue discovery while encrypted");
+    check(catalog.files().isEmpty() && peer.requests==requests,"no cleartext HTTP or cached plain peers");
+    options.encryptedOnly = false;
+    catalog.setNetwork(options);
+    wait([&]{ return !catalog.files().isEmpty(); },"plain peer returns when explicitly allowed");
+}
 
 void revisions()
 {
@@ -200,6 +219,7 @@ void fallback()
 int main(int argc, char** argv)
 try {
     QCoreApplication app(argc,argv);
+    switchEncryption();
     revisions();
     rotation();
     fallback();

@@ -26,12 +26,13 @@ ctest --test-dir build -C Release --rerun-failed -j 1 --output-on-failure
 | --- | --- | --- |
 | [文件服务](../test/relay_test.cpp) | `relay` | 范围请求、文件替换、版本拒绝、访问节点信息隔离、网页归属、撤销和过期 |
 | [发现](../test/nearby_test.cpp)和[清单](../test/catalog_test.cpp) | `nearby`、`catalog` | 多网卡、端口、刷新合并、乱序、断线恢复 |
-| [下载](../test/download_test.cpp) | `download`、`download_ui` | 分片续传、直连与转发、校验失败、副本保护、网络预览计数 |
+| [代理](../test/proxy_test.cpp) | `proxy` | 直连、HTTP CONNECT、SOCKS5、代理切换、Linux 环境变量与绕过规则、指纹和 IP 校验、拒绝、取消、超时及更新证书校验 |
+| [下载](../test/download_test.cpp) | `download`、`download_ui`、`download_history` | 分片续传、直连与转发、校验失败、副本保护、网络预览计数，以及连续删除三个编号副本后 1,200 毫秒内恢复原件记录 |
 | [网页](../test/receive_test.mjs) | `mobile_receive` | 扫码、按需发布、直连回退、预览状态、刷新和缓存 |
-| 进程与主窗口 | `instance`、`desktop`、`preferences` | 重复启动、文件转交、拖放、启动恢复、设置持久化 |
+| 进程与主窗口 | `instance`、`desktop`、`preferences` | 重复启动提示、退出后重新启动、拖放、启动恢复、设置持久化 |
 | 窗口动画 | `window_motion` | 最大化和还原过程中的标签指示线对齐、窗口位置、圆角和最小化 |
-| 截图 | `screenshot`、`hotkey_windows` | 离屏选区调整、主题切换、工具栏过渡、字号下拉框、文字框伸缩和换行、重新编辑、描边文字在选区四角和中央的像素对比、撤销、复制、钉图关闭、图片便签分享、预览、再次标注、保存、另存和恢复。检查新截图、重新框选和重启后默认无工具选中，手动选择工具后恢复各自设置。内置 OCR 时检查弹框位置和全自动混排识别。Windows 另测原生热键注册、消息和释放 |
-| 文字识别 | `ocr`、`ocr_bundled` | 用本地生成的样图验证异步识别。基础测试在没有引擎时跳过。内置引擎构建另测 12 种语言、小字号混排和深色低对比度多行文字，缺少对应字体时只检查数字及模型文件 |
+| 截图 | `screenshot`、`hotkey_windows` | 离屏选区调整、主题切换、工具栏过渡、字号下拉框、文字框伸缩和换行、重新编辑、描边文字在选区四角和中央的像素对比、撤销、复制、钉图关闭、图片便签分享、预览、再次标注、保存、另存和恢复。检查新截图、重新框选和重启后默认无工具选中，手动选择工具后恢复各自设置。靠近屏幕边缘时在同一位置再次点击七种工具，检查退出、移动选区和保留标注。再次点击粗细、主色、描边或表情时只复位该项。内置 OCR 时检查弹框位置和全自动混排识别。Windows 另测原生热键注册、消息和释放 |
+| 文字识别 | `ocr`、`ocr_bundled` | 用本地生成的样图验证异步识别。基础测试在没有引擎时跳过。内置引擎另测 12 种语言、小字号混排和深色多行文字。当系统缺少字形，动态样图只检查数字及模型文件。两张固定样图始终校验简体中英混排和完整韩文 |
 | 预览与编辑 | `preview`、`preview_modes`、`preview_formats` | 默认渲染、同名文件的独立选择、重启后的默认值、长文分页、表格编辑、保存冲突、图片、PDF 和音频 |
 | 视频 | `video`、`video_windows` | 播放、拖动定位、断线重试、换版停播。后者仅在 Windows 注册 |
 | 菜单与展示 | `menu`、`tray`、`about`、`themes`、`mobile_themes`、`languages` | 菜单、托盘、组件许可、桌面和网页配色、多语言布局 |
@@ -41,8 +42,14 @@ ctest --test-dir build -C Release --rerun-failed -j 1 --output-on-failure
 例如，修改访问节点显示后，可一起验证服务、桌面、网页和视频预览。只修改网页脚本时也可单独执行最后一行。
 
 ```sh
-ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(relay|download_ui|download|mobile_receive|list_motion|video|video_windows)$"
+ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(relay|download_ui|download|download_history|mobile_receive|list_motion|video|video_windows)$"
 node --test test/receive_test.mjs
+```
+
+修改 HTTP 客户端后，运行下列用例。`proxy` 检查等待响应头时取消 GET 和销毁 HEAD 能否断开连接，同时验证其他请求能完成并复用连接。`download` 检查暂停时四个等待响应头的分片是否全部断开。`preview` 和 `video` 覆盖预览关闭和视频分段读取。
+
+```sh
+ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(proxy|download|preview|video|video_windows|catalog|updates)$"
 ```
 
 ## 测试环境

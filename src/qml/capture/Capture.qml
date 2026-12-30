@@ -10,12 +10,21 @@ Item {
     readonly property string mode: tools.mode
     readonly property rect crop: tools.crop
     readonly property bool hasInk: !["","mosaic","emoji"].includes(mode)
-    readonly property real extra: mode ? options.height+6 : 0
-    readonly property real total: bar.height+extra+14
+    // Reserve the tallest options panel before a tool is chosen so the
+    // same screen position still hits that tool on the second click.
+    readonly property real maxOptionsHeight: 2*choices.y + sizePicker.height
+        + (choices.columns===1 ? 2*(outlineLabel.height+choices.spacing) : 0)
+    readonly property int optionsGap: 12
+    readonly property real total: bar.height+optionsGap+maxOptionsHeight+14
     readonly property bool below: crop.bottom+total<height
     readonly property bool above: !below && crop.top>=total
     function clampX(x,w) { return Math.max(4,Math.min(x,width-w-4)) }
-    PictureSaveDialog { sourceWindow: root.capture }
+    function toggleOption(name,value) {
+        const fallback = name==="weight" ? 1 : 0
+        capture.setOption(name,tools[name]===value ? fallback : value)
+    }
+    readonly property bool saveDialogOpen: saveDialog.opened
+    PictureSaveDialog { id: saveDialog; sourceWindow: root.capture }
 
     Rectangle {
         anchors.fill: input
@@ -33,10 +42,20 @@ Item {
         textFormat: TextEdit.PlainText
         wrapMode: TextEdit.Wrap
         selectByMouse: true
-        selectionColor: Theme.brand
-        selectedTextColor: "white"
+        persistentSelection: true
+        // The editor's paint layer highlights the selection beneath the outlines.
+        selectionColor: "transparent"
+        selectedTextColor: "transparent"
         function placeCursor(x,y) { cursorPosition = positionAt(x,y) }
         onTextChanged: root.capture.resizeEditor()
+        onSelectionStartChanged: root.capture.textSelectionChanged()
+        onSelectionEndChanged: root.capture.textSelectionChanged()
+        Keys.onPressed: event => {
+            if (event.matches(StandardKey.Undo) || event.matches(StandardKey.Redo)) {
+                root.capture.trigger(event.matches(StandardKey.Undo) ? "undo" : "redo")
+                event.accepted = true
+            }
+        }
         Keys.onEscapePressed: root.capture.commitText(true)
     }
 
@@ -50,14 +69,18 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.fadeInMs; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: Theme.fadeInMs; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true }
+        // Swallow right clicks above the controls as well as in the panel padding.
+        MouseArea { anchors.fill: parent; z: 1; acceptedButtons: Qt.RightButton }
     }
     component Tool: AppButton {
+        id: tool
         required property string toolName
         objectName: toolName
         width: text ? fullWidth : 34; height: 34
         glyphSize: 20
         focusPolicy: Qt.NoFocus
         checked: root.mode===toolName
+        onCheckedChanged: if (checked) options.activeTool = tool
         onClicked: root.capture.trigger(toolName)
     }
     component Rule: Rectangle {
@@ -100,9 +123,14 @@ Item {
                 Tool {
                     toolName: "share"; glyph: "Plus"; kind: "primary"
                     visible: !root.capture.editing
-                    text: qsTranslate("drop::Screenshot","添加至分享")
+                    text: qsTranslate("drop::Screenshot","分享")
                 }
                 Rule {}
+                Tool {
+                    toolName: "reselect"; glyph: "SelectArea"
+                    visible: !root.capture.editing
+                    tip: qsTranslate("drop::Screenshot","重新选取")
+                }
                 Tool {
                     toolName: "cancel"; glyph: "Close"
                     iconTint: Theme.target.dangerFill
@@ -128,7 +156,7 @@ Item {
         width: 28; height: 32
         focusPolicy: Qt.NoFocus
         checked: root.tools[option]===value
-        onClicked: root.capture.setOption(option,value)
+        onClicked: root.toggleOption(option,value)
         contentItem: Item {
             Rectangle {
                 anchors.centerIn: parent
@@ -159,10 +187,28 @@ Item {
     Panel {
         id: options
         objectName: "options"
+        property Item activeTool
+        readonly property real toolCenter: bar.x+groups.x+drawing.x
+            + (activeTool ? activeTool.x+activeTool.width/2 : 0)
         shown: bar.shown && !!root.mode
+        color: "transparent"; border.width: 0
         width: choices.implicitWidth+16; height: choices.implicitHeight+12
-        x: root.clampX(bar.x,width)
-        y: root.below ? bar.y+bar.height+6 : bar.y-height-6
+        // Keep the panel within the toolbar when possible, but always point at the tool.
+        x: root.clampX(Math.max(bar.x,Math.min(Math.round(toolCenter-width/2),bar.x+bar.width-width)),width)
+        y: root.below ? bar.y+bar.height+root.optionsGap : bar.y-height-root.optionsGap
+        MenuSurface {
+            objectName: "optionsSurface"
+            anchors.fill: parent
+            arrowX: options.toolCenter-options.x
+            arrowBelow: !root.below
+            // The tip protrudes beyond the panel's normal mouse area.
+            MouseArea {
+                width: 20; height: 7
+                x: parent.arrowX-width/2
+                y: parent.arrowBelow ? parent.height : -height
+                acceptedButtons: Qt.AllButtons; hoverEnabled: true
+            }
+        }
         Grid {
             id: choices
             x: 8; y: 6
@@ -196,7 +242,7 @@ Item {
                     focusPolicy: Qt.NoFocus
                     Accessible.name: sizeLabel.text
                     model: [8,10,12,14,16,18,20,22,24,26,28,30,32,36,40,44,48,56,64,72,80,96,112,128]
-                    label: index => index>=0 ? model[index]+" px" : ""
+                    label: index => index>=0 ? model[index]+" px" : "—"
                     currentIndex: model.indexOf(root.tools.fontSize)
                     onActivated: root.capture.setOption("fontSize",currentValue)
                     onDownChanged: if (!down && input.visible) input.forceActiveFocus()
@@ -248,7 +294,7 @@ Item {
                         text: modelData
                         checked: root.tools.emoji===index
                         focusPolicy: Qt.NoFocus
-                        onClicked: root.capture.setOption("emoji",index)
+                        onClicked: root.toggleOption("emoji",index)
                     }
                 }
             }

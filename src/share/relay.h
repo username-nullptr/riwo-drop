@@ -13,7 +13,7 @@
 #include <functional>
 #include <memory>
 
-class QSslConfiguration;
+namespace riwo::http { class server_tls_context; }
 
 namespace drop {
 
@@ -87,7 +87,7 @@ struct State {
     bool uploads = false;
     // Local only. Share the active web listener's TLS identity with the
     // download worker, never with the manifest, settings or QML.
-    std::shared_ptr<const QSslConfiguration> receiverTls;
+    std::shared_ptr<riwo::http::server_tls_context> receiverTls;
 };
 
 // Updates originate on one I/O thread. Post a copy to the GUI event loop.

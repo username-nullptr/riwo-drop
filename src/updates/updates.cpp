@@ -5,7 +5,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QNetworkReply>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTemporaryFile>
@@ -158,9 +157,9 @@ QString Updates::nativePackage()
 }
 
 Updates::Updates(QSettings& settings, const NetworkOptions& options, QList<ReleaseSource> sources,
-                 QString package, QByteArray key, QNetworkAccessManager* transport)
+                 QString package, QByteArray key, HttpClient* transport)
     : settings(settings), options(options), sources(std::move(sources)), package(std::move(package)),
-      key(std::move(key)), manager(transport ? transport : new QNetworkAccessManager(this))
+      key(std::move(key)), manager(transport ? transport : new HttpClient(options,this))
 {
     timer.setObjectName("automaticUpdateCheck");
     connect(&timer,&QTimer::timeout,this,[this] {
@@ -322,7 +321,7 @@ void Updates::checkNow(bool background)
     tag.clear();
     notes.clear();
     page.clear();
-    configureProxy(*manager,options);
+    manager->configure(options);
     request(Request::Release);
     setPhase("checking");
 }
@@ -347,7 +346,7 @@ void Updates::download()
     work = std::make_unique<QTemporaryDir>(folder+"/update-XXXXXX");
     if (!work->isValid()) return prepareFailed("disk",work->errorString());
     file.setFileName(work->filePath(package.contains("%1") ? package.arg(tag.startsWith('v') ? tag.mid(1) : tag) : package));
-    configureProxy(*manager,options);
+    manager->configure(options);
     checksum.clear();
     resetProgress();
     request(Request::Checksum);
@@ -377,25 +376,19 @@ void Updates::request(Request kind, QUrl url, int redirects)
             url = origin.asset(tag,name);
         }
     }
-    QNetworkRequest req(url);
-    req.setRawHeader("User-Agent","RiwoDrop/" DROP_VERSION);
-    req.setRawHeader("Accept",kind==Request::Release ? "application/json" : "application/octet-stream");
-    if (kind==Request::Package) req.setRawHeader("Accept-Encoding","identity");
-    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
-    req.setAttribute(QNetworkRequest::CookieLoadControlAttribute,QNetworkRequest::Manual);
-    req.setAttribute(QNetworkRequest::CookieSaveControlAttribute,QNetworkRequest::Manual);
-    req.setTransferTimeout(kind==Request::Package ? 30000 : 10000);
+    HttpRequest req{url,kind==Request::Package ? 30000 : 10000};
+    req.headers.insert("User-Agent","RiwoDrop/" DROP_VERSION);
+    req.headers.insert("Accept",kind==Request::Release ? "application/json" : "application/octet-stream");
     buffer.clear();
-    auto* reply = manager->get(req);
+    auto* reply = manager->getUpdate(req);
     active = reply;
-    reply->setReadBufferSize(256*1024);
     QTimer::singleShot(kind==Request::Package ? 900000 : 15000,reply,[reply] {
         if (!reply->isFinished()) reply->abort();
     });
     const auto read = [this,reply,kind] {
         if (reply!=active || !reply->bytesAvailable()) return;
         const auto data = reply->readAll();
-        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()!=200) return;
+        if (reply->status!=200) return;
         if (kind==Request::Package) {
             const bool tooLarge = file.pos()+data.size()>maxPackage;
             if (tooLarge || file.write(data)!=data.size()) {
@@ -413,39 +406,39 @@ void Updates::request(Request kind, QUrl url, int redirects)
             }
         }
     };
-    connect(reply,&QIODevice::readyRead,this,read);
+    connect(reply,&HttpReply::readyRead,this,read);
     if (kind==Request::Package) {
         sampleTime.start();
         speedTimer.start();
-        connect(reply,&QNetworkReply::downloadProgress,this,[this,reply](qint64,qint64 size) {
-            if (active!=reply || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()!=200) return;
+        connect(reply,&HttpReply::downloadProgress,this,[this,reply](qint64,qint64 size) {
+            if (active!=reply || reply->status!=200) return;
             if (size>0) total = size;
             Q_EMIT changed();
         });
     }
-    connect(reply,&QNetworkReply::finished,this,[this,reply,kind,redirects,read] {
+    connect(reply,&HttpReply::finished,this,[this,reply,kind,redirects,read,url] {
         reply->deleteLater();
         if (reply!=active) return;
         read();
         if (reply!=active) return;
         active = nullptr;
-        const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const auto status = reply->status;
         const auto issue = reply->property("updateError").toString();
         if (issue=="disk") return prepareFailed(issue,file.errorString());
         if (!issue.isEmpty()) return failed(kind,issue);
         if (status>=400) {
             const auto reason = status==404 && kind==Request::Release ? "notFound" :
-                                status==429 || (status==403 && reply->rawHeader("X-RateLimit-Remaining")=="0") ?
+                                status==429 || (status==403 && reply->headers.value("X-RateLimit-Remaining")=="0") ?
                                 "limit" : "http";
             return failed(kind,reason,QString::number(status));
         }
-        if (reply->error()==QNetworkReply::TimeoutError || reply->error()==QNetworkReply::OperationCanceledError)
+        if (reply->error==HttpReply::TimeoutError || reply->error==HttpReply::Cancelled)
             return failed(kind,"timeout");
-        if (reply->error()!=QNetworkReply::NoError)
-            return failed(kind,"network",reply->errorString().left(120));
+        if (reply->error!=HttpReply::NoError)
+            return failed(kind,"network",reply->errorString.left(120));
         if (status>=300 && status<400 && kind!=Request::Release && redirects<5) {
-            const auto to = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
-            const auto resolved = reply->url().resolved(to);
+            const auto to = QUrl::fromEncoded(reply->headers.value("Location"));
+            const auto resolved = url.resolved(to);
             if (!to.isEmpty() && sources.at(source).allows(resolved))
                 return request(kind,resolved,redirects+1);
         }
@@ -621,7 +614,8 @@ void Updates::prepare()
         args->flags |= CREATE_NO_WINDOW;
     });
 #else
-    const QString tar = "/usr/bin/tar";
+    // Ubuntu 18.04 also ships installations without merged /usr.
+    const QString tar = QFileInfo::exists("/usr/bin/tar") ? "/usr/bin/tar" : "/bin/tar";
 #endif
     const auto root = QDir(dir).relativeFilePath(payloadPath(work->path(),package));
     setPhase("preparing");

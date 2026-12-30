@@ -17,7 +17,7 @@ struct DownloadConflict {
 // The GUI samples one snapshot per active file. Workers never queue per-block
 // messages, and a resumed download gets a fresh cancellation flag and baseline.
 struct TransferState {
-    std::shared_ptr<const QSslConfiguration> receiverTls;
+    std::shared_ptr<riwo::http::server_tls_context> receiverTls;
     std::atomic<qint64> initial{-1}, received{-1};
     std::atomic_bool checking{false}, cancelled{false};
     bool interrupted() const {
@@ -32,6 +32,7 @@ struct TransferOutcome {
     DownloadConflict conflict;
 };
 
+bool fetchMedia(const Remote&, QIODevice&, qint64 first, qint64 end, TransferState&);
 DownloadConflict existingTarget(const QString& path);
 bool copyFile(const QString& path, const QString& destination);
 TransferOutcome download(const Remote& remote, const QDir& folder, bool number,

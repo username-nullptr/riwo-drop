@@ -1,47 +1,28 @@
 #include "nearby.h"
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QNetworkDatagram>
-#include <QNetworkProxy>
+#include <riwo/core/execution.h>
+#include <asio/ip/multicast.hpp>
+#include <openssl/hpke.h>
+#include <openssl/evp.h>
+#include <openssl/err.h>
+#include <QSocketNotifier>
 #include <QRegularExpression>
 #include <QSysInfo>
 #include <QUuid>
 #include <algorithm>
 #ifdef Q_OS_WIN
 #include <ws2tcpip.h>
-#include <iphlpapi.h>
+#include <mswsock.h>
 #endif
 
 namespace drop::nearby {
 namespace {
-const auto group = QHostAddress("239.255.71.89");
+using asio::ip::udp;
+using asio::ip::address_v4;
+const auto group = asio::ip::make_address_v4("239.255.71.89");
 const QByteArray signature = "RiwoDrop/2 ";
 constexpr int nonceBytes = 16;
-
-InterfaceType interfaceType(const QNetworkInterface& adapter, QString& id)
-{
-    id = adapter.name();
-    // Qt 6.5 has no cellular type. Some modems also present an Ethernet link.
-#ifdef Q_OS_WIN
-    MIB_IF_ROW2 row{};
-    row.InterfaceIndex = adapter.index();
-    if (GetIfEntry2(&row)==NO_ERROR) {
-        // Windows can reuse an interface index or alias after unplugging an adapter.
-        const QUuid guid(row.InterfaceGuid);
-        if (!guid.isNull()) id = guid.toString(QUuid::WithoutBraces);
-        if (row.Type==IF_TYPE_WWANPP || row.Type==IF_TYPE_WWANPP2 ||
-            row.PhysicalMediumType==NdisPhysicalMediumWirelessWan)
-            return InterfaceType::Cellular;
-    }
-#else
-    // Match device names only, never user labels or generic PPP connections.
-    static const QRegularExpression cellular(
-        R"(^(?:wwan\d+|ww[ops]\d+|wwx[0-9a-fA-F]{12}|rmnet(?:_data)?\d+|ccmni\d+|pdp_ip\d+))");
-    if (cellular.match(adapter.name()).hasMatch()) return InterfaceType::Cellular;
-#endif
-    if (adapter.type()==QNetworkInterface::Wifi) return InterfaceType::Wifi;
-    return adapter.type()==QNetworkInterface::Ethernet ? InterfaceType::Ethernet : InterfaceType::Unknown;
-}
 
 QString deviceName(QString name)
 {
@@ -56,23 +37,12 @@ bool validId(const QString& id)
 }
 } // namespace
 
-bool Network::operator==(const Network& other) const
+bool Network::accepts(address_v4 sender, unsigned interfaceIndex) const
 {
-    return id==other.id && adapter.index()==other.adapter.index() && type==other.type &&
-           adapter.humanReadableName()==other.adapter.humanReadableName() &&
-           address.ip()==other.address.ip() && address.prefixLength()==other.address.prefixLength() &&
-           address.broadcast()==other.address.broadcast();
-}
-
-bool Network::accepts(const QNetworkDatagram& datagram) const
-{
-    const auto ip = datagram.senderAddress();
-    return ip.protocol() == QAbstractSocket::IPv4Protocol &&
-        !ip.isMulticast() && !ip.isNull() && ip != QHostAddress::AnyIPv4 &&
-        ip != address.broadcast() && address.prefixLength() > 0 &&
-        ip.isInSubnet(address.ip(),address.prefixLength()) &&
-        (!datagram.interfaceIndex() || !adapter.isValid() ||
-         datagram.interfaceIndex() == adapter.index());
+    if (!prefix || prefix>32 || sender.is_multicast() || sender.is_unspecified() ||
+        sender==broadcast || (interfaceIndex && index && interfaceIndex!=index)) return false;
+    const auto mask = asio::ip::network_v4(ip,static_cast<unsigned short>(prefix)).netmask().to_uint();
+    return (sender.to_uint() & mask)==(ip.to_uint() & mask);
 }
 
 QString localName()
@@ -80,133 +50,282 @@ QString localName()
     return deviceName(QSysInfo::machineHostName());
 }
 
-QList<Network> networks()
-{
-    QList<Network> result;
-    for (const auto& iface : QNetworkInterface::allInterfaces()) {
-        const auto flags = iface.flags();
-        if (!flags.testFlag(QNetworkInterface::IsUp) ||
-            !flags.testFlag(QNetworkInterface::IsRunning) ||
-            flags.testFlag(QNetworkInterface::IsLoopBack)) continue;
-        QString id;
-        const auto type = interfaceType(iface,id);
-        for (const auto& entry : iface.addressEntries()) {
-            if (entry.ip().protocol()==QAbstractSocket::IPv4Protocol && !entry.ip().isLoopback()
-                && !entry.ip().isNull() && entry.prefixLength()>0)
-                result.append({iface,entry,type,id});
-        }
-    }
-    return result;
-}
-
 QUrl Device::endpoint() const
 {
     QUrl url;
     url.setScheme(fingerprint.isEmpty() ? "http" : "https");
-    url.setHost(ip.toString());
+    url.setHost(QString::fromStdString(ip.to_string()));
     url.setPort(port);
     url.setPath("/lan/"+id);
     return url;
 }
 
-Responder::Responder(QObject* parent) : QObject(parent)
+namespace {
+// Discovery has no shared secret. The only public probe fields are a version
+// and a fresh HPKE recipient key. A reply is valid for just this search round.
+// As in the original protocol, anyone on the LAN can initiate a search.
+const QByteArray probeVersion = QByteArray::fromHex("52440301");
+constexpr OSSL_HPKE_SUITE suite{OSSL_HPKE_KEM_ID_X25519,OSSL_HPKE_KDF_ID_HKDF_SHA256,
+                                 OSSL_HPKE_AEAD_ID_AES_GCM_256};
+constexpr int keySize = 32, tagSize = 16;
+constexpr unsigned char info[] = "RiwoDrop LAN announcement v3";
+using Key = std::unique_ptr<EVP_PKEY,decltype(&EVP_PKEY_free)>;
+using Hpke = std::unique_ptr<OSSL_HPKE_CTX,decltype(&OSSL_HPKE_CTX_free)>;
+
+const unsigned char* bytes(const QByteArray& data)
 {
-    listener.setProxy(QNetworkProxy::NoProxy);
-    outgoing.setProxy(QNetworkProxy::NoProxy);
-    connect(&listener,&QUdpSocket::readyRead,this,[this] {
-        while (listener.hasPendingDatagrams()) {
-            const auto datagram = listener.receiveDatagram(128);
-            const auto data = datagram.data();
-            if (reply.isEmpty() || !network.accepts(datagram) ||
-                data.size()!=signature.size()+nonceBytes || !data.startsWith(signature)) continue;
-            outgoing.writeDatagram(data+reply,datagram.senderAddress(),datagram.senderPort());
-        }
-    });
+    return reinterpret_cast<const unsigned char*>(data.constData());
 }
+
+QByteArray makeProbe(Key& key)
+{
+    unsigned char pub[keySize];
+    size_t size = sizeof(pub);
+    EVP_PKEY* secret = nullptr;
+    const auto ok = OSSL_HPKE_keygen(suite,pub,&size,&secret,nullptr,0,nullptr,nullptr);
+    key.reset(secret);
+    if (ok!=1 || !key || size!=keySize) return {};
+    return probeVersion+QByteArray(reinterpret_cast<const char*>(pub),keySize);
+}
+
+QByteArray seal(const QByteArray& probe, const QByteArray& reply)
+{
+    if (probe.size()!=probeVersion.size()+keySize || !probe.startsWith(probeVersion)) return {};
+    Hpke ctx(OSSL_HPKE_CTX_new(OSSL_HPKE_MODE_BASE,suite,OSSL_HPKE_ROLE_SENDER,nullptr,nullptr),
+             OSSL_HPKE_CTX_free);
+    QByteArray packet(keySize+reply.size()+tagSize,Qt::Uninitialized);
+    auto out = reinterpret_cast<unsigned char*>(packet.data());
+    size_t enc = keySize, size = reply.size()+tagSize;
+    if (!ctx || OSSL_HPKE_encap(ctx.get(),out,&enc,bytes(probe)+probeVersion.size(),keySize,info,sizeof(info))!=1 ||
+        enc!=keySize || OSSL_HPKE_seal(ctx.get(),out+enc,&size,bytes(probe),probe.size(),
+                                        bytes(reply),reply.size())!=1 || size!=reply.size()+tagSize) {
+        ERR_clear_error();
+        return {};
+    }
+    return packet;
+}
+
+QByteArray openReply(const Key& key, const QByteArray& probe, const QByteArray& packet)
+{
+    if (!key || probe.isEmpty() || packet.size()<=keySize+tagSize || packet.size()>512+keySize+tagSize) return {};
+    Hpke ctx(OSSL_HPKE_CTX_new(OSSL_HPKE_MODE_BASE,suite,OSSL_HPKE_ROLE_RECEIVER,nullptr,nullptr),
+             OSSL_HPKE_CTX_free);
+    size_t size = packet.size()-keySize;
+    QByteArray plain(size,Qt::Uninitialized);
+    if (!ctx || OSSL_HPKE_decap(ctx.get(),bytes(packet),keySize,key.get(),info,sizeof(info))!=1 ||
+        OSSL_HPKE_open(ctx.get(),reinterpret_cast<unsigned char*>(plain.data()),&size,bytes(probe),
+                       probe.size(),bytes(packet)+keySize,packet.size()-keySize)!=1) {
+        ERR_clear_error();
+        return {};
+    }
+    plain.resize(size);
+    return plain;
+}
+
+// Asio owns the sockets. Integrate their readability with the GUI dispatcher,
+// without a polling timer or a thread per interface. On wildcard listeners use
+// packet info to distinguish NICs even when their IPv4 subnets overlap.
+struct DatagramSocket {
+    udp::socket socket{riwo::io_context()};
+    std::unique_ptr<QSocketNotifier> ready;
+#ifdef Q_OS_WIN
+    LPFN_WSARECVMSG receiveMessage = nullptr;
+#endif
+    bool bind(address_v4 ip, quint16 port, bool shared = false)
+    {
+        riwo::error_code error;
+        socket.open(udp::v4(),error);
+        if (error) return false;
+        if (shared) {
+            socket.set_option(udp::socket::reuse_address(true),error);
+            if (error) return false;
+        }
+        socket.bind({ip,port},error);
+        if (error) return false;
+        socket.non_blocking(true,error);
+        if (error) return false;
+#if defined(IP_PKTINFO)
+        if (ip.is_unspecified()) {
+            const int enable = 1;
+            if (setsockopt(socket.native_handle(),IPPROTO_IP,IP_PKTINFO,
+                           reinterpret_cast<const char*>(&enable),sizeof(enable))!=0) return false;
+#ifdef Q_OS_WIN
+            GUID guid = WSAID_WSARECVMSG;
+            DWORD count = 0;
+            if (WSAIoctl(socket.native_handle(),SIO_GET_EXTENSION_FUNCTION_POINTER,&guid,sizeof(guid),
+                         &receiveMessage,sizeof(receiveMessage),&count,nullptr,nullptr)!=0) return false;
+#endif
+        }
+#endif
+        return true;
+    }
+
+    bool send(const QByteArray& data, const udp::endpoint& target)
+    {
+        if (data.isEmpty()) return false;
+        riwo::error_code error;
+        return socket.send_to(asio::buffer(data.constData(),data.size()),target,0,error)==data.size() && !error;
+    }
+
+    int receive(char* buffer, int length, udp::endpoint& from, unsigned& index, bool wildcard)
+    {
+#if defined(IP_PKTINFO)
+        if (wildcard) {
+#ifdef Q_OS_WIN
+            WSABUF body{ULONG(length),buffer};
+            alignas(WSACMSGHDR) char control[WSA_CMSG_SPACE(sizeof(IN_PKTINFO))];
+            WSAMSG msg{from.data(),int(from.capacity()),&body,1,{sizeof(control),control},0};
+            DWORD count = 0;
+            if (receiveMessage(socket.native_handle(),&msg,&count,nullptr,nullptr)!=0) return -1;
+            for (auto c=WSA_CMSG_FIRSTHDR(&msg); c; c=WSA_CMSG_NXTHDR(&msg,c))
+                if (c->cmsg_level==IPPROTO_IP && c->cmsg_type==IP_PKTINFO)
+                    index = reinterpret_cast<const IN_PKTINFO*>(WSA_CMSG_DATA(c))->ipi_ifindex;
+#else
+            iovec body{buffer,size_t(length)};
+            alignas(cmsghdr) char control[CMSG_SPACE(sizeof(in_pktinfo))];
+            msghdr msg{};
+            msg.msg_name = from.data();
+            msg.msg_namelen = from.capacity();
+            msg.msg_iov = &body;
+            msg.msg_iovlen = 1;
+            msg.msg_control = control;
+            msg.msg_controllen = sizeof(control);
+            const auto count = recvmsg(socket.native_handle(),&msg,0);
+            if (count<0) return -1;
+            for (auto c=CMSG_FIRSTHDR(&msg); c; c=CMSG_NXTHDR(&msg,c))
+                if (c->cmsg_level==IPPROTO_IP && c->cmsg_type==IP_PKTINFO)
+                    index = reinterpret_cast<const in_pktinfo*>(CMSG_DATA(c))->ipi_ifindex;
+#endif
+            return index ? int(count) : 0;
+        }
+#endif
+        riwo::error_code error;
+        auto count = socket.receive_from(asio::buffer(buffer,length),from,0,error);
+        return error ? -1 : int(count);
+    }
+
+    void listen(const Network& net, bool wildcard, auto callback)
+    {
+        ready = std::make_unique<QSocketNotifier>(qintptr(socket.native_handle()),QSocketNotifier::Read);
+        QObject::connect(ready.get(),&QSocketNotifier::activated,ready.get(),[this,net,wildcard,callback] {
+            for (int i=0; i<32; ++i) {
+                char data[576];
+                udp::endpoint sender;
+                unsigned index = 0;
+                const int n = receive(data,sizeof(data),sender,index,wildcard);
+                if (n<0) break;
+                if (n && net.accepts(sender.address().to_v4(),index)) callback(QByteArray(data,n),sender);
+            }
+        });
+    }
+};
+} // namespace
+
+struct Responder::Sockets {
+    DatagramSocket listener, outgoing;
+    quint16 port = 0;
+};
+
+Responder::Responder(QObject* parent) : QObject(parent) {}
+Responder::~Responder() = default;
+quint16 Responder::localPort() const { return sockets ? sockets->port : 0; }
 
 bool Responder::start(const Network& net, quint16 httpPort, const QString& id, quint16 udpPort,
                       const QByteArray& fingerprint, qint64 revision)
 {
     stop();
-    const auto ip = net.address.ip();
-    const auto bindAddress = ip.isLoopback() ? ip : QHostAddress(QHostAddress::AnyIPv4);
-    if (!validId(id) || !httpPort || !outgoing.bind(ip,0) ||
-        !listener.bind(bindAddress,udpPort,QUdpSocket::ShareAddress|QUdpSocket::ReuseAddressHint)) {
-        stop();
-        return false;
-    }
-    network = net;
-    if (net.adapter.isValid() && net.adapter.flags().testFlag(QNetworkInterface::CanMulticast))
-        listener.joinMulticastGroup(group,net.adapter);
-    // Only the public session identifier is advertised. No URL, download key or filenames.
+    const auto ip = net.ip;
+    auto pair = std::make_unique<Sockets>();
+    if (!validId(id) || !httpPort || !pair->outgoing.bind(ip,0) ||
+        !pair->listener.bind(ip.is_loopback() ? ip : address_v4::any(),udpPort,true)) return false;
+    riwo::error_code error;
+    pair->port = pair->listener.socket.local_endpoint(error).port();
+    if (error) return false;
+    if (net.multicast) pair->listener.socket.set_option(asio::ip::multicast::join_group(group,ip),error);
+    sockets = std::move(pair);
     announcement = {{"name",localName()},{"id",id},{"port",int(httpPort)},{"revision",revision-1}};
     if (!fingerprint.isEmpty()) announcement.insert("tls",QString::fromLatin1(fingerprint));
     manifestChanged();
+    sockets->listener.listen(net,!ip.is_loopback(),[this,secure=!fingerprint.isEmpty()](const auto& data,const auto& sender) {
+        if (secure) sockets->outgoing.send(seal(data,reply),sender);
+        else if (data.size()==signature.size()+nonceBytes && data.startsWith(signature))
+            sockets->outgoing.send(data+reply,sender);
+    });
     return true;
 }
 
 void Responder::manifestChanged()
 {
     if (announcement.isEmpty()) return;
-    // Revisions are scoped to a discovery ID. Update the cached reply without rebinding.
     announcement.insert("revision",announcement.value("revision").toInteger()+1);
     reply = QJsonDocument(announcement).toJson(QJsonDocument::Compact);
 }
 
 void Responder::stop()
 {
+    sockets.reset();
     announcement = {};
     reply.clear();
-    listener.close();
-    outgoing.close();
 }
 
-Search::Search(const QList<Network>& networks, Found found, quint16 udpPort)
-    : queryBytes(signature+QUuid::createUuid().toRfc4122()), udpPort(udpPort)
+struct Search::Channel {
+    Network net;
+    DatagramSocket socket;
+    QByteArray plain, probe;
+    Key key{nullptr,EVP_PKEY_free};
+};
+
+Search::~Search() = default;
+Search::Search(const QList<Network>& networks, Found found, quint16 udpPort, bool encryptedOnly)
+    : encryptedOnly(encryptedOnly), udpPort(udpPort)
 {
     for (const auto& net : networks) {
-        auto socket = new QUdpSocket(this);
-        socket->setProxy(QNetworkProxy::NoProxy);
-        if (!socket->bind(net.address.ip(),0)) continue;
-        if (net.adapter.isValid() && net.adapter.flags().testFlag(QNetworkInterface::CanMulticast)) {
-            socket->setMulticastInterface(net.adapter);
-            socket->setSocketOption(QAbstractSocket::MulticastTtlOption,1);
+        auto channel = std::make_unique<Channel>();
+        auto& socket = channel->socket;
+        const auto ip = net.ip;
+        if (!socket.bind(ip,0)) continue;
+        riwo::error_code error;
+        socket.socket.set_option(asio::socket_base::broadcast(true),error);
+        if (net.multicast) {
+            socket.socket.set_option(asio::ip::multicast::outbound_interface(ip),error);
+            socket.socket.set_option(asio::ip::multicast::hops(1),error);
         }
-        channels.append({net,socket});
-        connect(socket,&QUdpSocket::readyRead,this,[this,socket,net,found] {
-            while (socket->hasPendingDatagrams()) {
-                const auto datagram = socket->receiveDatagram(513);
-                const auto data = datagram.data();
-                if (!net.accepts(datagram) || data.size()>512 || !data.startsWith(queryBytes)) continue;
-                const auto record = QJsonDocument::fromJson(data.mid(queryBytes.size())).object();
-                const auto id = record.value("id").toString();
-                const int portNumber = record.value("port").toInt();
-                if (!validId(id) || portNumber<1024 || portNumber>65535) continue;
-                // The host comes from the network stack, never from an advertised URL.
-                const auto revision = record.value("revision").toInteger();
-                const auto tls = record.value("tls").toString();
-                static const QRegularExpression digest(R"(\A[0-9a-f]{64}\z)");
-                if (record.contains("tls") && !digest.match(tls).hasMatch()) continue;
-                found({datagram.senderAddress(),quint16(portNumber),
-                       deviceName(record.value("name").toString()),id,revision>0 ? revision : 0,tls.toLatin1()});
-            }
+        channel->net = net;
+        socket.listen(net,false,[c=channel.get(),found](const QByteArray& data,const udp::endpoint& from) {
+            const bool plain = !c->plain.isEmpty() && data.startsWith(c->plain);
+            const auto body = plain ? data.mid(c->plain.size()) : openReply(c->key,c->probe,data);
+            if (body.isEmpty() || body.size()>512) return;
+            const auto record = QJsonDocument::fromJson(body).object();
+            const auto id = record.value("id").toString();
+            const int portNumber = record.value("port").toInt();
+            if (!validId(id) || portNumber<1024 || portNumber>65535) return;
+            const auto revision = record.value("revision").toInteger();
+            const auto tls = record.value("tls").toString();
+            static const QRegularExpression digest(R"(\A[0-9a-f]{64}\z)");
+            if ((!plain || record.contains("tls")) && !digest.match(tls).hasMatch()) return;
+            found({from.address().to_v4(),quint16(portNumber),
+                   deviceName(record.value("name").toString()),id,revision>0 ? revision : 0,tls.toLatin1()});
         });
+        channels.push_back(std::move(channel));
     }
 }
 
 bool Search::query()
 {
     bool sent = false;
-    for (const auto& channel : std::as_const(channels)) {
-        const auto& net = channel.network;
-        const auto target = net.address.ip().isLoopback() ? net.address.ip() : net.address.broadcast();
-        if (!target.isNull() && channel.socket->writeDatagram(queryBytes,target,udpPort)>0)
-            sent = true;
-        if (net.adapter.isValid() && net.adapter.flags().testFlag(QNetworkInterface::CanMulticast)
-            && channel.socket->writeDatagram(queryBytes,group,udpPort)>0)
-            sent = true;
+    for (auto& channel : channels) {
+        const auto& net = channel->net;
+        const auto target = net.ip.is_loopback() ? net.ip : net.broadcast;
+        channel->probe = makeProbe(channel->key);
+        if (!encryptedOnly) channel->plain = signature+QUuid::createUuid().toRfc4122();
+        auto send = [&](address_v4 address) {
+            const udp::endpoint dest(address,udpPort);
+            if (!encryptedOnly) sent |= channel->socket.send(channel->plain,dest);
+            sent |= channel->socket.send(channel->probe,dest);
+        };
+        if (!target.is_unspecified()) send(target);
+        if (net.multicast) send(group);
     }
     return sent;
 }
-
 } // namespace drop::nearby

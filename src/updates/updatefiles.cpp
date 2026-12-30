@@ -19,13 +19,15 @@ bool allowedEntry(const QString& name,const QFileInfo& entry)
     static const QRegularExpression soname(
         R"(\Alib/libriwo\.(core|system|crypto|http|websocket)\.so\.[0-9]+\z)");
     static const QRegularExpression version(R"(\A\.[0-9]+\.[0-9]+\z)");
-    if (!soname.match(name).hasMatch()) return false;
+    const bool tlsAlias = name=="lib/libssl.so" || name=="lib/libcrypto.so";
+    if (!tlsAlias && !soname.match(name).hasMatch()) return false;
     std::error_code error;
     const auto link = std::filesystem::read_symlink(entry.filesystemFilePath(),error);
     if (error) return false;
     const auto target = QString::fromStdString(link.native());
-    if (!target.startsWith(entry.fileName()) ||
-        !version.match(target.mid(entry.fileName().size())).hasMatch()) return false;
+    if (!target.startsWith(entry.fileName())) return false;
+    const auto suffix = target.mid(entry.fileName().size());
+    if (tlsAlias ? suffix!=".3" : !version.match(suffix).hasMatch()) return false;
     const QFileInfo library(entry.dir(),target);
     return !library.isSymLink() && library.isFile();
 #else

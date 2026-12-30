@@ -8,6 +8,7 @@
 #include <QSet>
 #include <QSettings>
 #include <QTimer>
+#include <algorithm>
 #include <thread>
 #include <utility>
 
@@ -43,6 +44,8 @@ struct DownloadHistory::Monitor {
     Watcher watcher = Watcher::open(io,std::chrono::milliseconds(600)).value();
     WatchPaths wanted, tracked, pending;
     riwo::work_canceller_t retryAdd, retryWait, flush;
+    static constexpr auto initialRetry = std::chrono::milliseconds(80);
+    std::chrono::milliseconds retryDelay = initialRetry;
     bool stopping = false;
     std::thread thread;
 
@@ -117,10 +120,14 @@ struct DownloadHistory::Monitor {
         watcher.wait([this](riwo::error_code error, Watcher::changes_t changes) {
             if (stopping) return;
             if (error) {
-                // Keep transient filesystem errors from causing a busy loop.
-                retryWait = riwo::post(io,std::chrono::seconds(1),[this] { wait(); });
+                // Windows can briefly deny metadata access during a batch delete.
+                // Retry the snapshot promptly, backing off for persistent errors.
+                // Only checkDownloads may remove a confirmed missing file.
+                retryWait = riwo::post(io,retryDelay,[this] { wait(); });
+                retryDelay = std::min(retryDelay*2,std::chrono::milliseconds(1000));
                 return;
             }
+            retryDelay = initialRetry;
             for (const auto& change : changes) {
                 changed(change.path);
                 if (!change.old_path.empty()) changed(change.old_path);

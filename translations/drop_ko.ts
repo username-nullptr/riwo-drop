@@ -501,8 +501,8 @@
         <translation>파일을 끌어 놓거나 Ctrl+O로 선택하고 Ctrl+N으로 메모를 만드세요. 다시 시작하면 공유가 복원됩니다. 공유를 취소해도 원본은 유지됩니다.</translation>
     </message>
     <message>
-        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
-        <translation>LAN 공유 시 같은 서브넷의 기기에서 바로 보고 다운로드할 수 있습니다. QR 코드를 스캔해 웹 버전을 여세요. 전송이 암호화되지 않으므로 신뢰하는 네트워크에서만 사용하세요.</translation>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开网页客户端。可在网络设置中启用加密传输，请仅在可信网络使用。</source>
+        <translation>같은 서브넷의 기기는 공유 파일을 보고 다운로드할 수 있습니다. 휴대폰으로 QR 코드를 스캔해 웹 클라이언트를 여세요. 네트워크 설정에서 암호화를 켤 수 있습니다. 신뢰할 수 있는 네트워크에서만 사용하세요.</translation>
     </message>
     <message>
         <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
@@ -890,16 +890,16 @@
         <translation>프로토콜을 변경하면 새 공유 링크가 생성됩니다</translation>
     </message>
     <message>
-        <source>启用 HTTPS</source>
-        <translation>HTTPS 사용</translation>
+        <source>启用加密传输</source>
+        <translation>암호화 전송 사용</translation>
     </message>
     <message>
         <source>启用 HTTP/2</source>
         <translation>HTTP/2 사용</translation>
     </message>
     <message>
-        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
-        <translation>자체 서명 인증서에 대해 브라우저에서 경고가 표시될 수 있습니다.</translation>
+        <source>加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。</source>
+        <translation>기기 검색과 파일 전송을 암호화하고 암호화된 공유에만 연결합니다. 브라우저에 자체 서명 인증서 경고가 표시될 수 있습니다.</translation>
     </message>
     <message>
         <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
@@ -1074,11 +1074,11 @@
         <translation>기본값 복원</translation>
     </message>
     <message>
-        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <source>全局生效，选区后可标注、复制或分享。</source>
         <translation>전역 단축키입니다. 영역을 선택해 표시하거나 복사 또는 공유하세요.</translation>
     </message>
     <message>
-        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <source>应用内生效，选区后可标注、复制或分享。</source>
         <translation>앱 전용 단축키입니다. 영역을 선택해 표시하거나 복사 또는 공유하세요.</translation>
     </message>
 </context>
@@ -1183,6 +1183,13 @@
     <message>
         <source>开启后，所有直连局域网的 App 均可下载</source>
         <translation>공유를 켜면 연결된 모든 로컬 네트워크의 앱에서 다운로드할 수 있습니다.</translation>
+    </message>
+</context>
+<context>
+    <name>Startup</name>
+    <message>
+        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Riwo Drop이 이미 실행 중입니다. 기존 창으로 전환하거나 시스템 트레이에서 열어 주세요.</translation>
     </message>
 </context>
 <context>
@@ -1696,6 +1703,10 @@
         <translation>다시 실행</translation>
     </message>
     <message>
+        <source>重新选取</source>
+        <translation>다시 선택</translation>
+    </message>
+    <message>
         <source>提取文字</source>
         <translation>텍스트 추출</translation>
     </message>
@@ -1704,8 +1715,8 @@
         <translation>화면에 고정</translation>
     </message>
     <message>
-        <source>添加至分享</source>
-        <translation>공유에 추가</translation>
+        <source>分享</source>
+        <translation>공유</translation>
     </message>
     <message>
         <source>取消</source>

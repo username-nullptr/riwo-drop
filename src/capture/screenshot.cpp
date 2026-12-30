@@ -55,7 +55,11 @@ Screenshot::Screenshot(const QString& saved, QVariantMap tools, QObject* parent)
     if (global()) qApp->installNativeEventFilter(this);
     connect(qApp,&QGuiApplication::screenRemoved,this,[this] { finish(); });
     connect(qApp,&QGuiApplication::applicationStateChanged,this,[this](Qt::ApplicationState state) {
-        if (state!=Qt::ApplicationActive) finish();
+        if (state==Qt::ApplicationActive) return;
+        // A native Save As dialog can deactivate the application that owns it.
+        for (auto overlay : std::as_const(overlays))
+            if (overlay->rootObject()->property("saveDialogOpen").toBool()) return;
+        finish();
     });
 }
 

@@ -13,6 +13,10 @@ struct Remote {
     NetworkOptions network;
     // Only for saved video previews. Validate this on the file worker.
     qint64 savedModified = -1;
+    bool allowed() const {
+        if (base.scheme()=="https") return fingerprint.size()==64;
+        return !network.encryptedOnly && base.scheme()=="http" && fingerprint.isEmpty();
+    }
     QString identity() const { return host+"/"+file.id; }
     QString key() const { return identity()+"/"+file.sha; }
     // One temporary node per process, shared by the player, preview and range workers.

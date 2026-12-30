@@ -1,4 +1,7 @@
 #include "videoplayback.h"
+#include "app/controller.h"
+#include "downloads/transferengine.h"
+#include <QBuffer>
 #include <QAudioOutput>
 #include <QElapsedTimer>
 #include <QMediaPlayer>
@@ -17,6 +20,50 @@
 
 namespace drop {
 namespace {
+// A decoder may seek from a native thread. Keep the HTTP event loop off
+// that thread and never give the backend an unverified remote URL to reopen.
+class MediaInput final : public QIODevice {
+    Remote remote;
+    std::shared_ptr<TransferState> transfer;
+    QThread thread;
+    QObject* loader = new QObject;
+    QByteArray cache;
+    qint64 first = 0;
+public:
+    MediaInput(Remote source,std::shared_ptr<TransferState> state)
+        : remote(std::move(source)),transfer(std::move(state)) {
+        loader->moveToThread(&thread);
+        connect(&thread,&QThread::finished,loader,&QObject::deleteLater);
+        thread.start();
+        open(ReadOnly|Unbuffered);
+    }
+    ~MediaInput() override {
+        transfer->cancelled = true;
+        thread.quit();
+        thread.wait();
+    }
+    qint64 size() const override { return remote.file.bytes; }
+    qint64 writeData(const char*,qint64) override { return -1; }
+    qint64 readData(char* data,qint64 count) override {
+        if (transfer->cancelled) return -1;
+        const auto at = pos();
+        if (at>=size() || !count) return 0;
+        if (at<first || at>=first+cache.size()) {
+            first = at;
+            const auto end = std::min(size(),first+1024*1024);
+            bool ok = false;
+            QMetaObject::invokeMethod(loader,[&] {
+                QBuffer output(&cache);
+                ok = output.open(WriteOnly|Truncate) && fetchMedia(remote,output,first,end,*transfer);
+            },Qt::BlockingQueuedConnection);
+            if (!ok) { cache.clear(); return -1; }
+        }
+        const auto n = std::min(count,first+cache.size()-at);
+        memcpy(data,cache.constData()+(at-first),n);
+        return n;
+    }
+};
+
 // Keep only the latest decoded frame if the scene graph falls behind.
 struct FrameSlot {
     QMutex mutex;
@@ -81,6 +128,7 @@ struct VideoPlayback::Worker final : QObject {
     VideoPlayback& owner;
     std::shared_ptr<QVideoSink> sink;
     std::unique_ptr<QAudioOutput> audio;
+    std::unique_ptr<MediaInput> input;
     std::unique_ptr<QMediaPlayer> player;
     std::shared_ptr<FrameSlot> slot = std::make_shared<FrameSlot>();
     quint64 revision = 0;
@@ -95,12 +143,14 @@ struct VideoPlayback::Worker final : QObject {
     {
         if (audio) audio->setMuted(true);
         player.reset();
+        input.reset();
         sink.reset();
         audio.reset();
         seeking.invalidate();
     }
 
-    void start(const QUrl& source, quint64 id, const std::shared_ptr<QVideoSink>& decoder, bool audioOnly)
+    void start(const QUrl& source, quint64 id, const std::shared_ptr<QVideoSink>& decoder, bool audioOnly,
+               const Remote& remote, const std::shared_ptr<TransferState>& state)
     {
         stop();
         if (id!=owner.revision) return;
@@ -129,7 +179,11 @@ struct VideoPlayback::Worker final : QObject {
                 present(frame);
             });
         }
-        p->setSource(source);
+        if (source.isLocalFile()) p->setSource(source);
+        else {
+            input = std::make_unique<MediaInput>(remote,state);
+            p->setSourceDevice(input.get());
+        }
         if (id==owner.revision) p->play();
         publish();
     }
@@ -143,6 +197,17 @@ struct VideoPlayback::Worker final : QObject {
         seeking.start();
         player->setPosition(value);
         publish();
+#ifdef Q_OS_WIN
+        // Media Foundation can finish a pending pause without delivering the
+        // scrub frame. Request it once more while the same pause is active.
+        if (sink && player->playbackState()==QMediaPlayer::PausedState) {
+            QTimer::singleShot(600,player.get(),[this,id] {
+                if (id==revision && id==owner.revision && seeking.isValid() && !receivedFrame &&
+                    player->playbackState()==QMediaPlayer::PausedState)
+                    player->setPosition(target);
+            });
+        }
+#endif
         // A paused player may acknowledge the target without decoding a new
         // frame. Recheck its clock, but never release a stalled seek by time alone.
         QTimer::singleShot(1500,player.get(),[this,id] {
@@ -206,18 +271,27 @@ struct VideoPlayback::Worker final : QObject {
     }
 };
 
-VideoPlayback::VideoPlayback(QObject* parent) : QObject(parent) {}
+VideoPlayback::VideoPlayback(Controller& controller,QObject* parent) : QObject(parent),controller(controller) {}
 
 VideoPlayback::~VideoPlayback()
 {
+    if (transfer) transfer->cancelled = true;
     ++revision;
     thread.quit();
     thread.wait();
 }
 
-void VideoPlayback::open(const QUrl& source, QVideoSink* output, bool audioOnly)
+void VideoPlayback::open(const QUrl& source, QVideoSink* output, bool audioOnly, const QString& mediaKey)
 {
     if (!output) return;
+    if (transfer) transfer->cancelled = true;
+    Remote remote;
+    if (!source.isLocalFile()) {
+        remote = controller.previewSource(mediaKey,{});
+        if (!remote.allowed() || remote.readUrl("play")!=source || (controller.https() && source.scheme()!="https"))
+            return update({.failed=true},0);
+    }
+    transfer = std::make_shared<TransferState>();
     if (!worker) {
         worker = new Worker(*this);
         worker->moveToThread(&thread);
@@ -228,14 +302,15 @@ void VideoPlayback::open(const QUrl& source, QVideoSink* output, bool audioOnly)
     const auto id = ++revision;
     update({.buffering = true},0);
     auto sink = audioOnly ? nullptr : sharedTextureSink(output,&thread);
-    QMetaObject::invokeMethod(worker,[w=worker,source,id,sink,audioOnly] {
-        w->start(source,id,sink,audioOnly);
+    QMetaObject::invokeMethod(worker,[w=worker,source,id,sink,audioOnly,remote,state=transfer] {
+        w->start(source,id,sink,audioOnly,remote,state);
     },Qt::QueuedConnection);
 }
 
 void VideoPlayback::close()
 {
     if (!worker || !screen) return;
+    if (transfer) transfer->cancelled = true;
     screen.clear();
     const auto id = ++revision;
     QMetaObject::invokeMethod(worker,[this,id] {

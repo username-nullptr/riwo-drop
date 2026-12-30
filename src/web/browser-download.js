@@ -65,8 +65,6 @@ async function readChunk(file,first,last,signal,meter,mode = '') {
     const latest = files.find(item => item.host===file.host && item.id===file.id &&
       item.sha256===file.sha256 && item.size===file.size);
     if (latest) file = latest;
-    if (location.protocol==='https:' && file.url?.startsWith('http:'))
-      throw Object.assign(Error('浏览器限制 HTTPS 页面访问 HTTP 分享'),{permanent:true});
     const response = await fetch(readURL(file,mode),{
       cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
       headers:file.size ? {Range:'bytes='+first+'-'+last} : {},signal:request.signal

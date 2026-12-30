@@ -9,8 +9,8 @@
 | 依赖 | 要准备的内容 |
 | --- | --- |
 | CMake 3.23 及以上、Ninja、C++20 编译器 | Windows 示例使用 VS 2022 x64，Linux 示例使用 GCC |
-| Qt 6.5 及以上桌面 SDK | Quick、Quick Controls 2、Network、WebSockets、Widgets、Linguist Tools、Multimedia。运行桌面测试还需要 Test |
-| OpenSSL 3、nghttp2 | 与目标架构匹配的开发头文件和库 |
+| Qt 6.5 及以上桌面 SDK | Quick、Quick Controls 2、Network、Widgets、Linguist Tools、Multimedia。运行桌面测试还需要 Test 和 WebSockets |
+| OpenSSL 3.2 及以上、nghttp2 | 与目标架构匹配的开发头文件和库。UDP 加密发现需要 HPKE 和 X25519 |
 | Riwo 动态库 | Core、System、Crypto、HTTP、WebSocket，包含文件系统监听，启用 TLS 和 HTTP/2 |
 | Node.js 18.1 及以上 | 在配置 CMake 前放入 PATH，以注册网页测试 `mobile_receive` |
 
@@ -81,6 +81,8 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 ```
 
 联合构建时将最后一行换成 `-DCMAKE_PREFIX_PATH="$qt" -DRIWO_SOURCE=/path/to/riwo`。构建后运行 `./build/RiwoDrop`。
+
+发布 Linux x86-64 包前，请使用 [Ubuntu 18.04 构建环境](linux-1804.md)。仅为当前系统生成开发包时可在配置阶段加 `-DRIWODROP_UBUNTU_1804=OFF`，此时使用系统运行库，跳过 2.27 兼容性检查。
 
 ## 编译和验证
 

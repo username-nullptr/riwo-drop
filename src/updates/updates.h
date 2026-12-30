@@ -1,9 +1,8 @@
 #pragma once
-#include "network/network.h"
+#include "network/httpclient.h"
 #include <QCryptographicHash>
 #include <QElapsedTimer>
 #include <QFile>
-#include <QNetworkAccessManager>
 #include <QProcess>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -32,7 +31,7 @@ public:
     static QByteArray signingKey();
     Updates(QSettings& settings, const NetworkOptions& options,
             QList<ReleaseSource> sources = repositories(), QString package = nativePackage(),
-            QByteArray key = signingKey(), QNetworkAccessManager* transport = nullptr);
+            QByteArray key = signingKey(), HttpClient* transport = nullptr);
     void start();
     void checkAutomatically();
     bool automatic() const;
@@ -71,7 +70,7 @@ private:
     const QList<ReleaseSource> sources;
     const QString package;
     const QByteArray key;
-    QNetworkAccessManager* manager;
+    HttpClient* manager;
     QTimer timer{this};
     bool started = false;
     bool launching = false;
@@ -84,7 +83,7 @@ private:
     QString published;
     QString phase = "idle", tag, notes, partialTag, partialNotes, lastOffered;
     QUrl page;
-    QNetworkReply* active = nullptr;
+    HttpReply* active = nullptr;
     QByteArray buffer, checksum;
     QTimer speedTimer;
     QElapsedTimer sampleTime;

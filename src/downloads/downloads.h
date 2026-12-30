@@ -29,7 +29,7 @@ public:
     void setAvailable(QList<Remote> files, CatalogChange change = CatalogChange::Manifest,
                       const QMap<QString,QString>& removed = {});
     Q_INVOKABLE QVariantMap sourceState(const QString& key) const;
-    void setReceiverTls(std::shared_ptr<const QSslConfiguration> tls) { receiverTls = std::move(tls); }
+    void setReceiverTls(std::shared_ptr<riwo::http::server_tls_context> tls) { receiverTls = std::move(tls); }
     Remote previewSource(const QString& key, const QString& savedPath) const;
     QVariantList files() const;
     QVariantList active() const;
@@ -92,6 +92,6 @@ private:
     QTimer progressTimer;
     QSet<QPair<QString,QString>> pendingCopies;
     QThreadPool workers, copies;
-    std::shared_ptr<const QSslConfiguration> receiverTls;
+    std::shared_ptr<riwo::http::server_tls_context> receiverTls;
 };
 } // namespace drop

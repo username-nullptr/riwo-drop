@@ -6,7 +6,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLibraryInfo>
-#include <QNetworkReply>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -27,62 +26,28 @@ struct Response {
     QByteArray data;
     QUrl location;
     qint64 pendingTotal = 0;
-    QNetworkReply::NetworkError error = QNetworkReply::NoError;
+    drop::HttpReply::Error error = drop::HttpReply::NoError;
 };
 
-class Reply : public QNetworkReply {
-    QByteArray body;
-    qsizetype offset = 0;
-public:
-    Reply(const QNetworkRequest& request,Response result,QObject* parent)
-        : QNetworkReply(parent),body(std::move(result.data))
-    {
-        setRequest(request);
-        setUrl(request.url());
-        setAttribute(QNetworkRequest::HttpStatusCodeAttribute,result.code);
-        if (result.error!=NoError) setError(result.error,"test network error");
-        if (!result.location.isEmpty()) setAttribute(QNetworkRequest::RedirectionTargetAttribute,result.location);
-        open(ReadOnly);
-        QTimer::singleShot(0,this,[this,total=result.pendingTotal] {
-            if (isFinished()) return;
-            Q_EMIT readyRead();
-            if (isFinished()) return;
-            if (total) {
-                Q_EMIT downloadProgress(body.size(),total);
-                return;
-            }
-            setFinished(true);
-            Q_EMIT finished();
-        });
-    }
-    void abort() override
-    {
-        setError(OperationCanceledError,"cancelled");
-        setFinished(true);
-        Q_EMIT finished();
-    }
-    qint64 bytesAvailable() const override { return body.size()-offset+QNetworkReply::bytesAvailable(); }
-    qint64 readData(char* data,qint64 size) override
-    {
-        const auto n = qMin<qint64>(size,body.size()-offset);
-        if (!n) return -1;
-        memcpy(data,body.constData()+offset,n);
-        offset += n;
-        return n;
-    }
-};
-
-class Network : public QNetworkAccessManager {
+class Network : public drop::HttpClient {
 public:
     QList<Response> replies;
     QList<QUrl> urls;
-    QNetworkReply* createRequest(Operation op,const QNetworkRequest& req,QIODevice*) override
+    drop::HttpReply* getUpdate(const drop::HttpRequest& req) override
     {
-        check(op==GetOperation && !req.hasRawHeader("Authorization") &&
-              req.attribute(QNetworkRequest::CookieLoadControlAttribute)==QNetworkRequest::Manual,
-              "anonymous GET");
-        urls.append(req.url());
-        return new Reply(req,replies.empty() ? Response{500} : replies.takeFirst(),this);
+        check(!req.headers.contains("Authorization") && !req.headers.contains("Cookie"),"anonymous GET");
+        urls.append(req.url);
+        auto reply = new drop::HttpReply(this);
+        const auto result = replies.empty() ? Response{500} : replies.takeFirst();
+        QTimer::singleShot(0,reply,[reply,result] {
+            if (reply->isFinished()) return;
+            reply->status = result.code;
+            if (!result.location.isEmpty()) reply->headers.insert("Location",result.location.toEncoded());
+            if (result.pendingTotal) reply->headers.insert("Content-Length",QByteArray::number(result.pendingTotal));
+            reply->append(result.data);
+            if (!result.pendingTotal) reply->finish(result.error,"test network error");
+        });
+        return reply;
     }
 };
 
@@ -243,7 +208,7 @@ void previewChecks(QSettings& prefs)
     check(issues.size()==2 && issues.first().toMap()["reason"]=="preview" &&
           issues.first().toMap()["detail"]=="v99.1.0" && issues.last().toMap()["reason"]=="notFound",
           "preview-only primary and empty mirror are not network errors");
-    net.replies = {{0,{},{},0,QNetworkReply::HostNotFoundError},{0,{},{},0,QNetworkReply::TimeoutError}};
+    net.replies = {{0,{},{},0,drop::HttpReply::NetworkError},{0,{},{},0,drop::HttpReply::TimeoutError}};
     client.check();
     waitFor(client,"checkFailed");
     const auto errors = client.info()["problems"].toList();
@@ -608,6 +573,26 @@ void linuxLibraries()
         }
     }
 
+    for (const QString alias : {"libssl.so","libcrypto.so"}) {
+        for (const auto& target : {alias+".3",alias+".1.1","./"+alias+".3","../"+alias+".3"}) {
+            QTemporaryDir tmp;
+            const QDir dir(tmp.path());
+            check(tmp.isValid() && dir.mkpath("old/lib") && dir.mkpath("new/lib"),"TLS directories");
+            const QDir from(dir.filePath("new")), to(dir.filePath("old"));
+            write(from.filePath("lib/"+alias+".3"),"tls3");
+            write(from.filePath("lib/"+alias+".1.1"),"tls1");
+            write(from.filePath(alias+".3"),"outside lib");
+            link(from.filePath("lib/"+alias),target);
+            const auto result = drop::replaceFiles(from,to,QDir(dir.filePath("backup")),
+                                                   [](const QDir&) { return true; });
+            if (target==alias+".3")
+                check(result==drop::InstallResult::Installed &&
+                      matches(to.filePath("lib/"+alias),"tls3",target),"install exact TLS alias");
+            else
+                check(result==drop::InstallResult::Restored && !to.exists("lib/"+alias+".3"),
+                      "reject noncanonical TLS links before writing");
+        }
+    }
     for (const bool inPayload : {false,true}) {
         for (const auto& target : {"../other","libriwo.http.so.2.0.0","libriwo.core.so.2.9.9",
                                   "libriwo.core.so.2.3.0","./libriwo.core.so.2.0.0"}) {

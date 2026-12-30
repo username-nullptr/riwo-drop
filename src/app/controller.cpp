@@ -57,6 +57,12 @@ bool supportedLanguage(const QString& code)
 {
     return std::ranges::find(languages,code,&Language::code)!=languages.end();
 }
+QString savedLanguage(const QSettings& prefs)
+{
+    const auto code = prefs.value("ui/language").toString();
+    return code=="system" || supportedLanguage(code) ? code : QStringLiteral("zh_CN");
+}
+
 const QStringList closeActions{"quit","tray"};
 constexpr int maxMinutes = 9999*24*60;
 
@@ -141,6 +147,8 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
         relay.setMaxTransfers(downloads.maxTransfers());
     });
     secure = prefs.value("network/https",false).toBool();
+    options.encryptedOnly = secure;
+    catalog.setNetwork(options);
     allowHttp2 = prefs.value("network/http2",true).toBool();
     const auto proxyConfig = prefs.value("network/proxy").toMap();
     if (!proxyConfig.isEmpty())
@@ -156,9 +164,8 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
     if (!findTheme(themeName)) themeName = "Dark";
     relay.setTheme(webTheme(themeName));
     systemLanguage = matchLanguage(QLocale::system().uiLanguages());
-    locale = prefs.value("ui/language").toString();
+    locale = savedLanguage(prefs);
     renderMarkupFirst = prefs.value("ui/renderByDefault",true).toBool();
-    if (locale!="system" && !supportedLanguage(locale)) locale = "zh_CN";
     refreshCloseAction();
     refreshAutoStart();
     bool validDuration = false;
@@ -217,11 +224,13 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
     const auto address = prefs.value("share/address").toString();
     const auto adapter = prefs.value("share/adapter").toString();
     if (!address.isEmpty()) {
-        if (QHostAddress(address).protocol()!=QAbstractSocket::IPv4Protocol) {
+        asio::error_code error;
+        const auto ip = asio::ip::make_address_v4(address.toStdString(),error);
+        if (error) {
             prefs.remove("share/address");
             prefs.remove("share/adapter");
         } else if (!listen(address,adapter)) {
-            if (QHostAddress(address).isLoopback() && adapter.isEmpty()) {
+            if (ip.is_loopback() && adapter.isEmpty()) {
                 prefs.remove("share/address");
             } else {
                 restoreAddress = address;
@@ -269,7 +278,7 @@ void Controller::load(QQmlApplicationEngine& engine)
     auto preview = new Preview(*this);
     engine.addImageProvider("preview",preview);
     engine.rootContext()->setContextProperty("filePreview",preview);
-    engine.rootContext()->setContextProperty("videoPlayback",new VideoPlayback(&engine));
+    engine.rootContext()->setContextProperty("videoPlayback",new VideoPlayback(*this,&engine));
     auto screenshot = new Screenshot(prefs.value("ui/screenshotShortcut").toString(),
                                      prefs.value("ui/screenshotTools").toMap(),&engine);
     screenshot->setTheme(themeName);
@@ -406,17 +415,27 @@ QVariantList Controller::languageOptions() const
     return result;
 }
 
-void Controller::translate()
+void Controller::installTranslations(QTranslator& qtStrings, QTranslator& appStrings, QString code)
 {
-    QCoreApplication::removeTranslator(&appStrings);
-    QCoreApplication::removeTranslator(&qtStrings);
-    const auto code = effectiveLanguage();
+    if (code.isEmpty()) {
+        QSettings settings(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+        settings.setFallbacksEnabled(false);
+        code = savedLanguage(settings);
+        if (code=="system") code = matchLanguage(QLocale::system().uiLanguages());
+    }
     const auto deployed = QCoreApplication::applicationDirPath()+"/translations";
     if (code!="en" && (qtStrings.load("qt_"+code,deployed) ||
         qtStrings.load("qtbase_"+code,QLibraryInfo::path(QLibraryInfo::TranslationsPath))))
         QCoreApplication::installTranslator(&qtStrings);
     if (code!="zh_CN" && appStrings.load(":/i18n/drop_"+code+".qm"))
         QCoreApplication::installTranslator(&appStrings);
+}
+
+void Controller::translate()
+{
+    QCoreApplication::removeTranslator(&appStrings);
+    QCoreApplication::removeTranslator(&qtStrings);
+    installTranslations(qtStrings,appStrings,effectiveLanguage());
     Q_EMIT languageChanged();
     Q_EMIT historyChanged();
     Q_EMIT tick();
@@ -540,6 +559,9 @@ void Controller::setHttps(bool enabled)
     if (secure==enabled) return;
     secure = enabled;
     persist("network/https",secure);
+    options.encryptedOnly = secure;
+    catalog.setNetwork(options);
+    merge(CatalogChange::Offline);
     Q_EMIT networkChanged();
     restart();
 }
@@ -559,7 +581,7 @@ QVariantMap Controller::session() const
     QString selectedIcon = "Network", statusIcon = "Network";
     const auto selected = bindings(state.address,state.adapterId);
     for (const auto& net : catalog.networks()) {
-        const auto ip = net.address.ip().toString();
+        const auto ip = net.address();
         const auto icon = net.type==nearby::InterfaceType::Cellular ? "Cellular" :
                           net.type==nearby::InterfaceType::Wifi ? "Wifi" :
                           net.type==nearby::InterfaceType::Ethernet ? "Ethernet" : "Network";
@@ -568,7 +590,7 @@ QVariantMap Controller::session() const
         if (addresses.isEmpty()) statusIcon = icon;
         else if (statusIcon!=icon) statusIcon = "Network";
         addresses.append(ip);
-        const auto name = net.adapter.humanReadableName();
+        const auto name = net.name;
         adapters.append(name.isEmpty() ? ip : name+"  ·  "+ip);
     }
     const bool waiting = !restoreAddress.isEmpty();
@@ -696,7 +718,7 @@ Bindings Controller::bindings(const QString& address,const QString& adapterId) c
 {
     Bindings result{{},adapterId,{}};
     for (const auto& net : catalog.networks()) {
-        const auto ip = net.address.ip().toString();
+        const auto ip = net.address();
         if (!result.lan.contains(ip)) result.lan.append(ip);
         if (!adapterId.isEmpty() && net.id!=adapterId) continue;
         if (ip==address || (!adapterId.isEmpty() && result.web.isEmpty())) {
@@ -943,7 +965,7 @@ QVariantList Controller::addresses() const
 {
     QVariantList list;
     for (const auto& net : catalog.networks())
-        list.append(QVariantMap{{"ip",net.address.ip().toString()},{"name",net.adapter.humanReadableName()},
+        list.append(QVariantMap{{"ip",net.address()},{"name",net.name},
                                 {"id",net.id}});
     return list;
 }
@@ -952,13 +974,14 @@ void Controller::merge(CatalogChange change)
 {
     QList<Remote> list;
     for (auto item : std::as_const(state.items)) {
-        if (item.source.isEmpty() || state.link.isEmpty()) continue;
+        if (item.source.isEmpty() || state.link.isEmpty() || (secure && state.fingerprint.isEmpty())) continue;
         item.versioned = true;
         item.source = tr("网页")+" · "+item.source;
         list.append({item,QUrl(state.link),hostId,state.fingerprint,options});
     }
     QJsonArray external;
     for (const auto& remote : catalog.files()) {
+        if (secure && (remote.base.scheme()!="https" || remote.fingerprint.isEmpty())) continue;
         list.append(remote);
         list.last().network = options;
         const auto& file = remote.file;

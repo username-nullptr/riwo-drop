@@ -1,7 +1,9 @@
 #pragma once
 #include <QJsonObject>
-#include <QNetworkInterface>
-#include <QUdpSocket>
+#include <asio/ip/address_v4.hpp>
+#include <QObject>
+#include <memory>
+#include <vector>
 #include <QUrl>
 #include <functional>
 
@@ -11,12 +13,14 @@ constexpr quint16 port = 47529;
 enum class InterfaceType { Unknown, Ethernet, Wifi, Cellular };
 
 struct Network {
-    QNetworkInterface adapter;
-    QNetworkAddressEntry address;
+    asio::ip::address_v4 ip, broadcast;
+    unsigned prefix = 0, index = 0;
+    bool multicast = false;
     InterfaceType type = InterfaceType::Unknown;
-    QString id; // Stable OS interface identifier, independent of the current DHCP lease.
-    bool operator==(const Network& other) const;
-    bool accepts(const QNetworkDatagram&) const;
+    QString id, name;
+    QString address() const { return QString::fromStdString(ip.to_string()); }
+    bool operator==(const Network& other) const = default;
+    bool accepts(asio::ip::address_v4 sender, unsigned interfaceIndex = 0) const;
 };
 QList<Network> networks();
 QString localName();
@@ -30,7 +34,7 @@ struct Config {
 };
 
 struct Device {
-    QHostAddress ip;
+    asio::ip::address_v4 ip;
     quint16 port = 0;
     QString name, id;
     qint64 revision = 0; // Zero means a legacy peer without a revision.
@@ -46,10 +50,11 @@ public:
                const QByteArray& fingerprint = {}, qint64 revision = 1);
     void manifestChanged();
     void stop();
-    quint16 localPort() const { return listener.localPort(); }
+    ~Responder() override;
+    quint16 localPort() const;
 private:
-    QUdpSocket listener, outgoing;
-    Network network;
+    struct Sockets;
+    std::unique_ptr<Sockets> sockets;
     QJsonObject announcement;
     QByteArray reply;
 };
@@ -58,16 +63,14 @@ private:
 class Search final : public QObject {
 public:
     using Found = std::function<void(const Device&)>;
-    Search(const QList<Network>& networks, Found found, quint16 udpPort = port);
+    Search(const QList<Network>& networks, Found found, quint16 udpPort = port, bool encryptedOnly = false);
+    ~Search() override;
     bool query();
     qsizetype channelCount() const { return channels.size(); }
 private:
-    struct Channel {
-        Network network;
-        QUdpSocket* socket;
-    };
-    QList<Channel> channels;
-    QByteArray queryBytes;
+    struct Channel;
+    std::vector<std::unique_ptr<Channel>> channels;
+    bool encryptedOnly;
     quint16 udpPort;
 };
 

@@ -501,8 +501,8 @@
         <translation>ファイルをドロップするか Ctrl+O で選択し、Ctrl+N でメモを作成します。再起動後も共有は復元されます。共有を停止しても元のファイルは残ります。</translation>
     </message>
     <message>
-        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
-        <translation>LAN 共有では同じサブネットから直接閲覧・ダウンロードできます。スマートフォンで QR コードを読み取りウェブ版を開きます。通信は暗号化されないため、信頼できるネットワークでのみ使用してください。</translation>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开网页客户端。可在网络设置中启用加密传输，请仅在可信网络使用。</source>
+        <translation>同じサブネットの端末から共有ファイルを閲覧・ダウンロードできます。スマートフォンで QR コードを読み取るとウェブ版が開きます。ネットワーク設定で暗号化を有効にできます。信頼できるネットワークでのみ使用してください。</translation>
     </message>
     <message>
         <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
@@ -890,16 +890,16 @@
         <translation>プロトコルを切り替えると新しい共有リンクが生成されます</translation>
     </message>
     <message>
-        <source>启用 HTTPS</source>
-        <translation>HTTPS を有効にする</translation>
+        <source>启用加密传输</source>
+        <translation>暗号化通信を有効にする</translation>
     </message>
     <message>
         <source>启用 HTTP/2</source>
         <translation>HTTP/2 を有効にする</translation>
     </message>
     <message>
-        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
-        <translation>自己署名証明書のためブラウザーに警告が表示される場合があります。</translation>
+        <source>加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。</source>
+        <translation>デバイスの検出と転送を暗号化し、暗号化された共有にのみ接続します。自己署名証明書の警告が表示される場合があります。</translation>
     </message>
     <message>
         <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
@@ -1074,11 +1074,11 @@
         <translation>既定に戻す</translation>
     </message>
     <message>
-        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <source>全局生效，选区后可标注、复制或分享。</source>
         <translation>グローバルで有効。範囲選択後に注釈、コピー、共有ができます。</translation>
     </message>
     <message>
-        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <source>应用内生效，选区后可标注、复制或分享。</source>
         <translation>アプリ内で有効。範囲選択後に注釈、コピー、共有ができます。</translation>
     </message>
 </context>
@@ -1183,6 +1183,13 @@
     <message>
         <source>开启后，所有直连局域网的 App 均可下载</source>
         <translation>共有を開始すると、接続中のすべての LAN のアプリからダウンロードできます。</translation>
+    </message>
+</context>
+<context>
+    <name>Startup</name>
+    <message>
+        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Riwo Drop はすでに起動しています。既存のウィンドウに切り替えるか、システムトレイから開いてください。</translation>
     </message>
 </context>
 <context>
@@ -1696,6 +1703,10 @@
         <translation>やり直す</translation>
     </message>
     <message>
+        <source>重新选取</source>
+        <translation>再選択</translation>
+    </message>
+    <message>
         <source>提取文字</source>
         <translation>テキストを抽出</translation>
     </message>
@@ -1704,8 +1715,8 @@
         <translation>画面に固定</translation>
     </message>
     <message>
-        <source>添加至分享</source>
-        <translation>共有に追加</translation>
+        <source>分享</source>
+        <translation>共有</translation>
     </message>
     <message>
         <source>取消</source>

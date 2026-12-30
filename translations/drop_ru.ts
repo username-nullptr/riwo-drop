@@ -501,8 +501,8 @@
         <translation>Перетащите файлы или выберите их через Ctrl+O. Ctrl+N создаёт заметку. После перезапуска доступ восстановится. При закрытии доступа оригинал сохранится.</translation>
     </message>
     <message>
-        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
-        <translation>В режиме локальной сети устройства в подсети могут просматривать и скачивать файлы. Для веб-клиента отсканируйте QR-код. Передача без шифрования. Используйте доверенную сеть.</translation>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开网页客户端。可在网络设置中启用加密传输，请仅在可信网络使用。</source>
+        <translation>Устройства в одной подсети могут просматривать и скачивать общие файлы. Отсканируйте QR-код, чтобы открыть веб-клиент. Включите шифрование в настройках сети и используйте только доверенные сети.</translation>
     </message>
     <message>
         <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
@@ -890,16 +890,16 @@
         <translation>При смене протокола создаётся новая ссылка</translation>
     </message>
     <message>
-        <source>启用 HTTPS</source>
-        <translation>Включить HTTPS</translation>
+        <source>启用加密传输</source>
+        <translation>Включить шифрование</translation>
     </message>
     <message>
         <source>启用 HTTP/2</source>
         <translation>Включить HTTP/2</translation>
     </message>
     <message>
-        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
-        <translation>Браузер может выдать предупреждение о самоподписанном сертификате.</translation>
+        <source>加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。</source>
+        <translation>Поиск устройств и передача файлов шифруются. Доступны только зашифрованные ресурсы. Браузер может предупредить о самоподписанном сертификате.</translation>
     </message>
     <message>
         <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
@@ -1074,11 +1074,11 @@
         <translation>Сбросить</translation>
     </message>
     <message>
-        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <source>全局生效，选区后可标注、复制或分享。</source>
         <translation>Глобально. Выделите область для пометок, копирования или публикации.</translation>
     </message>
     <message>
-        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <source>应用内生效，选区后可标注、复制或分享。</source>
         <translation>В приложении. Выделите область для пометок, копирования или публикации.</translation>
     </message>
 </context>
@@ -1183,6 +1183,13 @@
     <message>
         <source>开启后，所有直连局域网的 App 均可下载</source>
         <translation>Файлы будут доступны приложениям во всех подключённых локальных сетях.</translation>
+    </message>
+</context>
+<context>
+    <name>Startup</name>
+    <message>
+        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Riwo Drop уже запущен. Переключитесь на открытое окно или откройте его из области уведомлений.</translation>
     </message>
 </context>
 <context>
@@ -1696,6 +1703,10 @@
         <translation>Повторить</translation>
     </message>
     <message>
+        <source>重新选取</source>
+        <translation>Выбрать заново</translation>
+    </message>
+    <message>
         <source>提取文字</source>
         <translation>Извлечь текст</translation>
     </message>
@@ -1704,8 +1715,8 @@
         <translation>Закрепить на экране</translation>
     </message>
     <message>
-        <source>添加至分享</source>
-        <translation>В общий доступ</translation>
+        <source>分享</source>
+        <translation>Поделиться</translation>
     </message>
     <message>
         <source>取消</source>

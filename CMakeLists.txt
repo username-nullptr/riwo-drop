@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.23)
-project(RiwoDrop VERSION 0.1.3 LANGUAGES CXX)
+project(RiwoDrop VERSION 0.2.0 LANGUAGES CXX)
 
 set(RIWODROP_GITEE_REPO "jin-xiaoqiang/riwo-drop" CACHE STRING "Primary Gitee release repository (owner/repo)")
 set(RIWODROP_GITHUB_REPO "username-nullptr/riwo-drop" CACHE STRING "Trusted GitHub release mirror (owner/repo), empty disables fallback")
@@ -14,7 +14,7 @@ if(NOT key_length EQUAL 0 AND (NOT key_length EQUAL 64 OR NOT RIWODROP_UPDATE_KE
     message(FATAL_ERROR "RIWODROP_UPDATE_KEY must be the 32-byte Ed25519 public key in hex")
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 Network WebSockets Widgets LinguistTools Multimedia)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 Network Widgets LinguistTools Multimedia)
 
 set(RIWO_SOURCE "" CACHE PATH "Optional Riwo source tree for joint development (empty uses the installed package)")
 if(RIWO_SOURCE)
@@ -40,7 +40,7 @@ else()
     message(STATUS "RiwoDrop: using installed Riwo ${Riwo_VERSION} from ${Riwo_DIR}")
 endif()
 
-find_package(OpenSSL 3 REQUIRED)
+find_package(OpenSSL 3.2 REQUIRED) # RFC 9180 HPKE for encrypted LAN discovery
 add_library(drop STATIC
     src/share/relay.cpp src/share/readertracker.cpp
     src/files/filescan.cpp src/files/filemetadata.cpp
@@ -49,7 +49,7 @@ add_library(drop STATIC
 target_compile_features(drop PUBLIC cxx_std_20)
 target_include_directories(drop PUBLIC src PRIVATE vendor)
 target_compile_definitions(drop PUBLIC QT_NO_KEYWORDS RIWO_OPENSSL_SUPPORT=1)
-target_link_libraries(drop PUBLIC Riwo::websocket Riwo::system Riwo::crypto Qt6::Core Qt6::Gui Qt6::Network OpenSSL::SSL OpenSSL::Crypto)
+target_link_libraries(drop PUBLIC Riwo::websocket Riwo::system Riwo::crypto Qt6::Core Qt6::Gui OpenSSL::SSL OpenSSL::Crypto)
 if(MSVC)
     target_compile_options(drop PUBLIC /utf-8 /permissive- /bigobj)
     target_compile_definitions(drop PUBLIC _WIN32_WINNT=0x0A00 NOMINMAX)
@@ -63,7 +63,8 @@ qt_add_resources(drop "browser_hash" PREFIX "/" FILES vendor/sha256.umd.min.js l
 qt_add_resources(drop "browser_markdown" PREFIX "/" FILES vendor/marked.umd.js licenses/marked.txt)
 add_library(drop_ui STATIC
     src/app/controller.cpp src/app/instance.cpp src/updates/updates.cpp
-    src/network/nearby.cpp src/network/nearbycatalog.cpp
+    src/network/interfaces.cpp src/network/nearby.cpp src/network/nearbycatalog.cpp src/network/httpclient.cpp
+    src/network/pinnedconnector.cpp src/network/platformnetwork.cpp
     src/downloads/downloads.cpp src/downloads/downloadrecord.cpp src/downloads/downloadhistory.cpp
     src/downloads/downloadscheduler.cpp src/downloads/transferengine.cpp
     src/preview/preview.cpp src/preview/previewrender.cpp src/preview/videoplayback.cpp
@@ -124,12 +125,12 @@ qt_add_translations(drop_ui
     SOURCES src/downloads/downloads.h src/downloads/downloads.cpp
         src/app/controller.h src/app/controller.cpp src/network/nearbycatalog.cpp
         src/share/relay.cpp src/files/filescan.cpp src/preview/preview.cpp
-        src/main.cpp src/app/traymenu.cpp src/capture/screenshot.cpp src/capture/captureoverlay.cpp
+        src/main.cpp src/app/instance.cpp src/app/traymenu.cpp src/capture/screenshot.cpp src/capture/captureoverlay.cpp
         ${drop_qml}
     LUPDATE_OPTIONS -source-language zh_CN -locations none -no-obsolete
     RESOURCE_PREFIX "/i18n"
 )
-target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::WebSockets Qt6::Multimedia
+target_link_libraries(drop_ui PUBLIC drop Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Multimedia
     PRIVATE Qt6::Widgets)
 qt_add_executable(RiwoDrop WIN32 src/main.cpp src/app/traymenu.cpp)
 target_link_libraries(RiwoDrop PRIVATE drop_ui Qt6::Widgets Qt6::Multimedia)
@@ -142,7 +143,7 @@ if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 if(WIN32)
     target_link_libraries(RiwoUpdater PRIVATE shell32 ole32)
-    target_link_libraries(drop_ui PRIVATE comctl32 dwmapi iphlpapi ole32)
+    target_link_libraries(drop_ui PRIVATE comctl32 dwmapi iphlpapi ole32 crypt32 windowsapp)
     # All executables link drop and share one runtime directory. Refresh DLLs
     # even when a DLL changes without changing its import library.
     add_custom_target(riwo_runtime
@@ -192,9 +193,9 @@ if(RIWODROP_TESTS)
                      "${CMAKE_CURRENT_SOURCE_DIR}/test/receive_test.mjs")
         endif()
     endif()
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Test WebSockets)
     add_executable(instance_test test/instance_test.cpp)
-    target_link_libraries(instance_test PRIVATE drop_ui Qt6::Test)
+    target_link_libraries(instance_test PRIVATE drop_ui Qt6::Widgets)
     add_test(NAME instance COMMAND instance_test)
     set_tests_properties(instance PROPERTIES TIMEOUT 45)
     add_executable(window_test test/window_test.cpp
@@ -203,7 +204,7 @@ if(RIWODROP_TESTS)
         test/window/capture.cpp test/window/preview.cpp test/window/formats.cpp
         test/window/video.cpp test/window/transfers.cpp)
     target_precompile_headers(window_test PRIVATE test/window/desktop.h)
-    target_link_libraries(window_test PRIVATE drop_ui Qt6::Test Qt6::Widgets Qt6::Multimedia)
+    target_link_libraries(window_test PRIVATE drop_ui Qt6::Test Qt6::WebSockets Qt6::Widgets Qt6::Multimedia)
     add_test(NAME desktop COMMAND window_test -platform offscreen)
     add_test(NAME window_motion COMMAND window_test -platform offscreen --motion)
     add_test(NAME screenshot COMMAND window_test -platform offscreen --screenshot)
@@ -241,17 +242,25 @@ if(RIWODROP_TESTS)
     # Qt's offscreen plugin otherwise measures translated labels as square placeholders.
     if(WIN32 AND IS_DIRECTORY "$ENV{WINDIR}/Fonts")
         file(TO_CMAKE_PATH "$ENV{WINDIR}/Fonts" windows_fonts)
-        set_property(TEST desktop window_motion screenshot ocr about preview preview_modes preview_formats preferences selection themes languages APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${windows_fonts}")
+        set_property(TEST instance desktop window_motion screenshot ocr about preview preview_modes preview_formats
+            preferences selection themes languages download_ui video video_windows menu tray mobile_themes
+            scrolling list_motion APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${windows_fonts}")
     endif()
     add_executable(nearby_test test/nearby_test.cpp)
-    target_link_libraries(nearby_test PRIVATE drop_ui Qt6::Test)
+    target_link_libraries(nearby_test PRIVATE drop_ui Qt6::Test Qt6::WebSockets)
     add_test(NAME nearby COMMAND nearby_test)
+    add_executable(proxy_test test/proxy_test.cpp)
+    target_link_libraries(proxy_test PRIVATE drop_ui Qt6::Test)
+    add_test(NAME proxy COMMAND proxy_test)
+    set_tests_properties(proxy PROPERTIES TIMEOUT 45)
     add_executable(catalog_test test/catalog_test.cpp)
     target_link_libraries(catalog_test PRIVATE drop_ui Qt6::Test)
     add_test(NAME catalog COMMAND catalog_test)
     add_executable(download_test test/download_test.cpp)
-    target_link_libraries(download_test PRIVATE drop_ui Qt6::Test)
+    target_link_libraries(download_test PRIVATE drop_ui Qt6::Test Qt6::WebSockets)
     add_test(NAME download COMMAND download_test)
+    add_test(NAME download_history COMMAND download_test --numbered-copies)
+    set_tests_properties(download_history PROPERTIES TIMEOUT 20)
     add_executable(update_test test/update_test.cpp src/updates/updatefiles.cpp)
     set_target_properties(update_test PROPERTIES AUTOMOC ON)
     target_link_libraries(update_test PRIVATE drop_ui Qt6::Test)

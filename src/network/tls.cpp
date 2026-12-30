@@ -2,8 +2,6 @@
 #include <openssl/pem.h>
 #include <openssl/x509v3.h>
 #include <QFile>
-#include <QSslConfiguration>
-#include <QSslKey>
 #include <QTemporaryDir>
 #include <stdexcept>
 
@@ -15,7 +13,7 @@ void require(bool ok)
 }
 
 template<class Encoder>
-std::filesystem::path pem(const QString& path, Encoder encode, QByteArray* copy = nullptr)
+std::filesystem::path pem(const QString& path, Encoder encode)
 {
     std::unique_ptr<BIO,decltype(&BIO_free)> buffer(BIO_new(BIO_s_mem()),BIO_free);
     require(buffer && encode(buffer.get())==1);
@@ -25,14 +23,12 @@ std::filesystem::path pem(const QString& path, Encoder encode, QByteArray* copy 
     require(count>0 && file.open(QIODevice::NewOnly|QIODevice::WriteOnly,
                                  QFile::ReadOwner|QFile::WriteOwner) &&
             file.write(bytes,count)==count && file.flush());
-    if (copy) *copy = QByteArray(bytes,count);
     return file.filesystemFileName();
 }
 } // namespace
 
 riwo::http::server_tls_context_ptr sessionCertificate(const QString& address, QByteArray& fingerprint,
-                                                      const riwo::http::protocol_policy& protocols,
-                                                      std::shared_ptr<const QSslConfiguration>* receiver)
+                                                      const riwo::http::protocol_policy& protocols)
 {
     // Riwo takes PEM paths. Keep them in a private temporary directory only
     // until the server context has loaded them, never in the settings file.
@@ -58,22 +54,12 @@ riwo::http::server_tls_context_ptr sessionCertificate(const QString& address, QB
     fingerprint = QByteArray(reinterpret_cast<char*>(digest),len).toHex();
     riwo::http::server_tls_config config;
     config.protocols = protocols;
-    QByteArray certificate, privateKey;
     config.certificate_chain_file = pem(temp.filePath("cert.pem"),[&](BIO* bio) {
         return PEM_write_bio_X509(bio,x);
-    },receiver ? &certificate : nullptr);
+    });
     config.private_key_file = pem(temp.filePath("key.pem"),[&](BIO* bio) {
         return PEM_write_bio_PrivateKey(bio,key.get(),nullptr,nullptr,0,nullptr,nullptr);
-    },receiver ? &privateKey : nullptr);
-    if (receiver) {
-        receiver->reset();
-        // A browser can only reuse trust for the receiver's current HTTPS
-        // certificate. Never issue an unrelated certificate for a download.
-        auto ssl = std::make_shared<QSslConfiguration>(QSslConfiguration::defaultConfiguration());
-        ssl->setLocalCertificate(QSslCertificate(certificate));
-        ssl->setPrivateKey(QSslKey(privateKey,QSsl::Ec));
-        if (!ssl->localCertificate().isNull() && !ssl->privateKey().isNull()) *receiver = std::move(ssl);
-    }
+    });
     return std::make_shared<riwo::http::server_tls_context>(std::move(config));
 }
 } // namespace drop

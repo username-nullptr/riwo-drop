@@ -298,6 +298,8 @@ async function readFile(file,request = new AbortController()) {
 }
 
 function readURL(file,mode = '') {
+  if (location.protocol==='https:' && file.url && !file.url.startsWith('https://'))
+    throw Object.assign(Error('已阻止未加密的分享链接'),{permanent:true});
   const url = file.url || base+'/get/'+file.id;
   if (mode==='view') return url+'/view?v='+file.sha256+'&node='+accessNode;
   const query = [];

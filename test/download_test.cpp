@@ -1,6 +1,7 @@
 #include "downloads/downloads.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QSettings>
 #include <QSaveFile>
@@ -10,12 +11,13 @@
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
-#include <QNetworkReply>
+#include "testpeer.h"
 #include <QWebSocket>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <algorithm>
 #include <iostream>
 
 void check(bool ok, const char* why)
@@ -312,13 +314,81 @@ void schedulerReservations(const QString& folder)
           !scheduler.running[first].state->cancelled,"reducing capacity yields the newest job");
 }
 
+void pauseBeforeHeaders(const QString& folder)
+{
+    QTcpServer server;
+    server.setProxy(QNetworkProxy::NoProxy);
+    check(server.listen(QHostAddress::LocalHost),"stalled download server");
+    drop::Item item{"blocked","blocked.bin",QString(64,'a'),9*1024*1024};
+    drop::Remote remote{item,QUrl(QString("http://127.0.0.1:%1").arg(server.serverPort())),"peer"};
+    remote.network.proxy = "direct";
+    drop::Downloads session;
+    session.setAvailable({remote});
+    session.start(remote.key(),QUrl::fromLocalFile(folder));
+    QList<QTcpSocket*> peers;
+    check(QTest::qWaitFor([&] {
+        while (server.hasPendingConnections()) peers.append(server.nextPendingConnection());
+        return peers.size()==4 && std::ranges::all_of(peers,[](QTcpSocket* peer) {
+            return peer->peek(4096).contains("\r\n\r\n");
+        });
+    }),"all four ranges are waiting for response headers");
+    for (auto peer : peers) peer->readAll();
+    session.togglePause(remote.key());
+    check(QTest::qWaitFor([&] {
+        return session.progress()["paused"].toBool() && std::ranges::all_of(peers,[](QTcpSocket* peer) {
+            return peer->state()==QAbstractSocket::UnconnectedState;
+        });
+    },2000),"pause closes all pending ranges before the server replies");
+    session.cancel(remote.key());
+}
+
+static void numberedCopies(const QTemporaryDir& folder, int rounds)
+{
+    drop::DownloadHistory history;
+    drop::Remote sample;
+    sample.file.bytes = 4;
+    sample.file.sha = QCryptographicHash::hash("data",QCryptographicHash::Sha256).toHex();
+    auto save = [&](const QString& name) {
+        QFile file(folder.filePath(name));
+        check(file.open(QIODevice::WriteOnly) && file.write("data")==4,"create numbered copy");
+        file.close();
+        history.add(sample,file.fileName());
+        return file.fileName();
+    };
+    const auto original = save("report.txt");
+    for (int i=0;i<rounds;++i) {
+        const auto first = save("report (1).txt");
+        const auto second = save("report (2).txt");
+        // Let the first registration batch settle. The final copy should
+        // still be pending when Windows reports the three removals.
+        QTest::qWait(410+i%7);
+        const auto third = save("report (3).txt");
+        QTest::qWait(12+i%17);
+        check(history.entries().size()==4,"registered all copies");
+        QElapsedTimer elapsed;
+        elapsed.start();
+        check(QFile::remove(first) && QFile::remove(second) && QFile::remove(third),"remove copies");
+        check(QTest::qWaitFor([&]{ return history.entries().size()==1; },1200) &&
+              history.entries().first().file.path==original && QFile::exists(original),
+              "batch deletion leaves only the original within 1200 ms");
+        std::cout << "history refresh " << elapsed.elapsed() << " ms\n";
+    }
+}
+
 int main(int argc, char** argv)
 try {
     QCoreApplication app(argc,argv);
     QTemporaryDir folder;
     check(folder.isValid(),"temp directory");
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,folder.path());
+    if (app.arguments().value(1)=="--numbered-copies") {
+        const int rounds = app.arguments().value(2,"5").toInt();
+        check(rounds>0,"positive repeat count");
+        numberedCopies(folder,rounds);
+        return 0;
+    }
     schedulerReservations(folder.path());
+    pauseBeforeHeaders(folder.path());
     {
         drop::DownloadRecord record;
         record.file.path = folder.filePath("note.txt");

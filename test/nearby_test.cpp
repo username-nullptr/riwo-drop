@@ -2,13 +2,14 @@
 #include "app/controller.h"
 #include <QFile>
 #include <QNetworkDatagram>
+#include <QUdpSocket>
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include "share/relay.h"
 #include <QCoreApplication>
 #include <QNetworkAccessManager>
-#include <QNetworkReply>
+#include "testpeer.h"
 #include <QNetworkProxy>
 #include <QWebSocket>
 #include <QSslConfiguration>
@@ -22,6 +23,53 @@ namespace net = drop::nearby;
 void check(bool ok, const char* why)
 {
     if (!ok) throw std::runtime_error(why);
+}
+
+// Inspect actual UDP frames. Forward them unchanged except for deliberate
+// corruption, so a plaintext echo or an earlier search cannot pass as HPKE.
+void encryptedDiscovery(const net::Network& loopback)
+{
+    QUdpSocket wire;
+    check(wire.bind(QHostAddress::LocalHost,0),"capture discovery");
+    const QByteArray pin(64,'a');
+    const QString id(24,'b');
+    net::Responder server;
+    check(server.start(loopback,12345,id,0,pin),"encrypted responder");
+    int accepted = 0;
+    net::Search search({loopback},[&](const auto& d) {
+        check(d.fingerprint==pin && d.id==id && d.endpoint().scheme()=="https","encrypted endpoint");
+        ++accepted;
+    },wire.localPort(),true);
+    auto receive = [&] {
+        check(QTest::qWaitFor([&] { return wire.hasPendingDatagrams(); }),"captured packet");
+        return wire.receiveDatagram();
+    };
+    check(search.query(),"encrypted probe");
+    const auto query = receive();
+    check(query.data().size()==36 && !query.data().contains("RiwoDrop/2") && !wire.hasPendingDatagrams(),
+          "only a version and ephemeral public key");
+    wire.writeDatagram("RiwoDrop/2 "+QByteArray(16,'x'),QHostAddress::LocalHost,server.localPort());
+    QTest::qWait(80);
+    check(!wire.hasPendingDatagrams(),"encrypted service ignores plaintext discovery");
+    wire.writeDatagram(query.data(),QHostAddress::LocalHost,server.localPort());
+    const auto reply = receive().data();
+    check(!reply.contains(pin) && !reply.contains(id.toLatin1()) && !reply.contains("\"port\""),
+          "no cleartext identity, port or pin");
+    auto send = [&](const QByteArray& packet) {
+        wire.writeDatagram(packet,query.senderAddress(),query.senderPort());
+    };
+    auto damaged = reply;
+    damaged.back() ^= 1;
+    send(damaged);
+    send(query.data()+QJsonDocument(QJsonObject{{"id",id},{"port",12345}}).toJson());
+    QTest::qWait(80);
+    check(!accepted,"reject corrupted or plaintext discovery");
+    send(reply);
+    check(QTest::qWaitFor([&] { return accepted==1; }),"valid sealed announcement");
+    check(search.query() && receive().data()!=query.data(),"rotate recipient key");
+    send(reply);
+    QTest::qWait(80);
+    check(accepted==1,"ignore previous round");
 }
 
 // Two isolated /24 subnets with real UDP discovery and HTTP downloads on loopback.
@@ -47,14 +95,14 @@ void aggregate(const net::Network& loopback)
     wait([&]{ return !a.items.empty() && !b.items.empty(); },"LAN fixtures");
     net::Network lan = loopback;
     lan.id = "ethernet";
-    lan.address.setPrefixLength(24);
+    lan.prefix = 24;
     auto wifi = lan;
     wifi.id = "wifi";
-    wifi.address.setIp(QHostAddress("127.0.1.1"));
+    wifi.ip = asio::ip::make_address_v4("127.0.1.1");
     QList adapters{lan,wifi};
     QUdpSocket queryA, queryB, left, right;
-    check(queryA.bind(lan.address.ip(),0,QUdpSocket::DontShareAddress) &&
-          queryB.bind(wifi.address.ip(),queryA.localPort(),QUdpSocket::DontShareAddress) &&
+    check(queryA.bind(QHostAddress(lan.ip.to_uint()),0,QUdpSocket::DontShareAddress) &&
+          queryB.bind(QHostAddress(wifi.ip.to_uint()),queryA.localPort(),QUdpSocket::DontShareAddress) &&
           left.bind(QHostAddress(a.address),0) && right.bind(QHostAddress(b.address),0),"UDP segments");
     auto forward = [&](QUdpSocket& query,QUdpSocket& peer,const drop::State& state) {
         QObject::connect(&query,&QUdpSocket::readyRead,&owner,[&] {
@@ -75,7 +123,7 @@ void aggregate(const net::Network& loopback)
     check(client.session()["link"].toString().isEmpty(),"receive without publishing a session");
     adapters.removeLast();
     wait([&]{ return client.downloads.files().size()==1; },"remove second subnet");
-    client.start(lan.address.ip().toString(),lan.id);
+    client.start(lan.address(),lan.id);
     wait([&]{ return !client.session()["link"].toString().isEmpty(); },"start on Ethernet only");
     const auto link = client.session()["link"].toUrl();
     adapters.append(wifi);
@@ -132,13 +180,13 @@ void revisions(net::Network loopback)
 {
     QTemporaryDir dir;
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,dir.path());
-    loopback.address.setIp(QHostAddress("127.0.0.2"));
+    loopback.ip = asio::ip::make_address_v4("127.0.0.2");
     QUdpSocket reserve;
-    check(reserve.bind(loopback.address.ip(),0),"reserve discovery port");
+    check(reserve.bind(QHostAddress(loopback.ip.to_uint()),0),"reserve discovery port");
     const auto port = reserve.localPort();
     reserve.close();
     drop::Controller sender({[loopback]{ return QList{loopback}; },port});
-    sender.start(loopback.address.ip().toString());
+    sender.start(loopback.address());
     check(QTest::qWaitFor([&]{ return sender.session()["discoverable"].toBool(); }),"start LAN sharing");
     std::optional<net::Device> found;
     net::Search search({loopback},[&](const auto& device) { found = device; },port);
@@ -170,19 +218,19 @@ void publishAcrossNetworks(net::Network lan, bool https)
     QTemporaryDir dir;
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,dir.path());
     lan.id = "ethernet";
-    lan.address.setPrefixLength(24);
+    lan.prefix = 24;
     auto wifi = lan;
     wifi.id = "wifi";
-    wifi.address.setIp(QHostAddress("127.0.1.1"));
+    wifi.ip = asio::ip::make_address_v4("127.0.1.1");
     QList adapters{lan};
     QUdpSocket reserve;
-    check(reserve.bind(lan.address.ip(),0),"reserve discovery port");
+    check(reserve.bind(QHostAddress(lan.ip.to_uint()),0),"reserve discovery port");
     const auto port = reserve.localPort();
     reserve.close();
     drop::Controller sender({[&]{ return adapters; },port,100});
     sender.setHttps(https);
     sender.note("on both networks");
-    sender.start(lan.address.ip().toString(),lan.id);
+    sender.start(lan.address(),lan.id);
     auto waitFor = [&](int count) {
         check(QTest::qWaitFor([&]{ return sender.session()["appCount"].toInt()==count &&
                                           sender.shared().size()==1; }),"active discovery interfaces");
@@ -193,7 +241,7 @@ void publishAcrossNetworks(net::Network lan, bool https)
         std::optional<net::Device> result;
         net::Search search({net},[&](const auto& device) { result = device; },port);
         check(search.query() && QTest::qWaitFor([&]{ return result.has_value(); }),"discover selected segment");
-        check(result->ip==net.address.ip() && result->fingerprint.isEmpty()!=https,"per-network endpoint");
+        check(result->ip==net.ip && result->fingerprint.isEmpty()!=https,"per-network endpoint");
         return *result;
     };
     const auto a = discover(lan);
@@ -225,14 +273,14 @@ void publishAcrossNetworks(net::Network lan, bool https)
     read(a);
     read(b);
     auto otherWeb = web;
-    otherWeb.setHost(wifi.address.ip().toString());
+    otherWeb.setHost(wifi.address());
     QNetworkAccessManager browser;
     browser.setProxy(QNetworkProxy::NoProxy);
     auto unavailable = browser.get(QNetworkRequest(otherWeb));
     drop::verifyPeer(unavailable,sender.session()["fingerprint"].toByteArray());
     check(QTest::qWaitFor([&]{ return unavailable->isFinished(); }) && unavailable->error(),
           "web link cannot be opened on another interface");
-    sender.start(wifi.address.ip().toString(),wifi.id);
+    sender.start(wifi.address(),wifi.id);
     check(QTest::qWaitFor([&]{ return sender.session()["link"].toUrl().host()=="127.0.1.1"; }) &&
           discover(lan).endpoint()==a.endpoint() && discover(wifi).endpoint()==b.endpoint(),
           "changing the web network preserves both App endpoints");
@@ -250,7 +298,7 @@ void publishAcrossNetworks(net::Network lan, bool https)
     for (const auto& peer : {a,reconnected}) {
         QTcpSocket socket;
         socket.setProxy(QNetworkProxy::NoProxy);
-        socket.connectToHost(peer.ip,peer.port);
+        socket.connectToHost(QHostAddress(peer.ip.to_uint()),peer.port);
         check(!socket.waitForConnected(200),"stop closes all App ports");
     }
 }
@@ -264,7 +312,7 @@ void hotplug(net::Network nic)
     settings.setValue("network/https",true);
     settings.sync();
     nic.id = "usb";
-    nic.address.setIp(QHostAddress("127.0.0.2"));
+    nic.ip = asio::ip::make_address_v4("127.0.0.2");
     QList adapters{nic};
     net::Config config{[&]{ return adapters; },0,100};
     {
@@ -275,7 +323,7 @@ void hotplug(net::Network nic)
         check(QTest::qWaitFor([&]{ return client.session()["discoverable"].toBool(); }),"start on USB");
         const auto first = client.session()["link"].toUrl();
         const auto originalFingerprint = client.session()["fingerprint"];
-        adapters[0].address.setIp(QHostAddress("127.0.0.5"));
+        adapters[0].ip = asio::ip::make_address_v4("127.0.0.5");
         check(QTest::qWaitFor([&]{ return client.session()["link"].toUrl().host()=="127.0.0.5"; }),"new lease");
         const auto moved = client.session()["link"].toUrl();
         const auto fingerprint = client.session()["fingerprint"].toByteArray();
@@ -323,8 +371,9 @@ try {
         check(QTest::qWaitFor(condition,5000),why);
     };
     net::Network loopback;
-    loopback.address.setIp(QHostAddress::LocalHost);
-    loopback.address.setPrefixLength(8);
+    loopback.ip = asio::ip::address_v4::loopback();
+    loopback.prefix = 8;
+    encryptedDiscovery(loopback);
     net::Responder responder;
     auto start = [&](std::chrono::seconds life) {
         const auto old = state.link;
@@ -337,7 +386,7 @@ try {
     net::Search search({loopback},[&](const auto& device) { found = device; },responder.localPort());
     check(search.query(),"discovery packet sent");
     wait([&] { return found.has_value(); },"discovery reply");
-    check(found->ip==QHostAddress::LocalHost && found->port==state.lan.value(state.address).port &&
+    check(found->ip==asio::ip::address_v4::loopback() && found->port==state.lan.value(state.address).port &&
           found->id==state.discoveryId && !state.link.contains(found->id),"public device record");
 
     sender.note("Riwo Drop");
@@ -399,10 +448,27 @@ try {
     check(state.fingerprint.size()==64 && appEndpoint.fingerprint.size()==64 &&
           responder.start(loopback,appEndpoint.port,state.discoveryId,0,appEndpoint.fingerprint),"HTTPS discovery");
     std::optional<net::Device> secure;
-    net::Search encrypted({loopback},[&](const auto& device) { secure = device; },responder.localPort());
+    net::Search encrypted({loopback},[&](const auto& device) { secure = device; },responder.localPort(),true);
     check(encrypted.query(),"HTTPS query");
     wait([&] { return secure.has_value(); },"HTTPS reply");
     check(secure->endpoint().scheme()=="https" && secure->fingerprint==appEndpoint.fingerprint,"TLS fingerprint");
+    drop::NetworkOptions options;
+    options.encryptedOnly = true;
+    options.proxy = "direct";
+    drop::HttpClient pinned(options);
+    auto fetch = [&](QUrl url,QByteArray digest,bool expected) {
+        auto reply = pinned.get({url,2500},digest);
+        wait([&]{ return reply->isFinished(); },"Riwo pinned request");
+        check((reply->error==drop::HttpReply::NoError && reply->readAll().contains("files"))==expected,
+              "HTTPS requires the advertised certificate");
+        reply->deleteLater();
+    };
+    auto address = QUrl(secure->endpoint().toString()+"/files");
+    fetch(address,appEndpoint.fingerprint,true);
+    fetch(address,QByteArray(64,'0'),false);
+    fetch(address,{},false);
+    address.setScheme("http");
+    fetch(address,{},false);
     QNetworkAccessManager tlsClient;
     tlsClient.setProxy(QNetworkProxy::NoProxy);
     auto manifest = tlsClient.get(QNetworkRequest(QUrl(secure->endpoint().toString()+"/files")));

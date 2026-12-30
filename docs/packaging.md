@@ -39,18 +39,14 @@ CPack 默认在 `build/packages/` 生成程序包和同名 `.sha256` 文件。�
 
 Windows 的 `dist/` 是展开后可直接运行的目录。需要本地副本时，把本次 ZIP 内 `RiwoDrop-Windows-x64/` 的全部内容复制到空的 `dist/`。将 `dist/` 整体压缩得到的 `dist.zip` 可用于手动解压。自动更新使用 CPack 生成的 `RiwoDrop-Windows-x64.zip`，旧客户端会按同名顶层目录提取。只改 ZIP 文件名无法改变内部路径。
 
-Linux x86-64 发布包以 Ubuntu 24.04 为兼容目标。建议在该系统中用 GCC 13 编译 Riwo、应用和替换的 WebP 插件，使用同一套 Qt。打包时运行以下命令，检查主程序、更新助手及包内动态库对 glibc 和 libstdc++ 的符号版本要求。检查依赖 `readelf`，超过 `GLIBC_2.39` 或 `GLIBCXX_3.4.33` 时停止封包。仍需在目标系统检查 DEB 的 Depends 字段并解压实测。
-
-```sh
-cpack --config build/CPackConfig.cmake -C Release -D CPACK_RIWODROP_UBUNTU_2404=ON
-```
+Linux x86-64 发布包默认启用 `RIWODROP_UBUNTU_1804`。按[Ubuntu 18.04 构建流程](linux-1804.md)准备 Qt 和依赖，再运行上面的命令。CPack 用 GNU `objdump` 检查主程序、更新助手、OCR、插件及私有库。需要高于 glibc 2.27 的符号，或包内 GCC 运行库缺少所需符号版本时，封包会失败。检查通过后仍需在目标系统安装和运行。
 
 要检查安装布局，可运行 `cmake --install build --config Release --prefix build/stage`，选择空目录作为前缀。该命令只安装文件。CPack 使用自己的暂存目录。
 
 ## 安装目录与依赖
 
 - **Windows** 将主程序、更新助手、Riwo、Qt、MSVC 运行库、OpenSSL 3、nghttp2 和 `qt.conf` 放在同一目录。保留插件、QML、翻译和许可子目录。遇到 `Missing runtime dependency` 时，检查 `DROP_SSL_DLL`、`DROP_CRYPTO_DLL` 和 `DROP_NGHTTP2_DLL` 是否指向对应架构的 DLL。
-- **Linux** 的入口为 `bin/RiwoDrop -> ../lib/riwodrop/RiwoDrop`。TGZ 使用解压目录，DEB 使用 `/usr` 作为前缀。程序通过 `$ORIGIN/lib` 加载 Riwo 和 Qt，通过 `qt.conf` 定位插件。保留归档中的相对符号链接。系统仍需提供兼容的 glibc、libstdc++、OpenSSL、nghttp2、图形和音频依赖。建议在计划支持的最旧系统上构建并复测。
+- **Linux** 的入口为 `bin/RiwoDrop -> ../lib/riwodrop/RiwoDrop`。TGZ 使用解压目录，DEB 使用 `/usr` 作为前缀。程序通过 `$ORIGIN/lib` 加载 Riwo、Qt 和私有依赖，通过 `qt.conf` 定位插件。保留 Riwo 和 OpenSSL 的相对符号链接。系统提供 glibc、证书、图形和音频依赖。
 
 ### 离线 OCR
 
@@ -83,7 +79,7 @@ Windows 和 Linux 原生构建在每次封包前运行 [CheckRuntime.cmake](../c
 | 2 | 主界面未加载，检查 QML 导入、Quick Basic、Layouts 和 Dialogs |
 | 3 | `VideoPreview.qml` 未就绪，检查 Qt Multimedia 的 QML 模块 |
 | 4 | 播放器不可用，检查多媒体插件和依赖 |
-| 5 | TLS 不可用，检查 TLS 插件和运行库 |
+| 5 | 无法创建 TLS 客户端上下文，检查 OpenSSL 运行库 |
 | 6 | 无法加载 Qt 中文翻译，检查 `translations/qt_zh_CN.qm` 和 `qt.conf` |
 | 7 | 图片或 PDF 解码不可用，检查 `qwebp`、`qtiff`、`qpdf` 和 Qt PDF |
 | 8 | 指定目录内的网页资源缺失或与内嵌版本不同，请核对源码目录并重新编译、打包 |

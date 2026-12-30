@@ -501,8 +501,8 @@
         <translation>Drop files or press Ctrl+O to choose them. Press Ctrl+N for a note. Local shares return on restart. Stopping a share keeps the original.</translation>
     </message>
     <message>
-        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
-        <translation>LAN sharing lets devices on your subnet view and download files directly. Scan the QR code for the web client. Transfers are unencrypted. Use a trusted network.</translation>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开网页客户端。可在网络设置中启用加密传输，请仅在可信网络使用。</source>
+        <translation>Devices on your subnet can view and download shared files. Scan the QR code for the web client. Enable encryption in Network settings and use only trusted networks.</translation>
     </message>
     <message>
         <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
@@ -890,16 +890,16 @@
         <translation>Changing protocols creates a new share link</translation>
     </message>
     <message>
-        <source>启用 HTTPS</source>
-        <translation>Enable HTTPS</translation>
+        <source>启用加密传输</source>
+        <translation>Enable encrypted transfers</translation>
     </message>
     <message>
         <source>启用 HTTP/2</source>
         <translation>Enable HTTP/2</translation>
     </message>
     <message>
-        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
-        <translation>Browsers may warn about the self-signed certificate.</translation>
+        <source>加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。</source>
+        <translation>Encrypt discovery and transfers. Only encrypted shares are available. Browsers may warn about the self-signed certificate.</translation>
     </message>
     <message>
         <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
@@ -1074,11 +1074,11 @@
         <translation>Reset</translation>
     </message>
     <message>
-        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <source>全局生效，选区后可标注、复制或分享。</source>
         <translation>Global shortcut. Select an area to annotate, copy or share.</translation>
     </message>
     <message>
-        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <source>应用内生效，选区后可标注、复制或分享。</source>
         <translation>In-app shortcut. Select an area to annotate, copy or share.</translation>
     </message>
 </context>
@@ -1183,6 +1183,13 @@
     <message>
         <source>开启后，所有直连局域网的 App 均可下载</source>
         <translation>Once sharing is on, apps on all connected LANs can download files.</translation>
+    </message>
+</context>
+<context>
+    <name>Startup</name>
+    <message>
+        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Riwo Drop is already running. Switch to the existing window or open it from the system tray.</translation>
     </message>
 </context>
 <context>
@@ -1696,6 +1703,10 @@
         <translation>Redo</translation>
     </message>
     <message>
+        <source>重新选取</source>
+        <translation>Reselect</translation>
+    </message>
+    <message>
         <source>提取文字</source>
         <translation>Extract text</translation>
     </message>
@@ -1704,8 +1715,8 @@
         <translation>Pin to screen</translation>
     </message>
     <message>
-        <source>添加至分享</source>
-        <translation>Add to shares</translation>
+        <source>分享</source>
+        <translation>Share</translation>
     </message>
     <message>
         <source>取消</source>

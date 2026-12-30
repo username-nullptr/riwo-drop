@@ -502,8 +502,8 @@
         <translation>拖入檔案或按 Ctrl+O 選擇檔案，按 Ctrl+N 新增文字便箋。重啟後會恢復本機分享，取消分享會保留原始檔案。</translation>
     </message>
     <message>
-        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
-        <translation>開啟區域網路分享後，同網段裝置可直接查看和下載。手機掃碼開啟獨立網頁用戶端。傳輸未加密，請僅在可信網路使用。</translation>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开网页客户端。可在网络设置中启用加密传输，请仅在可信网络使用。</source>
+        <translation>開啟區域網路分享後，同網段裝置可直接查看和下載。手機掃碼開啟網頁用戶端。可在網路設定中啟用加密傳輸，請僅在可信網路使用。</translation>
     </message>
     <message>
         <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
@@ -891,16 +891,16 @@
         <translation>切換通訊協定會產生新的分享連結</translation>
     </message>
     <message>
-        <source>启用 HTTPS</source>
-        <translation>啟用 HTTPS</translation>
+        <source>启用加密传输</source>
+        <translation>啟用加密傳輸</translation>
     </message>
     <message>
         <source>启用 HTTP/2</source>
         <translation>啟用 HTTP/2</translation>
     </message>
     <message>
-        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
-        <translation>使用自我簽署憑證，瀏覽器可能提示憑證不受信任。</translation>
+        <source>加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。</source>
+        <translation>加密裝置探索與檔案傳輸，僅連線至加密分享。瀏覽器可能提示自我簽署憑證不受信任。</translation>
     </message>
     <message>
         <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
@@ -1075,12 +1075,12 @@
         <translation>還原預設值</translation>
     </message>
     <message>
-        <source>全局生效，选区后可标注、复制或添加至分享。</source>
-        <translation>全域生效，選取範圍後可標註、複製或加入分享。</translation>
+        <source>全局生效，选区后可标注、复制或分享。</source>
+        <translation>全域生效，選取範圍後可標註、複製或分享。</translation>
     </message>
     <message>
-        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
-        <translation>應用程式內生效，選取範圍後可標註、複製或加入分享。</translation>
+        <source>应用内生效，选区后可标注、复制或分享。</source>
+        <translation>應用程式內生效，選取範圍後可標註、複製或分享。</translation>
     </message>
 </context>
 <context>
@@ -1184,6 +1184,13 @@
     <message>
         <source>开启后，所有直连局域网的 App 均可下载</source>
         <translation>開啟後，所有直連區域網路的 App 均可下載</translation>
+    </message>
+</context>
+<context>
+    <name>Startup</name>
+    <message>
+        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Riwo Drop 已在執行中。請切換至現有視窗，或從系統匣開啟。</translation>
     </message>
 </context>
 <context>
@@ -1697,6 +1704,10 @@
         <translation>重做</translation>
     </message>
     <message>
+        <source>重新选取</source>
+        <translation>重新選取</translation>
+    </message>
+    <message>
         <source>提取文字</source>
         <translation>擷取文字</translation>
     </message>
@@ -1705,8 +1716,8 @@
         <translation>釘選在螢幕上</translation>
     </message>
     <message>
-        <source>添加至分享</source>
-        <translation>加入分享</translation>
+        <source>分享</source>
+        <translation>分享</translation>
     </message>
     <message>
         <source>取消</source>

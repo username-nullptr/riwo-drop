@@ -289,8 +289,8 @@ Rectangle {
                 objectName: "httpsSwitch"
                 Layout.fillWidth: true
                 onVisualFocusChanged: if (visualFocus) scroll.reveal(httpsOption)
-                text: qsTr("启用 HTTPS")
-                description: qsTr("使用自签名证书，浏览器可能提示证书不受信任。")
+                text: qsTr("启用加密传输")
+                description: qsTr("加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。")
                 checked: bridge.https
                 onClicked: bridge.https = !bridge.https
             }
@@ -520,8 +520,8 @@ Rectangle {
                                 text: shortcutButton.recording || shortcutButton.error==="invalid"
                                       ? qsTr("按 Ctrl 或 Alt 加字母、数字或 F1–F12，可加 Shift。Esc 取消。")
                                       : conflict ? qsTr("快捷键已被占用，请换一个组合。")
-                                      : screenshot.global ? qsTr("全局生效，选区后可标注、复制或添加至分享。")
-                                                          : qsTr("应用内生效，选区后可标注、复制或添加至分享。")
+                                      : screenshot.global ? qsTr("全局生效，选区后可标注、复制或分享。")
+                                                          : qsTr("应用内生效，选区后可标注、复制或分享。")
                             }
                         }
                         AppButton {

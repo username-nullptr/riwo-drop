@@ -5,9 +5,6 @@
 #include <memory>
 #include <mutex>
 
-class QNetworkAccessManager;
-class QNetworkReply;
-
 namespace drop {
 inline constexpr int defaultTransfers = 3;
 // File I/O can overlap. Keep the previous eight slots on small machines,
@@ -37,8 +34,7 @@ struct NetworkOptions {
     QString host;
     int port = 8080;
     std::shared_ptr<Bandwidth> download;
+    bool encryptedOnly = false;
     bool operator==(const NetworkOptions&) const = default;
 };
-void configureProxy(QNetworkAccessManager&, const NetworkOptions&);
-void verifyPeer(QNetworkReply*, const QByteArray& fingerprint);
 } // namespace drop

@@ -11,9 +11,8 @@
 #include <QPointer>
 #include <memory>
 
-class QNetworkAccessManager;
-
 namespace drop {
+class HttpClient;
 class Controller;
 class PreviewRenderer;
 struct PreviewStream;
@@ -77,9 +76,10 @@ private:
     void read(const QString& key, const QString& savedPath, Action action);
     void copyImage(const QImage& picture);
     Controller& controller;
+    bool plaintext = false;
     QThread* active = nullptr;
     QThread* copying = nullptr;
-    std::unique_ptr<QNetworkAccessManager> viewConnection;
+    std::unique_ptr<HttpClient> viewConnection;
     std::unique_ptr<PreviewStream> stream;
     void loadSection(int index);
     void displaySection(int index);

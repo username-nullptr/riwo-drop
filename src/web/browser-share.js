@@ -267,7 +267,8 @@ function browserDownload(file,signal,meter) {
   }
   signal.addEventListener('abort',close,{once:true});
   async function connectPeer() {
-    if (!window.RTCPeerConnection || signal.aborted) return false;
+    if (!window.RTCPeerConnection || signal.aborted ||
+        (location.protocol==='https:' && file.url && !file.url.startsWith('https://'))) return false;
     pc = new RTCPeerConnection({iceServers:[]});
     channel = pc.createDataChannel('riwo-file');
     channel.binaryType = 'arraybuffer';

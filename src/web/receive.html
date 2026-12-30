@@ -1014,7 +1014,7 @@ function unshare(f,refreshAfter = true) {
 async function removeShare(f,refreshAfter) {
   const ownerHost = host;
   try {
-    const res = await fetch(base+'/remove/'+f.id,{method:'POST',headers});
+    const res = await fetch(base+'/remove/'+f.id,{method:'POST',redirect:'error',headers});
     if (!res.ok) throw Error();
     for (const row of shares.values()) {
       if (row.host!==ownerHost || row.id!==f.id) continue;
@@ -1029,6 +1029,7 @@ async function removeShare(f,refreshAfter) {
 }
 
 function updateFiles(next,removed = [],expired = false) {
+  if (location.protocol==='https:') next = next.filter(file => !file.url || file.url.startsWith('https://'));
   const previous = files;
   files = next;
   function difference(file) {
@@ -1080,7 +1081,7 @@ async function readManifest(request) {
   const previousReaders = {...readerRows};
   let delay = 5000;
   try {
-    const res = await fetch(base+'/files',{cache:'no-store',signal:request.signal,headers});
+    const res = await fetch(base+'/files',{cache:'no-store',redirect:'error',signal:request.signal,headers});
     if (res.status===404 || res.status===410) delay = 0;
     if (!res.ok) throw Error();
     const data = await res.json();

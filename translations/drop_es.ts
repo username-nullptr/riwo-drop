@@ -502,8 +502,8 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Arrastra archivos o usa Ctrl+O para elegirlos y Ctrl+N para crear una nota. Los archivos locales se vuelven a compartir al reiniciar. Al dejar de compartirlos se conservan los originales.</translation>
     </message>
     <message>
-        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
-        <translation>Al compartir en la red local, los dispositivos de la misma subred podrán ver y descargar archivos. Escanea el código QR para abrir el cliente web en el móvil. Usa solo redes de confianza, ya que la transferencia no está cifrada.</translation>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开网页客户端。可在网络设置中启用加密传输，请仅在可信网络使用。</source>
+        <translation>Los dispositivos de la subred pueden ver y descargar archivos compartidos. Escanea el código QR para abrir el cliente web. Activa el cifrado en los ajustes de red y usa solo redes de confianza.</translation>
     </message>
     <message>
         <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
@@ -891,16 +891,16 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Al cambiar de protocolo se creará otro enlace</translation>
     </message>
     <message>
-        <source>启用 HTTPS</source>
-        <translation>Activar HTTPS</translation>
+        <source>启用加密传输</source>
+        <translation>Activar transferencias cifradas</translation>
     </message>
     <message>
         <source>启用 HTTP/2</source>
         <translation>Activar HTTP/2</translation>
     </message>
     <message>
-        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
-        <translation>Se usa un certificado autofirmado. El navegador podría mostrar un aviso de confianza.</translation>
+        <source>加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。</source>
+        <translation>Cifra la detección y las transferencias. Solo se admiten recursos cifrados. El navegador podría avisar sobre el certificado autofirmado.</translation>
     </message>
     <message>
         <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
@@ -1075,11 +1075,11 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Restablecer</translation>
     </message>
     <message>
-        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <source>全局生效，选区后可标注、复制或分享。</source>
         <translation>Atajo global. Selecciona un área para anotar, copiar o compartir.</translation>
     </message>
     <message>
-        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <source>应用内生效，选区后可标注、复制或分享。</source>
         <translation>Atajo de la aplicación. Selecciona un área para anotar, copiar o compartir.</translation>
     </message>
 </context>
@@ -1184,6 +1184,13 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
     <message>
         <source>开启后，所有直连局域网的 App 均可下载</source>
         <translation>Al compartir, las apps de todas las redes locales conectadas podrán descargar archivos.</translation>
+    </message>
+</context>
+<context>
+    <name>Startup</name>
+    <message>
+        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Riwo Drop ya está en ejecución. Cambia a la ventana existente o ábrela desde la bandeja del sistema.</translation>
     </message>
 </context>
 <context>
@@ -1697,6 +1704,10 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Rehacer</translation>
     </message>
     <message>
+        <source>重新选取</source>
+        <translation>Volver a seleccionar</translation>
+    </message>
+    <message>
         <source>提取文字</source>
         <translation>Extraer texto</translation>
     </message>
@@ -1705,8 +1716,8 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
         <translation>Fijar en pantalla</translation>
     </message>
     <message>
-        <source>添加至分享</source>
-        <translation>Añadir para compartir</translation>
+        <source>分享</source>
+        <translation>Compartir</translation>
     </message>
     <message>
         <source>取消</source>

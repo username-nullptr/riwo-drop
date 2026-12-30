@@ -2,11 +2,11 @@
 
 在局域网内收发文件和文字便签。电脑之间可以自动发现分享，手机扫码就能用浏览器收发。接收方可以先看内容，再决定是否下载。
 
-[下载 Windows 或 Linux 版](https://gitee.com/jin-xiaoqiang/riwo-drop/releases) · [GitHub 发行页](https://github.com/username-nullptr/riwo-drop/releases) · [安装说明](docs/usage.md#安装) · [源码版本 0.1.3](CMakeLists.txt)
+[下载 Windows 或 Linux 版](https://gitee.com/jin-xiaoqiang/riwo-drop/releases) · [GitHub 发行页](https://github.com/username-nullptr/riwo-drop/releases) · [安装说明](docs/usage.md#安装) · [源码版本 0.2.0](CMakeLists.txt)
 
 ## 第一次传文件
 
-**先确认电脑连接的所有直连局域网都可信。** 开启分享后，这些网络里的其他 Riwo Drop 桌面端无需配对就能查看和下载文件。选择网页地址只决定手机从哪里访问。默认使用明文 HTTP。
+**先确认电脑连接的所有直连局域网都可信。** 开启分享后，这些网络里的其他 Riwo Drop 桌面端无需配对就能查看和下载文件。选择网页地址只决定手机从哪里访问。默认使用明文 HTTP。在「首选项 → 网络」中打开「启用加密传输」，可加密设备发现、文件传输和实时消息。
 
 1. 在电脑上拖入文件，或按 `Ctrl+N` 写一条便签。
 2. 点击「开始分享」。若提示选择网页地址，选手机能访问的 IPv4 地址。

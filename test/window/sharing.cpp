@@ -11,8 +11,8 @@ void exercise()
     first.type = drop::nearby::InterfaceType::Ethernet;
     second.type = drop::nearby::InterfaceType::Wifi;
     mobile.type = drop::nearby::InterfaceType::Cellular;
-    second.address.setIp(QHostAddress("127.0.0.3"));
-    mobile.address.setIp(QHostAddress("127.0.0.4"));
+    second.ip = asio::ip::make_address_v4("127.0.0.3");
+    mobile.ip = asio::ip::make_address_v4("127.0.0.4");
     QList adapters{first,second,mobile};
     config.interfaces = [&adapters] { return adapters; };
     config.discoveryIntervalMs = 200;
@@ -238,7 +238,7 @@ void exercise()
     adapters = {second,first,mobile};
     check(QTest::qWaitFor([&]{ return ui.link()==beforeUnplug; }) && ui.item("copyLink")->isEnabled(),
           "same interface restored in a different order");
-    adapters[1].address.setIp(QHostAddress("127.0.0.5"));
+    adapters[1].ip = asio::ip::make_address_v4("127.0.0.5");
     check(QTest::qWaitFor([&]{
         return QUrl(ui.link()).host()=="127.0.0.5" &&
                picture->property("source").toUrl().path(QUrl::FullyDecoded)=="/qr/"+ui.link();

@@ -14,6 +14,8 @@
 #include <QSaveFile>
 #include <QScreen>
 #include <QStandardPaths>
+#include <QStyleHints>
+#include <QSyntaxHighlighter>
 #include <QTextBlock>
 #include <QTextLayout>
 #include <QThread>
@@ -130,20 +132,54 @@ private:
     QImage image;
 };
 
-// Selection-format outlines get clipped to each text run by QTextLayout.
-// Use the shaped glyphs (including fallback fonts) to paint underneath the fill.
-QPainterPath glyphPath(const QTextLayout& layout, int length)
+qreal strokeWidth(qreal pixels) { return qBound(1.,pixels/8.,8.); }
+constexpr int outlineBrush = QTextFormat::UserProperty;
+
+// Paint the selection behind both the outline and the original glyph colors.
+// Use the editor's actual line breaks, including soft wraps and empty lines.
+void highlightText(QPainter& p, const QTextBlock& block, int start, int end, bool light)
 {
-    QPainterPath path;
-    // QTextBlock-backed layouts don't store their text in layout.text().
-    for (const auto& run : layout.glyphRuns(0,length)) {
-        const auto face = run.rawFont();
-        const auto glyphs = run.glyphIndexes();
-        const auto positions = run.positions();
-        for (qsizetype i=0; i<glyphs.size(); ++i)
-            path.addPath(face.pathForGlyph(glyphs[i]).translated(positions[i]));
+    if (start>=end || end<=block.position() || start>=block.position()+block.length()) return;
+    const auto layout = block.layout();
+    start -= block.position();
+    end -= block.position();
+    p.setBrush(light ? QColor("#b3e2ff") : QColor("#1764d9"));
+    p.setPen(QPen(light ? QColor("#1475ef") : QColor("#b3e2ff"),1.5));
+    for (int i=0; i<layout->lineCount(); ++i) {
+        const auto line = layout->lineAt(i);
+        const int first = qMax(start,line.textStart());
+        const int last = qMin(end,line.textStart()+line.textLength());
+        const bool newline = i==layout->lineCount()-1 && end>=block.length();
+        if (first>=last && !newline) continue;
+        const qreal x1 = line.cursorToX(first), x2 = line.cursorToX(last);
+        QRectF rect(qMin(x1,x2),line.y(),qAbs(x2-x1)+(newline ? 4 : 0),line.height());
+        p.drawRoundedRect(rect.translated(layout->position()),2,2);
     }
-    return path;
+}
+
+// Paint beneath the fill to avoid clipping at format boundaries. Each run
+// uses its own shaped font, so enlarging one word doesn't thicken its neighbors.
+QRectF outlineText(const QTextLayout& layout, QPointF origin, QPainter* painter)
+{
+    QRectF ink;
+    for (const auto& range : layout.formats()) {
+        if (!range.format.hasProperty(outlineBrush)) continue;
+        const auto color = range.format.colorProperty(outlineBrush);
+        for (const auto& run : layout.glyphRuns(range.start,range.length)) {
+            QPainterPath path;
+            const auto face = run.rawFont();
+            const auto glyphs = run.glyphIndexes();
+            const auto positions = run.positions();
+            for (qsizetype i=0; i<glyphs.size(); ++i)
+                path.addPath(face.pathForGlyph(glyphs[i]).translated(positions[i]+origin));
+            if (path.isEmpty()) continue;
+            const auto width = strokeWidth(face.pixelSize());
+            const auto radius = width/2+1;
+            ink |= path.boundingRect().adjusted(-radius,-radius,radius,radius);
+            if (painter) painter->strokePath(path,QPen(color,width,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+        }
+    }
+    return ink;
 }
 } // namespace
 
@@ -169,6 +205,56 @@ private:
     CaptureOverlay& view;
 };
 
+// Keep TextEdit in plain-text mode (including paste and IME input). The live
+// document and the exported image use the same paragraph-relative formats.
+class CaptureOverlay::TextHighlighter final : public QSyntaxHighlighter {
+    const Mark& mark;
+public:
+    TextHighlighter(QTextDocument* doc, const Mark& mark) : QSyntaxHighlighter(doc), mark(mark) {}
+    void highlightBlock(const QString& line) override {
+        for (const auto& run : mark.formats(currentBlock().position(),line.size()))
+            setFormat(run.start,run.length,run.format);
+    }
+};
+
+QList<QTextLayout::FormatRange> CaptureOverlay::Mark::formats(int start, int length) const
+{
+    QList<QTextLayout::FormatRange> runs;
+    const int end = qMin(start+length,int(styles.size()));
+    for (int i=start; i<end;) {
+        const auto style = styles.at(i);
+        const int first = i++;
+        while (i<end && styles.at(i)==style) ++i;
+        QTextCharFormat format;
+        format.setProperty(QTextFormat::FontPixelSize,style.fontSize);
+        format.setForeground(colors[style.color]);
+        if (style.outline) format.setProperty(outlineBrush,colors[style.outline-1]);
+        runs.append({first-start,i-first,format});
+    }
+    return runs;
+}
+
+CaptureOverlay::TextStyle CaptureOverlay::Mark::styleFor(int start, int end) const
+{
+    auto style = styles.value(start,{fontSize,color,outline});
+    for (int i=start+1; i<end && i<styles.size(); ++i) {
+        const auto& next = styles.at(i);
+        if (next.fontSize!=style.fontSize) style.fontSize = -1;
+        if (next.color!=style.color) style.color = -1;
+        if (next.outline!=style.outline) style.outline = -1;
+    }
+    return style;
+}
+
+void CaptureOverlay::Mark::formatText(int start, int end, const QString& key, int value)
+{
+    for (int i=start; i<end && i<styles.size(); ++i) {
+        if (key=="fontSize") styles[i].fontSize = value;
+        else if (key=="color") styles[i].color = value;
+        else if (key=="outline") styles[i].outline = value;
+    }
+}
+
 QFont CaptureOverlay::Mark::font() const
 {
     QFont f = QGuiApplication::font();
@@ -177,15 +263,13 @@ QFont CaptureOverlay::Mark::font() const
     return f;
 }
 
-QPen CaptureOverlay::Mark::textStroke() const
-{
-    if (tool!=Text || !outline) return QPen(Qt::NoPen);
-    return QPen(colors[outline-1],qBound(1.,fontSize/8.,8.),Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin);
-}
-
 QRectF CaptureOverlay::Mark::measureText(int width, int* editorMargin)
 {
-    int margin = 4+(outline ? qCeil(textStroke().widthF()/2) : 0);
+    int margin = 4;
+    int largest = 0;
+    for (const auto& style : std::as_const(styles))
+        if (style.outline) largest = qMax(largest,style.fontSize);
+    if (largest) margin += qCeil(strokeWidth(largest)/2);
     // Reserve the editor border and caret, then account for glyphs extending
     // left of the insertion point or above the first line (e.g. j and Á).
     wrapWidth = qMax(1,width-2*margin-4);
@@ -216,11 +300,13 @@ QRectF CaptureOverlay::Mark::labelBounds(QPainter* painter) const
     // Use the same line breaks for hit testing, the selection frame and export.
     const auto origin = points.first();
     const auto face = font();
-    const auto stroke = textStroke();
     QRectF ink;
     qreal w = 0, h = 0;
+    int offset = 0;
     for (const auto& paragraph : text.split('\n')) {
         QTextLayout layout(paragraph,face);
+        layout.setFormats(formats(offset,paragraph.size()));
+        offset += paragraph.size()+1;
         QTextOption option;
         option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
         option.setFlags(QTextOption::IncludeTrailingSpaces);
@@ -235,12 +321,7 @@ QRectF CaptureOverlay::Mark::labelBounds(QPainter* painter) const
             h += qCeil(line.height());
         }
         layout.endLayout();
-        if (stroke.style()!=Qt::NoPen) {
-            const auto path = glyphPath(layout,paragraph.size()).translated(origin);
-            const auto radius = stroke.widthF()/2+1;
-            if (!path.isEmpty()) ink |= path.boundingRect().adjusted(-radius,-radius,radius,radius);
-            if (painter) painter->strokePath(path,stroke);
-        }
+        if (tool==Text) ink |= outlineText(layout,origin,painter);
         if (!painter) continue;
         painter->setPen(colors[color]);
         layout.draw(painter,origin);
@@ -333,15 +414,50 @@ CaptureOverlay::CaptureOverlay(Screenshot& owner, QScreen* screen, QImage frame,
     bar = rootObject()->findChild<QQuickItem*>("tools");
     editor = rootObject()->findChild<QQuickItem*>("annotation");
     auto doc = editor->property("textDocument").value<QQuickTextDocument*>()->textDocument();
+    // Update the styles before the highlighter lays out the changed blocks.
+    // QTextDocument counts a final paragraph separator that TextEdit omits.
+    connect(doc,&QTextDocument::contentsChange,this,[this,doc](int pos,int removed,int added) {
+        if (!editor->isVisible() || restoringText) return;
+        const auto text = doc->toPlainText();
+        auto& styles = draft.styles;
+        if (text==draft.text || pos>styles.size()) return;
+        removed = qMin(removed,int(styles.size())-pos);
+        added = qMax(0,qMin(added,int(text.size())-pos));
+        // IME composition can invalidate an entire paragraph. Keep unchanged
+        // characters on either side of the committed text in their own styles.
+        const int caret = editor->property("cursorPosition").toInt();
+        while (removed && added && pos+added>caret &&
+               draft.text.at(pos+removed-1)==text.at(pos+added-1)) {
+            --removed;
+            --added;
+        }
+        while (removed && added && draft.text.at(pos)==text.at(pos)) {
+            ++pos;
+            --removed;
+            --added;
+        }
+        edits.append(textChange(pos,removed,added));
+        reverted.clear();
+        draft.text = text;
+        styles.remove(pos,removed);
+        styles.insert(pos,added,TextStyle{fontSize,color,outline});
+        Q_EMIT toolsChanged();
+    });
+    highlighter = new TextHighlighter(doc,draft);
     strokeLayer = new PaintLayer(editor,[this,doc](QPainter& p) {
-        if (!draft.outline) return;
         const qreal pad = editor->property("padding").toReal();
         p.translate(pad,pad);
         p.setRenderHint(QPainter::Antialiasing);
+        const int start = editor->property("selectionStart").toInt();
+        const int end = editor->property("selectionEnd").toInt();
+        const auto style = draft.styleFor(start,end);
+        const int edge = style.outline>0 ? style.outline-1 : style.color;
+        const bool light = edge>=0 && colors[edge].lightnessF()<.7;
         for (auto block=doc->begin(); block.isValid(); block=block.next()) {
             const auto pos = block.layout()->position();
             if (pos.y()>editor->height()) break;
-            p.strokePath(glyphPath(*block.layout(),block.length()-1).translated(pos),draft.textStroke());
+            highlightText(p,block,start,end,light);
+            outlineText(*block.layout(),pos,&p);
         }
     });
     strokeLayer->setZ(-1);
@@ -393,10 +509,20 @@ QStringList CaptureOverlay::faces() const { return emojis; }
 
 QVariantMap CaptureOverlay::toolState() const
 {
-    return {{"mode",toolNames.at(tool)},{"crop",selection},{"visible",drag==Idle && !selection.isEmpty()},
-            {"weight",weight},{"color",color},{"outline",outline},{"fontSize",fontSize},{"emoji",emoji},
-            {"undo",!changes.isEmpty() || (editor && editor->isVisible())},
-            {"redo",!undone.isEmpty() && (!editor || !editor->isVisible())}};
+    const bool typing = editor && editor->isVisible();
+    TextStyle style{fontSize,color,outline};
+    if (tool==Text && typing) {
+        const int start = editor->property("selectionStart").toInt();
+        const int end = editor->property("selectionEnd").toInt();
+        if (start<end) style = draft.styleFor(start,end);
+    } else if (selected>=0 && selected<marks.size() && marks.at(selected).tool==Text) {
+        const auto& mark = marks.at(selected);
+        style = mark.styleFor(0,mark.styles.size());
+    }
+    return {{"mode",toolNames.at(tool)},{"crop",selection},{"visible",selectionReady()},
+            {"weight",weight},{"color",style.color},{"outline",style.outline},{"fontSize",style.fontSize},{"emoji",emoji},
+            {"undo",typing ? !edits.isEmpty() : !changes.isEmpty()},
+            {"redo",typing ? !reverted.isEmpty() : !undone.isEmpty()}};
 }
 
 void CaptureOverlay::trigger(const QString& action)
@@ -409,6 +535,7 @@ void CaptureOverlay::trigger(const QString& action)
     else if (action=="pin") pin();
     else if (action=="save") save();
     else if (action=="share" && !editing) share();
+    else if (action=="reselect" && !editing) reset();
     else if (action=="cancel") owner.finish();
     else if (action=="done") complete();
 }
@@ -423,6 +550,7 @@ void CaptureOverlay::setOption(const QString& key, int value)
     else if (key=="emoji" && value>=0 && value<emojis.size()) emoji = value;
     else return;
     optionsChanged();
+    applyStyle(key,value);
     Q_EMIT toolsChanged();
 }
 
@@ -432,6 +560,13 @@ QRect CaptureOverlay::pixels() const
     const auto scale = frame.devicePixelRatio();
     return QRectF(selection.x()*scale,selection.y()*scale,selection.width()*scale,
                   selection.height()*scale).toRect() & frame.rect();
+}
+
+CaptureOverlay* CaptureOverlay::selectedOverlay() const
+{
+    for (auto overlay : std::as_const(owner.overlays))
+        if (!overlay->selection.isEmpty()) return overlay;
+    return nullptr;
 }
 
 QRect CaptureOverlay::windowAt(QPoint pos) const
@@ -501,7 +636,7 @@ void CaptureOverlay::paint(QPainter& p)
         p.restore();
         p.setPen(QPen(theme.focus,2));
         p.drawRect(area);
-        if (drag==Idle && !aiming && !editing) {
+        if (selectionReady() && !editing) {
             p.setBrush(Qt::white);
             for (int x : {area.left(),area.center().x(),area.right()})
                 for (int y : {area.top(),area.center().y(),area.bottom()})
@@ -574,7 +709,6 @@ void CaptureOverlay::optionsChanged()
         saved.insert("outline",outline);
     }
     owner.remember(toolNames.at(tool),saved);
-    applyStyle();
 }
 
 void CaptureOverlay::reset()
@@ -628,7 +762,7 @@ void CaptureOverlay::apply(const Change& change, bool forward)
 
 void CaptureOverlay::history(bool redo)
 {
-    commitText();
+    if (editor->isVisible()) return textHistory(redo);
     selected = -1;
     auto& from = redo ? undone : changes;
     auto& to = redo ? changes : undone;
@@ -636,6 +770,32 @@ void CaptureOverlay::history(bool redo)
     to.append(from.takeLast());
     apply(to.last(),redo);
     refresh();
+}
+
+CaptureOverlay::TextChange CaptureOverlay::textChange(int start, int removed, int added) const
+{
+    return {start,added,draft.text.mid(start,removed),draft.styles.mid(start,removed)};
+}
+
+void CaptureOverlay::textHistory(bool redo)
+{
+    auto& from = redo ? reverted : edits;
+    auto& to = redo ? edits : reverted;
+    if (from.isEmpty()) return;
+    const auto edit = from.takeLast();
+    const int end = edit.start+edit.text.size();
+    to.append(textChange(edit.start,edit.length,edit.text.size()));
+    const bool formatting = to.last().text==edit.text;
+    draft.text.replace(edit.start,edit.length,edit.text);
+    draft.styles = draft.styles.mid(0,edit.start)+edit.styles+draft.styles.mid(edit.start+edit.length);
+    restoringText = true;
+    editor->setProperty("text",draft.text);
+    restoringText = false;
+    highlighter->rehighlight();
+    resizeEditor();
+    QMetaObject::invokeMethod(editor,"select",Q_ARG(int,formatting ? edit.start : end),Q_ARG(int,end));
+    textSelectionChanged();
+    Q_EMIT toolsChanged();
 }
 
 void CaptureOverlay::selectLabel(int index)
@@ -652,20 +812,50 @@ void CaptureOverlay::selectLabel(int index)
     draft = mark;
 }
 
-void CaptureOverlay::applyStyle()
+void CaptureOverlay::textSelectionChanged()
 {
+    if (!editor || !editor->isVisible() || restoringText) return;
+    strokeLayer->update();
+    if (draft.styles.isEmpty()) return;
+    const int start = editor->property("selectionStart").toInt();
+    const int end = editor->property("selectionEnd").toInt();
+    // At a caret, continue typing in the preceding character's style.
+    const int index = start==end && start>0 ? start-1 : start;
+    const auto style = draft.styles.at(qMin(index,int(draft.styles.size())-1));
+    color = style.color;
+    fontSize = style.fontSize;
+    outline = style.outline;
+    Q_EMIT toolsChanged();
+}
+
+void CaptureOverlay::applyStyle(const QString& key, int value)
+{
+    if (tool!=Text) return;
     if (editor->isVisible()) {
-        draft.fontSize = fontSize;
-        draft.color = color;
-        draft.outline = outline;
-        editor->setProperty("font",draft.font());
-        editor->setProperty("color",colors[color]);
+        const int start = editor->property("selectionStart").toInt();
+        const int end = editor->property("selectionEnd").toInt();
+        if (start<end) {
+            const auto before = draft.styleFor(start,end);
+            if ((key=="fontSize" && before.fontSize==value) || (key=="color" && before.color==value) ||
+                (key=="outline" && before.outline==value)) return;
+            edits.append(textChange(start,end-start,end-start));
+            reverted.clear();
+            draft.formatText(start,end,key,value);
+            highlighter->rehighlight();
+        } else if (draft.text.isEmpty()) {
+            draft.fontSize = fontSize;
+            draft.color = color;
+            draft.outline = outline;
+            editor->setProperty("font",draft.font());
+            editor->setProperty("color",colors[color]);
+        } else return;
         resizeEditor();
     } else if (selected>=0 && marks[selected].tool==Text) {
         auto mark = marks[selected];
-        mark.fontSize = fontSize;
-        mark.color = color;
-        mark.outline = outline;
+        mark.formatText(0,mark.styles.size(),key,value);
+        if (key=="outline") mark.outline = outline;
+        if (key=="fontSize") mark.fontSize = fontSize;
+        if (key=="color") mark.color = color;
         mark.fitText(selection);
         record(selected,mark);
         refresh();
@@ -674,26 +864,44 @@ void CaptureOverlay::applyStyle()
 
 void CaptureOverlay::beginText(QPoint pos)
 {
-    start = draft.points.first().toPoint();
+    edits.clear();
+    reverted.clear();
+    textOrigin = draft.points.first().toPoint();
+    draft.fontSize = fontSize;
+    editor->setProperty("font",draft.font());
+    editor->setProperty("color",colors[draft.color]);
     editor->setProperty("text",draft.text);
+    highlighter->rehighlight();
     editor->setVisible(true);
-    applyStyle();
+    resizeEditor();
     editor->forceActiveFocus();
     QMetaObject::invokeMethod(editor,"placeCursor",Q_ARG(QVariant,pos.x()-editor->x()),Q_ARG(QVariant,pos.y()-editor->y()));
+    textSelectionChanged();
     refresh();
 }
 
 void CaptureOverlay::resizeEditor()
 {
-    if (!editor || !editor->isVisible()) return;
-    draft.text = editor->property("text").toString();
+    if (!editor || !editor->isVisible() || restoringText) return;
+    if (!draft.styles.isEmpty()) {
+        const auto first = draft.styles.constFirst();
+        draft.outline = first.outline;
+        if (draft.fontSize!=first.fontSize) {
+            draft.fontSize = first.fontSize;
+            editor->setProperty("font",draft.font());
+        }
+        if (draft.color!=first.color) {
+            draft.color = first.color;
+            editor->setProperty("color",colors[draft.color]);
+        }
+    }
     int margin;
     const auto size = draft.measureText(selection.width(),&margin).size();
     const int pad = margin+1;
     const int w = qMin(selection.width(),qMax(30,qCeil(size.width())+2*pad+2));
     const int h = qMin(selection.height(),qCeil(size.height())+2*pad+2);
-    const int x = qBound(selection.x(),start.x()-pad,selection.right()+1-w);
-    const int y = qBound(selection.y(),start.y()-pad,selection.bottom()+1-h);
+    const int x = qBound(selection.x(),textOrigin.x()-pad,selection.right()+1-w);
+    const int y = qBound(selection.y(),textOrigin.y()-pad,selection.bottom()+1-h);
     draft.points.first() = QPointF(x+pad,y+pad);
     editor->setProperty("padding",pad);
     editor->setPosition({qreal(x),qreal(y)});
@@ -717,29 +925,26 @@ void CaptureOverlay::commitText(bool cancel)
 
 void CaptureOverlay::press(QMouseEvent* event)
 {
-    if (editor->isVisible() && (event->button()==Qt::LeftButton || event->button()==Qt::RightButton))
-        return commitText();
-    if (event->button()==Qt::RightButton) {
-        if (editing || selection.isEmpty()) owner.finish();
-        else reset();
+    // The toolbar and its options consume right clicks before they reach the canvas.
+    if (event->button()==Qt::RightButton) return owner.finish();
+    if (event->button()!=Qt::LeftButton || drag!=Idle) return;
+    start = pointer = event->position().toPoint();
+    const bool outside = !selection.contains(start);
+    edges = edgesAt(start);
+    // Keep the crop, editor and undo history intact until an outside drag starts.
+    if (!editing && outside && !edges) {
+        drag = PendingSelect;
         return;
     }
-    if (event->button()!=Qt::LeftButton || drag!=Idle) return;
-    for (auto other : std::as_const(owner.overlays))
-        if (other!=this && !other->selection.isEmpty()) other->reset();
+    if (editor->isVisible()) return commitText();
     canvas->forceActiveFocus();
     const bool deselect = selected>=0;
     selected = -1;
     canvas->update();
-    start = pointer = event->position().toPoint();
     initial = selection;
-    edges = edgesAt(start);
     if (edges) drag = Resize;
-    else if (!selection.contains(start)) {
-        if (editing || !marks.isEmpty()) return;
-        reset();
-        drag = Select;
-    } else if (const int label = labelAt(start); label>=0) {
+    else if (outside) return;
+    else if (const int label = labelAt(start); label>=0) {
         selectLabel(label);
         drag = MoveLabel;
         refresh();
@@ -776,6 +981,17 @@ void CaptureOverlay::dragTo(QPoint pos, Qt::KeyboardModifiers mods)
         if (!selection.isEmpty()) return;
         break;
     }
+    case PendingSelect:
+        if (delta.isNull()) return;
+        if (auto previous = selectedOverlay()) {
+            if (!delta.x() || !delta.y() ||
+                delta.manhattanLength()<QGuiApplication::styleHints()->startDragDistance()) return;
+            previous->reset();
+        }
+        canvas->forceActiveFocus();
+        drag = Select;
+        Q_EMIT toolsChanged();
+        [[fallthrough]];
     case Select:
         selection = QRectF(start,pos).normalized().toRect() & rect();
         break;
@@ -816,7 +1032,11 @@ void CaptureOverlay::release(QMouseEvent* event)
     if (event->button()!=Qt::LeftButton || drag==Idle) return;
     const auto pos = event->position().toPoint();
     dragTo(pos,event->modifiers());
-    if (drag==Select && pos==start) selection = windowAt(pos);
+    if (drag==PendingSelect) {
+        drag = Idle;
+        if (selectedOverlay()) return;
+        selection = windowAt(pos);
+    }
     if (drag==Draw && (pos!=start || tool==Pen || tool==Mosaic || tool==Emoji)) record(-1,draft);
     if (drag==MoveLabel) {
         record(selected,draft);

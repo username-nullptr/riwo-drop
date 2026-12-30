@@ -16,8 +16,15 @@ from [Qt 6.5.2](https://download.qt.io/archive/qt/6.5/6.5.2/submodules/),
   in the Qt script is `78435ec71cc2227017a99c030e858719b8c7c74d`.
 - ICU4C 56.1. The Qt kit supplies libicuuc, libicui18n and libicudata
   with SONAME 56. See the source archive's `icu/readme.html`.
-- Riwo Drop ships the Qt kit's shared libraries and plugin without
-  source changes. Third-party notices are included in the application package.
+- The Ubuntu 18.04 build uses a private copy of the Qt kit. The source
+  is unchanged. We run [polyfill-glibc](https://github.com/corsix/polyfill-glibc/tree/e8107d6b05aab7dfe1f52ff3d362c15909cb03ff)
+  with `--target-glibc=2.27` on Qt Core, Qt PDF, the FFmpeg plugin
+  and the build tool moc. See `tools/prepare-qt-1804.sh` in the source tree.
+  The WebP plugin is rebuilt from Qt Image Formats and libwebp 1.6.0.
+- Private runtime libraries include [OpenSSL 3.5.10](https://github.com/openssl/openssl/releases/tag/openssl-3.5.10),
+  [nghttp2 1.72.0](https://github.com/nghttp2/nghttp2/releases/tag/v1.72.0),
+  libstdc++, libgcc_s and libbz2 from the build environment. See the
+  accompanying copyright notices and `docs/linux-1804.md` in the source tree.
 
 ## Replacing FFmpeg
 

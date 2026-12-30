@@ -502,8 +502,8 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Dateien hierher ziehen oder mit Strg+O wählen. Strg+N erstellt eine Notiz. Lokale Freigaben bleiben nach dem Neustart erhalten. Das Beenden der Freigabe löscht keine Originale.</translation>
     </message>
     <message>
-        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开独立网页客户端。传输未加密，请仅在可信网络使用。</source>
-        <translation>Bei aktiver LAN-Freigabe können Geräte im selben Subnetz Dateien sehen und laden. QR-Code am Handy für die Webansicht scannen. Nur vertrauenswürdige Netze verwenden, da Übertragungen unverschlüsselt sind.</translation>
+        <source>开启局域网分享后，同网段设备可直接查看和下载。手机扫码打开网页客户端。可在网络设置中启用加密传输，请仅在可信网络使用。</source>
+        <translation>Geräte im selben Subnetz können Freigaben ansehen und herunterladen. QR-Code für die Webansicht scannen. Verschlüsselung in den Netzwerkeinstellungen aktivieren und nur vertrauenswürdige Netze verwenden.</translation>
     </message>
     <message>
         <source>在「外部分享」中点击文件右侧的 … 下载。可在「正在下载」暂停或继续，分享取消后仍可在「已下载」找到本地副本。</source>
@@ -891,16 +891,16 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Ein Protokollwechsel erzeugt einen neuen Link</translation>
     </message>
     <message>
-        <source>启用 HTTPS</source>
-        <translation>HTTPS aktivieren</translation>
+        <source>启用加密传输</source>
+        <translation>Übertragung verschlüsseln</translation>
     </message>
     <message>
         <source>启用 HTTP/2</source>
         <translation>HTTP/2 aktivieren</translation>
     </message>
     <message>
-        <source>使用自签名证书，浏览器可能提示证书不受信任。</source>
-        <translation>Das selbstsignierte Zertifikat kann im Browser eine Warnung auslösen.</translation>
+        <source>加密设备发现和文件传输，仅连接加密分享。浏览器可能提示自签名证书不受信任。</source>
+        <translation>Gerätesuche und Übertragung verschlüsseln. Nur verschlüsselte Freigaben sind verfügbar. Der Browser kann vor dem selbstsignierten Zertifikat warnen.</translation>
     </message>
     <message>
         <source>兼容 HTTP/1.1。浏览器通常需要同时开启 HTTPS。</source>
@@ -1075,11 +1075,11 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Zurücksetzen</translation>
     </message>
     <message>
-        <source>全局生效，选区后可标注、复制或添加至分享。</source>
+        <source>全局生效，选区后可标注、复制或分享。</source>
         <translation>Systemweit. Bereich auswählen, markieren, kopieren oder teilen.</translation>
     </message>
     <message>
-        <source>应用内生效，选区后可标注、复制或添加至分享。</source>
+        <source>应用内生效，选区后可标注、复制或分享。</source>
         <translation>Nur in der App. Bereich auswählen, markieren, kopieren oder teilen.</translation>
     </message>
 </context>
@@ -1184,6 +1184,13 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
     <message>
         <source>开启后，所有直连局域网的 App 均可下载</source>
         <translation>Bei Freigabe können Apps in allen verbundenen LANs Dateien herunterladen.</translation>
+    </message>
+</context>
+<context>
+    <name>Startup</name>
+    <message>
+        <source>Riwo Drop 已在运行。请切换到已有窗口，或从系统托盘打开。</source>
+        <translation>Riwo Drop wird bereits ausgeführt. Wechseln Sie zum vorhandenen Fenster oder öffnen Sie es über den Infobereich.</translation>
     </message>
 </context>
 <context>
@@ -1697,6 +1704,10 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Wiederholen</translation>
     </message>
     <message>
+        <source>重新选取</source>
+        <translation>Neu auswählen</translation>
+    </message>
+    <message>
         <source>提取文字</source>
         <translation>Text erkennen</translation>
     </message>
@@ -1705,8 +1716,8 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
         <translation>Auf dem Bildschirm anheften</translation>
     </message>
     <message>
-        <source>添加至分享</source>
-        <translation>Zur Freigabe</translation>
+        <source>分享</source>
+        <translation>Teilen</translation>
     </message>
     <message>
         <source>取消</source>

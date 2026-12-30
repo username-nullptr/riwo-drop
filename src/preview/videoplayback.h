@@ -6,8 +6,11 @@
 #include <QUrl>
 #include <QVideoSink>
 #include <atomic>
+#include <memory>
 
 namespace drop {
+class Controller;
+struct TransferState;
 
 // The engine owns the player controller. Closing a sheet never waits for the
 // media backend to stop reading a URL or release the decoder.
@@ -23,9 +26,9 @@ class VideoPlayback final : public QObject {
     Q_PROPERTY(qint64 duration READ duration NOTIFY stateChanged)
     Q_PROPERTY(qint64 position READ position NOTIFY positionChanged)
 public:
-    explicit VideoPlayback(QObject* parent);
+    VideoPlayback(Controller& controller, QObject* parent);
     ~VideoPlayback() override;
-    Q_INVOKABLE void open(const QUrl& source, QVideoSink* output, bool audioOnly = false);
+    Q_INVOKABLE void open(const QUrl& source, QVideoSink* output, bool audioOnly, const QString& mediaKey);
     Q_INVOKABLE void close();
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void resume();
@@ -53,6 +56,8 @@ private:
         qint64 duration = 0;
         bool operator==(const State&) const = default;
     };
+    Controller& controller;
+    std::shared_ptr<TransferState> transfer;
     struct Worker;
     QThread thread;
     Worker* worker = nullptr;

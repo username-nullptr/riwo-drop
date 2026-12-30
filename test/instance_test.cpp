@@ -1,11 +1,12 @@
 #include "app/instance.h"
-#include <QCoreApplication>
-#include <QDir>
-#include <QFile>
+#include <QApplication>
+#include <QMessageBox>
 #include <QProcess>
+#include <QSettings>
 #include <QTemporaryDir>
-#include <QTest>
+#include <QTimer>
 #include <iostream>
+#include <stdexcept>
 
 namespace {
 void check(bool ok,const char* message)
@@ -16,43 +17,43 @@ void check(bool ok,const char* message)
 
 int main(int argc,char** argv)
 try {
-    QCoreApplication app(argc,argv);
+    qputenv("QT_QPA_PLATFORM","offscreen");
+    QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+    QApplication app(argc,argv);
+    app.setApplicationDisplayName("Riwo Drop");
     const auto args = app.arguments();
     if (args.size()==1) {
         QTemporaryDir dir;
         check(dir.isValid(),"temporary instance directory");
         check(QProcess::execute(app.applicationFilePath(),{dir.path()})==0,"first launch");
         check(QProcess::execute(app.applicationFilePath(),{dir.path()})==0,"restart after exit");
-        drop::SingleInstance invalid;
-        check(invalid.start(app.applicationFilePath(),{})==drop::SingleInstance::Failed,
+        check(drop::startInstance(app.applicationFilePath())==drop::InstanceResult::Failed,
               "unusable lock directory prevents startup");
         return 0;
     }
-
-    drop::SingleInstance instance;
-    if (args.size()>2) {
-        QList<QUrl> files;
-        for (const auto& path : args.mid(3)) files.append(QUrl::fromLocalFile(path));
-        check(instance.start(args[1],files)==drop::SingleInstance::Forwarded,"secondary launch");
+    if (args.size()==2) {
+        check(drop::startInstance(args[1])==drop::InstanceResult::Primary,"primary owns the lock");
+        // The primary has no event loop to handle activation or acknowledge a request.
+        for (const auto language : {"zh_CN","en"})
+            check(QProcess::execute(app.applicationFilePath(),{args[1],language})==0,"secondary launch");
         return 0;
     }
-    check(instance.start(args[1],{})==drop::SingleInstance::Primary,"primary owns the lock");
-    QList<QList<QUrl>> activations;
-    QObject::connect(&instance,&drop::SingleInstance::activated,[&](const QList<QUrl>& files) {
-        activations.append(files);
+
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,args[1]);
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    prefs.setValue("ui/language",args[2]);
+    prefs.sync();
+    bool seen = false;
+    QTimer::singleShot(0,[&] {
+        auto* dialog = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        const auto expected = args[2]=="en" ? "Riwo Drop is already running." : "Riwo Drop 已在运行。";
+        seen = dialog->icon()==QMessageBox::Information && dialog->windowTitle()=="Riwo Drop"
+            && dialog->text().startsWith(expected) && dialog->standardButtons()==QMessageBox::Ok;
+        dialog->accept();
     });
-    const auto path = QDir(args[1]).filePath("测试 file.txt");
-    check(QFile(path).open(QIODevice::WriteOnly),"create file");
-    QProcess activate, open;
-    activate.start(app.applicationFilePath(),{args[1],"--forward"});
-    open.start(app.applicationFilePath(),{args[1],"--forward",path,args[1],path+".missing"});
-    for (auto child : {&activate,&open}) {
-        check(QTest::qWaitFor([&] { return child->state()==QProcess::NotRunning; },10000),"secondary exits");
-        check(child->exitStatus()==QProcess::NormalExit && child->exitCode()==0,"activation acknowledged");
-    }
-    check(activations.size()==2 && activations.contains(QList<QUrl>{}),"activate without files");
-    check(activations.contains(QList{QUrl::fromLocalFile(path)}),
-          "forward existing files only");
+    check(drop::startInstance(args[1])==drop::InstanceResult::AlreadyRunning,"existing process detected");
+    check(seen,"secondary shows a localized information dialog");
     return 0;
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

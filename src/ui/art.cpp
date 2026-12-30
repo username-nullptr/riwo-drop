@@ -362,6 +362,23 @@ void drawMenuPanel(QPainter& p, const QRectF& bounds, const Theme& t, qreal arro
     p.restore();
 }
 
+// One small nine-slice texture covers even a full-screen pin on the software renderer.
+static QImage pinShadow(int inset, bool dark)
+{
+    QImage image(2*inset+1,2*inset+1,QImage::Format_ARGB32_Premultiplied);
+    for (int y=0; y<image.height(); ++y) {
+        // A shorter falloff above the image gives the shadow a downward bias.
+        const double dy = (y-inset)/(inset*(y<inset ? .6 : 1.));
+        for (int x=0; x<image.width(); ++x) {
+            const double dx = (x-inset)/(inset*.82);
+            const double intensity = std::exp(-5*(dx*dx+dy*dy));
+            image.setPixel(x,y,qRgba(0,0,0,qRound((dark ? 195 : 105)*intensity)));
+        }
+    }
+    image.setPixel(inset,inset,0);
+    return image;
+}
+
 QImage Artwork::requestImage(const QString& id,QSize* size,const QSize& requestedSize)
 {
     const auto type = id.section('/',0,0);
@@ -369,6 +386,13 @@ QImage Artwork::requestImage(const QString& id,QSize* size,const QSize& requeste
     QPixmap result;
     if (const auto t = findTheme(arg)) {
         if (type=="logo") result = logo(64,t);
+        else if (type=="pin-shadow") {
+            const int inset = id.section('/',2,2).toInt();
+            if (inset<1 || inset>128) return {};
+            auto image = pinShadow(inset,t->dark());
+            if (size) *size = image.size();
+            return image;
+        }
         else if (type=="menu") {
             const int width = id.section('/',2,2).toInt();
             const int height = id.section('/',3,3).toInt();

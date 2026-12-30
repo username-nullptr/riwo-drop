@@ -12,7 +12,7 @@
 #include <QMediaPlayer>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
-#include <QSslSocket>
+#include <openssl/ssl.h>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QQuickStyle>
@@ -54,7 +54,9 @@ static int checkRuntime()
         return 3;
     }
     if (!QMediaPlayer().isAvailable()) return 4;
-    if (!QSslSocket::supportsSsl()) return 5;
+    auto tls = SSL_CTX_new(TLS_client_method());
+    if (!tls) return 5;
+    SSL_CTX_free(tls);
     QTranslator qt;
     if (!qt.load("qt_zh_CN",QLibraryInfo::path(QLibraryInfo::TranslationsPath))) return 6;
     const auto formats = QImageReader::supportedImageFormats();
@@ -77,14 +79,14 @@ int main(int argc, char** argv)
     app.setWindowIcon(QIcon(drop::logo(64)));
     QQuickStyle::setStyle("Basic");
     if (check) return checkRuntime();
+    const auto instance = drop::startInstance(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+    if (instance==drop::InstanceResult::AlreadyRunning) return 0;
+    if (instance==drop::InstanceResult::Failed) return 1;
     QList<QUrl> files;
     for (const auto& arg : app.arguments().mid(1)) {
         QFileInfo file(arg);
         if (file.isFile()) files.append(QUrl::fromLocalFile(file.absoluteFilePath()));
     }
-    drop::SingleInstance instance;
-    const auto result = instance.start(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation),files);
-    if (result!=drop::SingleInstance::Primary) return result==drop::SingleInstance::Forwarded ? 0 : 1;
 #ifdef Q_OS_WIN
     QSettings loginItems(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
                          QSettings::NativeFormat);
@@ -109,10 +111,6 @@ int main(int argc, char** argv)
     auto restore = [window] {
         QMetaObject::invokeMethod(window,"restoreFromTray");
     };
-    QObject::connect(&instance,&drop::SingleInstance::activated,window,[&controller,restore](const QList<QUrl>& files) {
-        restore();
-        controller.addFiles(files);
-    });
     drop::TrayMenu menu(controller);
     QSystemTrayIcon tray(app.windowIcon());
     if (hasTray) {

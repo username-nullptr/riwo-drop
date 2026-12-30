@@ -9,9 +9,9 @@ drop::nearby::Config offline()
 drop::nearby::Config simulatedLan()
 {
     drop::nearby::Network net;
-    net.address.setIp(QHostAddress("127.0.0.2"));
+    net.ip = asio::ip::make_address_v4("127.0.0.2");
     net.id = "ethernet";
-    net.address.setPrefixLength(8);
+    net.prefix = 8;
     return {[net] { return QList{net}; },0};
 }
 
@@ -129,6 +129,8 @@ void preferences(const QString& folder)
         ui.settle("qml-network");
         const auto httpsRow = ui.item("httpsSwitch");
         const auto http2Row = ui.item("http2Switch");
+        check(httpsRow->property("text")=="启用加密传输" &&
+              httpsRow->property("description").toString().contains("设备发现"),"encryption covers discovery");
         check(http2Row->y()>=httpsRow->y()+httpsRow->height() &&
               http2Row->x()==httpsRow->x() && http2Row->width()==httpsRow->width(),
               "HTTPS and HTTP/2 use two full-width rows");

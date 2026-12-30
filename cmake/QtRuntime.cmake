@@ -3,12 +3,12 @@ if(POLICY CMP0177)
 endif()
 
 # Keep the deployed set explicit. Qt 6.5.2 prefers FFmpeg when available.
-set(qt_modules Core Gui Network OpenGL WebSockets Svg Pdf Widgets Multimedia MultimediaQuick
+set(qt_modules Core Gui Network OpenGL Svg Pdf Widgets Multimedia MultimediaQuick
     Qml QmlModels QmlWorkerScript Quick QuickControls2 QuickControls2Impl QuickTemplates2
     QuickLayouts QuickDialogs2 QuickDialogs2QuickImpl QuickDialogs2Utils QuickShapes QuickEffects)
 set(qt_plugins platforms/qoffscreen imageformats/qgif imageformats/qico imageformats/qjpeg
     imageformats/qsvg imageformats/qtiff imageformats/qpdf
-    iconengines/qsvgicon tls/qcertonlybackend tls/qopensslbackend)
+    iconengines/qsvgicon)
 set(RIWODROP_WEBP_PLUGIN "" CACHE FILEPATH "Replacement qwebp built with a patched libwebp (see cmake/webp)")
 set(qt_plugin_dir "plugins")
 set(qt_lib "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS}")
@@ -18,7 +18,7 @@ set(qt_translations "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}")
 if(WIN32)
     set(qt_plugin_dir ".")
     list(APPEND qt_plugins platforms/qwindows multimedia/ffmpegmediaplugin multimedia/windowsmediaplugin
-        tls/qschannelbackend networkinformation/qnetworklistmanager)
+        networkinformation/qnetworklistmanager)
     # The 6.5.2 kit links FFmpeg into the plugin. Other kits may ship DLLs.
     foreach(codec IN ITEMS avcodec avformat avutil swresample swscale avfilter avdevice)
         file(GLOB runtime "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS}/${codec}-[0-9]*.dll")

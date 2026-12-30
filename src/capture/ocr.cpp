@@ -47,7 +47,9 @@ struct Line {
     int top, height;
     double total = 0;
     int characters = 0;
+    double weakestHan = 100;
     double confidence() const { return total/qMax(1,characters); }
+    bool largeUncertainHan() const { return height>=32 && weakestHan<90; }
 };
 
 // The multilingual engine can alternate between simplified and traditional
@@ -102,10 +104,10 @@ void mergeLines(QList<Line>& lines, const QList<Line>& retry, const QString& pre
 
 bool readLines(const QImage& image, const QString& models, qreal scale, QList<Line>& lines)
 {
-    // Keep the native layout on the first pass. Pad tight crops on the retry.
+    // Keep the native layout on the first pass. Pad tight crops on retries.
     const int margin = scale==1 ? 0 : 12;
     QImage page = image;
-    if (scale>1) {
+    if (scale!=1) {
         page = QImage(image.size()*scale+QSize(2*margin,2*margin),QImage::Format_Grayscale8);
         if (page.isNull()) return false;
         page.fill(255);
@@ -151,12 +153,42 @@ bool readLines(const QImage& image, const QString& models, qreal scale, QList<Li
             auto& line = lines.last();
             if (!line.text.isEmpty()) line.text += ' ';
             line.text += word;
-            line.total += fields[10].toDouble()*word.size();
+            const double confidence = fields[10].toDouble();
+            if (std::ranges::any_of(word,[](QChar ch) { return ch.script()==QChar::Script_Han; }))
+                line.weakestHan = qMin(line.weakestHan,confidence);
+            line.total += confidence*word.size();
             line.characters += word.size();
         }
     }
     lines.removeIf([](const Line& line) { return !line.characters; });
     return true;
+}
+
+// High-confidence Latin words can mask ambiguous Chinese glyphs on the same
+// line. Re-read large type at a smaller size with both scripts still enabled.
+void refineLargeText(const QImage& gray, const QString& models, QList<Line>& lines)
+{
+    QList<Line> smaller;
+    if (!readLines(gray,models,0.8,smaller) || smaller.size()!=lines.size()) return;
+    static const QRegularExpression hanOrSpace(QStringLiteral("[\\p{Han}\\s]"));
+    QList<Line> confirmation;
+    auto compact = [](QString text) { return text.remove(QChar(' ')); };
+    for (qsizetype i=0;i<lines.size();++i) {
+        auto& first = lines[i];
+        const auto& other = smaller.at(i);
+        if (!first.largeUncertainHan() || other.weakestHan<90 ||
+            other.characters!=first.characters || other.confidence()<=first.confidence() ||
+            qAbs(first.top-other.top)>first.height/3) continue;
+        if (compact(first.text)==compact(other.text) ||
+            QString(first.text).remove(hanOrSpace)!=QString(other.text).remove(hanOrSpace)) continue;
+        // A single resample can also introduce the opposite error. Require
+        // agreement at a second scale before changing the original script.
+        if (confirmation.isEmpty() &&
+            (!readLines(gray,models,0.65,confirmation) || confirmation.size()!=lines.size())) return;
+        const auto& confirmed = confirmation.at(i);
+        if (confirmed.weakestHan>=90 && compact(other.text)==compact(confirmed.text))
+            first = other;
+    }
 }
 } // namespace
 
@@ -173,8 +205,7 @@ QString recognizeText(const QImage& image)
     const auto gray = normalize(image);
     QList<Line> lines;
     if (!readLines(gray,scripts,1,lines)) return {};
-    // Compare a second reading at higher resolution only for small or
-    // uncertain text. Keep large captures within a bounded pixel budget.
+    // Bound the pixel cost of any additional passes.
     if (gray.sizeInBytes()<=2*1024*1024 && (lines.isEmpty() ||
         std::ranges::any_of(lines,[](const Line& l) { return l.height<22 || l.confidence()<80; }))) {
         QStringList contents;
@@ -183,6 +214,9 @@ QString recognizeText(const QImage& image)
         QList<Line> enlarged;
         if (readLines(gray,preferred.isEmpty() ? scripts : preferred,1.9,enlarged))
             mergeLines(lines,enlarged,preferred);
+    } else if (gray.sizeInBytes()<=2*1024*1024 &&
+               std::ranges::any_of(lines,&Line::largeUncertainHan)) {
+        refineLargeText(gray,scripts,lines);
     }
     QStringList output;
     for (const auto& line : lines) output.append(line.text);

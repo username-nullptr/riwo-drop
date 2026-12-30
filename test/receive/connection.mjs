@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { file, receiver, settle } from './fixture.mjs';
 
+test('encrypted pages drop plaintext shares before preview, playback or download',async () => {
+  const page = receiver(1,{}, {},'https:');
+  const plain = {...file,url:'http://192.168.1.2:5000/lan/x/get/abc'};
+  const secure = {...file,url:'https://192.168.1.3:5000/lan/y/get/abc'};
+  page.files = [plain,secure];
+  await page.refresh();
+  assert.equal(page.elements.files.children.length,1);
+  assert.equal(page.elements.files.children[0].children[2].href,secure.url);
+  for (const mode of ['','view','play','preview'])
+    assert.throws(() => page.readURL(plain,mode),/未加密/);
+});
+
 for (const secure of [false,true]) {
   test('control and desktop sockets follow '+(secure ? 'HTTPS' : 'HTTP'), () => {
     const page = receiver(1,{}, {},secure ? 'https:' : 'http:');

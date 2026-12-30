@@ -8,6 +8,18 @@ try {
     QQuickStyle::setStyle("Basic");
     QStandardPaths::setTestModeEnabled(true);
     if (app.arguments().contains("--ocr-bundled")) {
+        // Fixed Linux samples also cover hosts that substitute a different
+        // Chinese font or cannot render Hangul at all.
+        const auto path = app.arguments().value(app.arguments().indexOf("--ocr-bundled")+1);
+        if (!path.isEmpty()) {
+            const QDir fixtures(path);
+            const QImage mixed(fixtures.filePath("ocr-mixed.pgm"));
+            check(!mixed.isNull() && drop::recognizeText(mixed)=="截图测试 Hello 12345",
+                  "mixed OCR preserves simplified Chinese and Latin text");
+            const QImage korean(fixtures.filePath("ocr-ko.pgm"));
+            check(!korean.isNull() && drop::recognizeText(korean)=="한국어 12345",
+                  "Korean OCR reads Hangul independently of system fonts");
+        }
         const QMap<QString,QString> samples{
             {"zh_CN","截图测试"}, {"zh_TW","圖片測試"}, {"en","Hello World"}, {"de","Guten Morgen"},
             {"es","Buenos días"}, {"fr","Café français"}, {"it","Buongiorno"}, {"pt_BR","Olá Brasil"},
