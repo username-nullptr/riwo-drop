@@ -4377,9 +4377,17 @@ void nearby(const QString& folder)
     check(QTest::qWaitFor([&] { return c.downloads.active().isEmpty(); }) && c.downloads.finished().size()==4 &&
           !ui.item("downloadAll")->isEnabled() && !ui.item("quickDownload1")->isVisible() &&
           ui.item("fileState1_1")->property("text")=="已下载","download all skips saved notes and saves the ordinary file");
-    check(duplicate.remove() && QFile::remove(folder+"/report (2).txt") && QFile::remove(folder+"/report (3).txt") &&
-          QTest::qWaitFor([&] { return c.downloads.finished().size()==1; },1200) &&
-          ui.item("savedPath1_0")->property("text")==savedPath,"removing newer copies restores the original path");
+    check(duplicate.remove(),"remove first numbered copy from disk");
+    check(QFile::remove(folder+"/report (2).txt"),"remove second numbered copy from disk");
+    check(QFile::remove(folder+"/report (3).txt"),"remove third numbered copy from disk");
+    // The directory watcher and the QML delegate can refresh on separate event-loop turns.
+    const auto restored = QTest::qWaitFor([&] {
+        if (c.downloads.finished().size()!=1) return false;
+        const auto label = ui.find("savedPath1_0");
+        return label && label->isVisible() && label->property("text")==savedPath;
+    },1200);
+    check(c.downloads.finished().size()==1,"deleting numbered copies removes their history entries");
+    check(restored,"removing newer copies restores the original path");
     ui.click("multiSelect1");
     ui.click("selectAll1");
     ui.click("downloadAll");

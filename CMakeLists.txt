@@ -54,7 +54,8 @@ qt_add_resources(drop "receiver" PREFIX "/" BASE "src" FILES src/receive.html sr
 qt_add_resources(drop "browser_formats" PREFIX "/" FILES vendor/pdf.min.mjs vendor/pdf.worker.min.mjs vendor/tiff.min.mjs)
 qt_add_resources(drop "browser_hash" PREFIX "/" FILES vendor/sha256.umd.min.js licenses/hash-wasm.txt)
 qt_add_resources(drop "browser_markdown" PREFIX "/" FILES vendor/marked.umd.js licenses/marked.txt)
-add_library(drop_ui STATIC src/controller.cpp src/instance.cpp src/updates.cpp src/downloads.cpp src/downloadrecord.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
+add_library(drop_ui STATIC src/controller.cpp src/instance.cpp src/updates.cpp src/downloads.cpp
+    src/downloadrecord.cpp src/downloadhistory.cpp src/downloadscheduler.cpp src/transferengine.cpp src/preview.cpp src/nearby.cpp src/nearbycatalog.cpp
     src/previewrender.cpp src/videoplayback.cpp src/art.cpp src/scenery.cpp
     src/screenshot.cpp src/captureoverlay.cpp src/ocr.cpp)
 set(drop_qml

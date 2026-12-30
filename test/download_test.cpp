@@ -284,12 +284,41 @@ void editWhileReading()
           "withdrawing a share cancels the preview");
 }
 
+void schedulerReservations(const QString& folder)
+{
+    drop::DownloadScheduler scheduler;
+    scheduler.setCapacity(2);
+    const auto now = drop::DownloadScheduler::Clock::now();
+    auto enqueue = [&](QString id,QString name,QString hash) {
+        drop::Remote remote;
+        remote.file = {id,name,hash};
+        scheduler.queue.append({remote,folder});
+        return remote.key();
+    };
+    const auto first = enqueue("a","one","sha1");
+    enqueue("b","two","sha1");
+    enqueue("c","one","sha2");
+    const auto last = enqueue("d","three","sha3");
+    const auto ready = scheduler.reserve(now);
+    check(ready.size()==2 && ready.first().remote.key()==first && ready.last().remote.key()==last,
+          "a reserved partial or destination blocks only conflicting jobs");
+    check(scheduler.queue[1].position==1 && scheduler.queue[2].position==2,"FIFO among blocked jobs");
+    check(scheduler.pause({first},true) && scheduler.pause({first},false) &&
+          scheduler.running[first].state->cancelled && scheduler.reserve(now).isEmpty(),
+          "resume waits for the old writer to exit");
+    scheduler.running.remove(first);
+    check(scheduler.reserve(now).first().remote.key()==first,"resume retains original queue position");
+    check(scheduler.setCapacity(1) && scheduler.running[last].state->cancelled &&
+          !scheduler.running[first].state->cancelled,"reducing capacity yields the newest job");
+}
+
 int main(int argc, char** argv)
 try {
     QCoreApplication app(argc,argv);
     QTemporaryDir folder;
     check(folder.isValid(),"temp directory");
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,folder.path());
+    schedulerReservations(folder.path());
     {
         drop::DownloadRecord record;
         record.file.path = folder.filePath("note.txt");
