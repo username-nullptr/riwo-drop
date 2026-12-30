@@ -1,3 +1,5 @@
+#include "readertracker.h"
+#include "webshares.h"
 #include "relay.h"
 #include <riwo/websocket/client.h>
 #include <QCoreApplication>
@@ -25,9 +27,49 @@ QByteArray body(const http::reply& reply)
     return QByteArray(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 }
 
+void readerLifetimes()
+{
+    drop::ReaderTracker tracker;
+    const auto now = std::chrono::steady_clock::now();
+    int requests[3];
+    const drop::ReaderTracker::Reader node{"127.0.0.1","preview","web","tab",8080};
+    tracker.begin(&requests[0],"file",node);
+    tracker.begin(&requests[1],"file",node);
+    tracker.begin(&requests[2],"other",node);
+    auto row = tracker.snapshot(now).rows["file"].first().toObject();
+    check(row["connections"]==2 && row["ports"].toArray().size()==1,"one port for parallel streams");
+    tracker.end(&requests[0],now);
+    check(!tracker.snapshot(now).cooling,"one stream is still active");
+    tracker.end(&requests[1],now);
+    check(tracker.snapshot(now+1399ms).cooling && !tracker.snapshot(now+1400ms).rows.contains("file"),
+          "the last stream expires after the grace period");
+    tracker.invalidate("other");
+    check(!tracker.end(&requests[2],now) && tracker.snapshot(now).rows.isEmpty(),"late callbacks cannot revive a reader");
+}
+
+void browserLifetimes()
+{
+    drop::WebShares<int> web;
+    const auto now = std::chrono::steady_clock::now();
+    web.publish("live","owner",true,now);
+    web.publish("stored","owner",false,now);
+    web.connect(1);
+    web.bind(1,"other");
+    check(web.offer(1,{"live"}).empty(),"another owner cannot serve a file");
+    check(web.expired(now+2s)==QStringList{"live"},"polling uploads have a longer grace period");
+    web.connect(2);
+    web.bind(2,"owner");
+    web.offer(2,{"live"});
+    check(web.provider("live")==2 && web.expired(now+30s).empty(),"an owner tab keeps both shares alive");
+    web.disconnect(2,now);
+    check(web.expired(now+1999ms).empty() && web.expired(now+2s).size()==2,"reload grace applies to both shares");
+}
+
 int main(int argc, char** argv)
 try {
     QCoreApplication app(argc, argv);
+    readerLifetimes();
+    browserLifetimes();
     QTemporaryDir dir;
     QFile source(dir.filePath("演示 + #.bin"));
     QByteArray bytes(512003, '\x81');

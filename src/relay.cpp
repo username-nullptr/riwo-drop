@@ -1,3 +1,5 @@
+#include "webshares.h"
+#include "readertracker.h"
 #include "filemetadata.h"
 #include "relay.h"
 #include "qr.h"
@@ -39,7 +41,7 @@
 #include <string_view>
 #include <system_error>
 #include <thread>
-#include "fileidentity.h"
+#include "filescan.h"
 
 namespace drop {
 namespace {
@@ -53,7 +55,6 @@ using Exchange = http::server_exchange;
 using Clock = std::chrono::steady_clock;
 using File = std::shared_ptr<riwo::system::temp_file>;
 constexpr int chunkSize = 128 * 1024;
-constexpr int webBlock = 512 * 1024;
 
 awaitable<QJsonObject> readObject(Exchange& e, int limit)
 {
@@ -69,150 +70,6 @@ awaitable<QJsonObject> readObject(Exchange& e, int limit)
     }
     if (received!=*size) co_return QJsonObject{};
     co_return QJsonDocument::fromJson(bytes).object();
-}
-
-bool imageHeader(QByteArrayView bytes, qint64 size)
-{
-    using namespace std::string_view_literals;
-    const std::string_view header(bytes.data(),bytes.size());
-    return header.starts_with("\x89PNG\r\n\x1a\n"sv) || header.starts_with("\xff\xd8\xff"sv) ||
-        header.starts_with("GIF87a") || header.starts_with("GIF89a") ||
-        (header.starts_with("BM") && bytes.size()>=26 && qFromLittleEndian<quint32>(bytes.data()+2)==size) ||
-        (header.starts_with("RIFF") && bytes.size()>=12 && header.substr(8,4)=="WEBP") ||
-        header.starts_with("\0\0\x01\0"sv) || header.starts_with("II*\0"sv) || header.starts_with("MM\0*"sv);
-}
-
-QString audioHeader(const QByteArray& bytes, const QString& name)
-{
-    const auto type = audioTypeForName(name);
-    if (bytes.startsWith("RIFF") && bytes.mid(8,4)=="WAVE") return "audio/wav";
-    if (bytes.startsWith("fLaC")) return "audio/flac";
-    if (bytes.startsWith("OggS") && (bytes.contains("OpusHead") || bytes.contains("vorbis") ||
-                                     type=="audio/ogg")) return "audio/ogg";
-    if (bytes.mid(4,4)=="ftyp" && (type=="audio/mp4" || bytes.mid(8,3)=="M4A" ||
-                                   bytes.mid(8,3)=="M4B")) return "audio/mp4";
-    if (bytes.size()>=10 && bytes.startsWith("ID3") && uchar(bytes[3])>=2 && uchar(bytes[3])<=4)
-        return type.isEmpty() ? "audio/mpeg" : type;
-    if (bytes.size()>=4 && uchar(bytes[0])==0xff && (uchar(bytes[1])&0xe0)==0xe0) {
-        if ((uchar(bytes[1])&0xf6)==0xf0) return "audio/aac";
-        if ((uchar(bytes[1])&6)==2 && (uchar(bytes[1])&0x18)!=8 &&
-            (uchar(bytes[2])&0xf0)!=0xf0 && (uchar(bytes[2])&12)!=12) return "audio/mpeg";
-    }
-    return {};
-}
-
-QString videoHeader(const QByteArray& bytes, const QString& name)
-{
-    // Some containers also carry audio or still images. Use the suffix to
-    // disambiguate those, and never treat a playlist as a playable source.
-    const auto type = videoTypeForName(name);
-    if (bytes.size()>=12 && bytes.mid(4,4)=="ftyp") {
-        const auto brand = bytes.mid(8,4);
-        if (brand.startsWith("M4A") || brand.startsWith("M4B") || brand.startsWith("avif") ||
-            brand.startsWith("heic") || brand.startsWith("mif1")) return {};
-        if (brand=="qt  ") return "video/quicktime";
-        if (brand.startsWith("3gp")) return "video/3gpp";
-        if (brand=="M4V " || brand=="mp41" || brand=="mp42" ||
-            (brand.startsWith("iso") && QFileInfo(name).suffix().isEmpty())) return "video/mp4";
-        return type;
-    }
-    if (bytes.startsWith("RIFF") && bytes.mid(8,4)=="AVI ") return "video/x-msvideo";
-    if (bytes.startsWith("\x1a\x45\xdf\xa3"))
-        return type.isEmpty() ? QString{} : bytes.contains("webm") ? "video/webm" : "video/x-matroska";
-    if (bytes.startsWith("FLV") && bytes.size()>4 && (bytes[4]&1)) return "video/x-flv";
-    if (type=="video/quicktime" && (bytes.mid(4,4)=="moov" || bytes.mid(4,4)=="mdat" || bytes.mid(4,4)=="wide")) return type;
-    if (type=="video/x-ms-wmv" && bytes.startsWith("\x30\x26\xb2\x75")) return type;
-    if (type=="video/ogg" && bytes.startsWith("OggS")) return type;
-    if (type=="video/mpeg" && bytes.startsWith(QByteArrayView("\0\0\1",3))) return type;
-    // A .ts file may also be TypeScript. Check the transport stream sync bytes.
-    if (type=="video/mp2t" && bytes.size()>=189 && bytes[0]==0x47 && bytes[188]==0x47) return type;
-    if (type=="video/mp2t" && bytes.size()>=8 && bytes[4]==0x47 && bytes.left(4).contains('\0')) return type;
-    return {};
-}
-
-// Inspect the stream already being copied. Keep only the header and carry
-// incomplete characters between blocks, even when the BOM arrives in pieces.
-class FileProbe {
-    QByteArray prefix;
-    QStringDecoder decoder;
-    bool plain = true;
-    qint64 checked = 0;
-
-    void checkText(QByteArrayView bytes)
-    {
-        const QString text = decoder(bytes);
-        plain = !decoder.hasError() && std::ranges::none_of(text,[](QChar c) {
-            return c.category()==QChar::Other_Control && !c.isSpace();
-        });
-    }
-public:
-    void append(QByteArrayView bytes)
-    {
-        // Only classification samples a prefix. Preview reads have no file-size cutoff.
-        if (!plain || checked>=32*1024*1024) return;
-        checked += bytes.size();
-        if (!decoder.isValid()) {
-            const auto n = std::min(bytes.size(),noteLimit-prefix.size());
-            prefix.append(bytes.data(),n);
-            if (prefix.size()<noteLimit) return;
-            decoder = QStringDecoder(QStringConverter::encodingForData(prefix).value_or(QStringConverter::Utf8));
-            checkText(prefix);
-            bytes = bytes.sliced(n);
-        }
-        if (plain && !bytes.isEmpty()) checkText(bytes);
-    }
-
-    void classify(Item& item, bool browserNote = false)
-    {
-        if (prefix.isEmpty()) {
-            item.textFile = hasTextSuffix(item.name);
-            return;
-        }
-        item.imageFile = imageHeader(prefix,item.bytes);
-        if (item.imageFile) return;
-        item.pdfFile = !browserNote && item.note.isEmpty() && (prefix.startsWith("%PDF-") || prefix.startsWith("\n%PDF-"));
-        if (item.pdfFile) return;
-        if (!browserNote && item.note.isEmpty()) item.audioType = audioHeader(prefix,item.name);
-        if (!item.audioType.isEmpty()) return;
-        item.videoType = videoHeader(prefix,item.name);
-        if (!item.videoType.isEmpty()) return;
-        if (!decoder.isValid()) {
-            decoder = QStringDecoder(QStringConverter::encodingForData(prefix).value_or(QStringConverter::Utf8),
-                                     QStringConverter::Flag::Stateless);
-            checkText(prefix);
-        }
-        if (browserNote && plain) item.note = noteExcerpt(prefix);
-        item.textFile = plain;
-    }
-};
-
-struct Stamp {
-    qint64 bytes = -1;
-    std::filesystem::file_time_type modified{};
-    FileIdentity identity;
-    bool operator==(const Stamp&) const = default;
-};
-
-Stamp stamp(const QString& path)
-{
-    const auto native = QFileInfo(path).filesystemFilePath();
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(native,ec)) return {};
-    const auto size = std::filesystem::file_size(native,ec);
-    if (ec) return {};
-    const auto modified = std::filesystem::last_write_time(native,ec);
-    if (ec) return {};
-    return {qint64(size),modified,fileIdentity(path)};
-}
-
-QString diskDigest(const QString& path)
-{
-    if (!QFileInfo::exists(path)) return "missing";
-    QFile input(path);
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    if (!input.open(QIODevice::ReadOnly) || !hash.addData(&input) || input.error()!=QFile::NoError)
-        throw std::runtime_error("read");
-    return QString::fromLatin1(hash.result().toHex());
 }
 
 QByteArray editedBytes(const Item& item, const FileEdit& edit)
@@ -263,9 +120,6 @@ QByteArray editedBytes(const Item& item, const FileEdit& edit)
     if (encoder.hasError()) throw std::runtime_error("encode");
     return result;
 }
-
-constexpr auto reconnectGrace = std::chrono::seconds(2);
-constexpr auto pollingGrace = std::chrono::seconds(20);
 
 QString newId()
 {
@@ -421,19 +275,8 @@ struct Relay::Impl {
     QString hostId = newId(), hostName;
     QJsonArray external, externalRemoved;
     int maxTransfers = defaultTransfers;
-    struct WebShare {
-        QString owner;
-        Clock::time_point expires;
-    };
-    std::map<QString, WebShare> owners;
     std::map<QString, std::set<Exchange*>> transfers;
-    struct Reader {
-        QString ip, mode, client, node;
-        quint16 port = 0;
-        qint64 since = 0;
-        QString key() const { return ip+"/"+client+"/"+node; }
-    };
-    std::map<Exchange*,Reader> reading;
+    ReaderTracker readers;
     std::set<QString> versionRequired;
     riwo::work_canceller_t readerFlush;
 
@@ -452,8 +295,7 @@ struct Relay::Impl {
     std::map<QString,std::shared_ptr<std::atomic_bool>> restoring;
     std::set<QString> saving;
     using Peer = std::shared_ptr<ws::stream>;
-    std::map<Peer, QString> peers;
-    std::map<Peer, std::set<QString>> serving;
+    WebShares<Peer> web;
     struct Request {
         Peer peer;
         QString id;
@@ -517,15 +359,13 @@ struct Relay::Impl {
     void detach()
     {
         for (const auto& [key,pending] : requests) pending->timer.cancel();
-        serving.clear();
         ++binding;
         ++uploadGeneration;
         state.link.clear();
-        for (const auto& [peer, owner] : std::exchange(peers, {})) {
+        for (const auto& [peer, owner] : web.detach()) {
             riwo::error_code ignored;
             peer->cancel(ignored);
         }
-        for (auto& [id,share] : owners) share.expires = Clock::now()+reconnectGrace;
         state.clients = 0;
         if (server) server->stop();
         server.reset();
@@ -545,12 +385,11 @@ struct Relay::Impl {
         const auto active = transfers;
         for (const auto& [id,exchanges] : active)
             for (auto exchange : exchanges) exchange->cancel();
-        reading.clear();
-        activity.clear();
+        readers = {};
         state.readers.clear();
         // A new session must never publish uploads from the previous link.
-        for (const auto& [id, owner] : owners) storage.erase(id);
-        owners.clear();
+        storage.clear();
+        web.clear();
         state.items.removeIf([](const Item& item) { return !item.source.isEmpty(); });
         for (auto& [ip,listener] : lanServers) listener->stop();
         lanServers.clear();
@@ -573,7 +412,7 @@ struct Relay::Impl {
 
     void notify(std::string_view event)
     {
-        for (const auto& [peer, owner] : peers) {
+        for (const auto& [peer, owner] : web.clients()) {
             peer->write_text(event, [peer](riwo::error_code error, size_t) {
                 if (error) {
                     riwo::error_code ignored;
@@ -612,13 +451,7 @@ struct Relay::Impl {
         std::erase_if(partials,[now](const auto& entry) {
             return !entry.second->writing && now-entry.second->touched>std::chrono::minutes(30);
         });
-        QList<QString> expired;
-        for (const auto& [id, share] : owners) {
-            if (share.expires<=now && std::ranges::none_of(peers,[&](const auto& peer) {
-                return peer.second==share.owner && (storage.contains(id) ||
-                       (serving.contains(peer.first) && serving.at(peer.first).contains(id)));
-            })) expired.append(id);
-        }
+        const auto expired = web.expired(now);
         if (expired.isEmpty()) return;
         for (const auto& id : expired) discard(id);
         publish({});
@@ -642,9 +475,9 @@ struct Relay::Impl {
                 removed.append(QJsonObject{{"id",item.id},{"host",hostId},{"reason",item.missing ? "deleted" : "replaced"}});
                 continue;
             }
-            const bool mine = !viewer.isEmpty() && owners.contains(item.id) && owners.at(item.id).owner==viewer;
+            const bool mine = !viewer.isEmpty() && web.owns(item.id,viewer);
             // HTTP-only pages renew their shares when polling their own manifest.
-            if (mine && !item.onDemand) owners.at(item.id).expires = Clock::now()+pollingGrace;
+            if (mine && !item.onDemand) web.publish(item.id,viewer,false);
             auto row = manifestFile(item);
             row.insert("web",item.source);
             row.insert("mine",mine);
@@ -662,7 +495,7 @@ struct Relay::Impl {
         if (!lan && !viewer.isEmpty()) {
             QJsonObject active;
             for (auto i=state.readers.cbegin(); i!=state.readers.cend(); ++i)
-                if (owners.contains(i.key()) && owners.at(i.key()).owner==viewer) active.insert(i.key(),i.value());
+                if (web.owns(i.key(),viewer)) active.insert(i.key(),i.value());
             data.insert("readers",active);
         }
         if (!lan) {
@@ -781,7 +614,7 @@ struct Relay::Impl {
         });
         server->on_request<http::method::post>("/s/{key}/remove/{id}", [this](Exchange& e) {
             const auto id = parameter(e,"id");
-            if (!valid(e) || !owners.contains(id) || owners.at(id).owner!=client(e)) return missing(e);
+            if (!valid(e) || !web.owns(id,client(e))) return missing(e);
             remove(id);
             return respond(e,Status::ok,"OK");
         });
@@ -800,7 +633,7 @@ struct Relay::Impl {
             const auto it = partials.find(id);
             const auto offset = it==partials.end() ? 0 : it->second->offset;
             QJsonObject status{{"offset",offset}};
-            if (owners.contains(id) && owners.at(id).owner==owner) status.insert("id",id);
+            if (web.owns(id,owner)) status.insert("id",id);
             return respond(e,Status::ok,QJsonDocument(status).toJson(QJsonDocument::Compact),"application/json");
         });
         server->on_request<http::method::post>("/s/{key}/upload",
@@ -877,7 +710,7 @@ struct Relay::Impl {
 
     awaitable<void> watch(Exchange& e)
     {
-        if (!valid(e) || !ws::is_upgrade_request(e) || peers.size() >= 32) {
+        if (!valid(e) || !ws::is_upgrade_request(e) || web.clients().size() >= 32) {
             co_await missing(e);
             co_return;
         }
@@ -888,8 +721,8 @@ struct Relay::Impl {
         auto [error, result] = co_await ws::upgrade(e, std::move(options), asio::as_tuple(use_awaitable));
         if (error || key != token || generation!=binding) co_return;
         auto peer = std::make_shared<ws::stream>(std::move(result.stream));
-        peers.emplace(peer,QString{});
-        state.clients = int(peers.size());
+        web.connect(peer);
+        state.clients = int(web.clients().size());
         update(state, QT_TRANSLATE_NOOP("Relay","接收页已连接") " · " + QString::fromStdString(e.remote_address()), false);
         // Bind this tab to its private browser identity without putting it in a URL.
         auto [readError,hello] = co_await peer->read<std::string>(asio::as_tuple(use_awaitable));
@@ -897,18 +730,13 @@ struct Relay::Impl {
         QString owner;
         if (!readError && hello.type==ws::message_type::text) owner = clientId(hello.body);
         if (!owner.isEmpty()) {
-            peers.at(peer) = owner;
+            web.bind(peer,owner);
             while (true) {
                 auto [error,message] = co_await peer->read<std::string>(asio::as_tuple(use_awaitable));
                 if (error || key!=token || generation!=binding) break;
                 const auto& body = message.body;
                 if (message.type==ws::message_type::text && body.size()<16384) {
-                    auto& ids = serving[peer];
-                    ids.clear();
-                    for (const auto& value : QJsonDocument::fromJson(QByteArray::fromStdString(body)).array()) {
-                        const auto id = value.toString();
-                        if (owners.contains(id) && owners.at(id).owner==owner) ids.insert(id);
-                    }
+                    const auto& ids = web.offer(peer,QJsonDocument::fromJson(QByteArray::fromStdString(body)).array());
                     for (auto& [ticket,pending] : requests) {
                         if (!pending->peer && ids.contains(pending->id)) {
                             pending->peer = peer;
@@ -924,15 +752,10 @@ struct Relay::Impl {
                 }
             }
         }
-        serving.erase(peer);
         for (auto& [ticket,pending] : requests)
             if (pending->peer==peer) pending->timer.cancel();
-        if (peers.erase(peer)) {
-            // A reload can reconnect before the grace period elapses. Other tabs
-            // with the same identity keep all of this browser's shares alive.
-            for (auto& [id,share] : owners)
-                if (share.owner==owner) share.expires = Clock::now()+reconnectGrace;
-            state.clients = int(peers.size());
+        if (web.disconnect(peer)) {
+            state.clients = int(web.clients().size());
             update(state, QT_TRANSLATE_NOOP("Relay","接收页已断开"), false);
         }
     }
@@ -975,7 +798,7 @@ struct Relay::Impl {
         auto previous = std::ranges::find(state.items,id,&Item::id);
         const auto replace = data["replace"].toString();
         if (previous!=state.items.end()) {
-            if (!previous->onDemand || owners.at(id).owner!=owner ||
+            if (!previous->onDemand || !web.owns(id,owner) ||
                 (previous->sha!=item.sha && (!previous->textFile || !item.textFile ||
                     previous->note.isEmpty()!=item.note.isEmpty() || previous->sha!=replace))) {
                 co_await respond(e,Status::conflict,"分享已更改");
@@ -983,7 +806,7 @@ struct Relay::Impl {
             }
             if (*previous==item) {
                 // A retry after a lost acknowledgement must not publish a second event.
-                owners.at(id).expires = Clock::now()+reconnectGrace;
+                web.publish(id,owner,true);
                 co_await respond(e,Status::created,id.toLatin1());
                 co_return;
             }
@@ -996,7 +819,7 @@ struct Relay::Impl {
             }
             state.items.prepend(item);
         }
-        owners[id] = WebShare{owner,Clock::now()+reconnectGrace};
+        web.publish(id,owner,true);
         publish(QT_TRANSLATE_NOOP("Relay","网页分享") " · " + item.name);
         co_await respond(e,Status::created,id.toLatin1());
     }
@@ -1005,20 +828,16 @@ struct Relay::Impl {
     // a fresh ticket bind each binary reply to the request that initiated it.
     awaitable<QByteArray> askBrowser(const Item& item, QJsonObject command, int seconds)
     {
-        if (requests.size()>=128 || !owners.contains(item.id)) co_return QByteArray{};
-        const auto owner = owners.at(item.id).owner;
-        const auto it = std::ranges::find_if(serving,[&](const auto& entry) {
-            return entry.second.contains(item.id) && peers.at(entry.first)==owner;
-        });
+        if (requests.size()>=128 || !web.contains(item.id)) co_return QByteArray{};
         const auto ticket = newId();
-        Request pending{it==serving.end() ? Peer{} : it->first,item.id,asio::steady_timer(io)};
+        Request pending{web.provider(item.id),item.id,asio::steady_timer(io)};
         requests.emplace(ticket,&pending);
         auto cleanup = qScopeGuard([&] { requests.erase(ticket); });
         // A download can race the publishing tab's acknowledgement of its new ID.
         if (!pending.peer) {
             pending.timer.expires_after(std::chrono::seconds(1));
             co_await pending.timer.async_wait(asio::as_tuple(use_awaitable));
-            if (!serving.contains(pending.peer) || !serving.at(pending.peer).contains(item.id)) co_return QByteArray{};
+            if (!web.serves(pending.peer,item.id)) co_return QByteArray{};
         }
         command.insert("request",ticket);
         command.insert("id",item.id);
@@ -1084,49 +903,21 @@ struct Relay::Impl {
         co_await e.respond(std::move(head),riwo::buffer(result.constData(),result.size()),use_awaitable);
     }
 
-    // Different tabs can share a socket, and a single node can open several.
-    // Keep the port once per active request (including HTTP/2 streams).
-    struct Activity {
-        Reader reader;
-        std::multiset<quint16> ports;
-        Clock::time_point until;
-    };
-    QMap<QString,QMap<QString,Activity>> activity;
-
     void updateReaders()
     {
         if (readerFlush || closing) return;
         readerFlush = riwo::post(io,std::chrono::milliseconds(100),[this] {
             readerFlush = {};
-            QMap<QString,QJsonArray> next;
-            bool cooling = false;
-            for (auto f=activity.begin(); f!=activity.end();) {
-                auto& nodes = f.value();
-                for (auto i=nodes.begin(); i!=nodes.end();) {
-                    const auto& a = i.value();
-                    if (a.ports.empty() && a.until<=Clock::now()) { i=nodes.erase(i); continue; }
-                    cooling |= a.ports.empty();
-                    QJsonArray ports;
-                    for (auto port : a.ports)
-                        if (ports.isEmpty() || ports.last().toInt()!=port) ports.append(port);
-                    if (ports.isEmpty()) ports.append(a.reader.port);
-                    next[f.key()].append(QJsonObject{{"ip",a.reader.ip},{"ports",ports},{"node",a.reader.node},
-                        {"mode",a.reader.mode},{"client",a.reader.client},{"since",a.reader.since},
-                        {"connections",int(a.ports.size())}});
-                    ++i;
-                }
-                if (nodes.isEmpty()) f=activity.erase(f);
-                else ++f;
-            }
+            const auto [next,cooling] = readers.snapshot();
             if (next!=state.readers) {
                 auto previous = std::exchange(state.readers,next);
                 update(state,{},false);
                 // Send private changes only to the tab(s) owning this web share.
-                for (const auto& [id,share] : owners) {
+                for (const auto& [id,share] : web.publications()) {
                     if (previous.value(id)==next.value(id)) continue;
                     const auto bytes = QJsonDocument(QJsonObject{{"type","readers"},{"id",id},
                         {"rows",next.value(id)}}).toJson(QJsonDocument::Compact);
-                    for (const auto& [peer,owner] : peers) {
+                    for (const auto& [peer,owner] : web.clients()) {
                         if (owner==share.owner)
                             peer->write_text(std::string_view(bytes.constData(),bytes.size()),
                                 [peer,bytes](riwo::error_code,size_t) {});
@@ -1143,46 +934,19 @@ struct Relay::Impl {
         const auto node = accessNode(e,parameter ? std::string_view(parameter->to_string()) : std::string_view{});
         const bool app = e.query_parameter("app").has_value() ||
                          (!parameter && lan && !e.request().header("Origin"));
-        Reader reader{QString::fromStdString(e.remote_address()),mode,app ? "app" : "web",node,e.remote_port()};
-        auto& a = activity[id][reader.key()];
-        reader.since = a.reader.since ? a.reader.since : QDateTime::currentMSecsSinceEpoch();
-        a.reader = reader;
-        a.ports.insert(reader.port);
-        reading[&e] = reader;
-        updateReaders();
-    }
-
-    void endRead(Exchange& e,const QString& id)
-    {
-        auto it = reading.find(&e);
-        if (it==reading.end()) return;
-        const auto key = it->second.key();
-        auto& a = activity[id][key];
-        a.ports.erase(a.ports.find(it->second.port));
-        reading.erase(it);
-        if (a.ports.empty()) a.until = Clock::now()+std::chrono::milliseconds(1400);
-        else {
-            for (auto other : transfers.at(id))
-                if (auto r=reading.find(other); r!=reading.end() && r->second.key()==key) {
-                    a.reader = r->second;
-                    break;
-                }
-        }
+        readers.begin(&e,id,{QString::fromStdString(e.remote_address()),mode,app ? "app" : "web",node,e.remote_port()});
         updateReaders();
     }
 
     void invalidateReads(const QString& id)
     {
         versionRequired.insert(id);
+        readers.invalidate(id);
         for (auto& [key,pending] : requests) if (pending->id==id) pending->timer.cancel();
         if (auto active = transfers.find(id); active!=transfers.end()) {
             const auto pending = active->second;
-            for (auto exchange : pending) {
-                reading.erase(exchange);
-                exchange->cancel();
-            }
+            for (auto exchange : pending) exchange->cancel();
         }
-        activity.remove(id);
         updateReaders();
     }
 
@@ -1253,7 +1017,7 @@ struct Relay::Impl {
                 QJsonObject request{{"type","read"},{"start",qint64(range.offset)},{"length",length}};
                 block = co_await askBrowser(item,std::move(request),10);
             }
-            if (!reading.contains(&e)) co_return;
+            if (!readers.contains(&e)) co_return;
             if (block.size()!=length) {
                 if (direct && local.contains(item.id) && local.at(item.id)==direct) {
                     direct->stale = true;
@@ -1279,8 +1043,8 @@ struct Relay::Impl {
                     pace.expires_after(budget.wait);
                     co_await pace.async_wait(use_awaitable);
                 }
-                if (!reading.contains(&e) || (direct ? direct->stale || !local.contains(item.id) ||
-                    local.at(item.id)!=direct : !owners.contains(item.id))) { e.cancel(); co_return; }
+                if (!readers.contains(&e) || (direct ? direct->stale || !local.contains(item.id) ||
+                    local.at(item.id)!=direct : !web.contains(item.id))) { e.cancel(); co_return; }
                 auto [error,written] = co_await e.response_body().write(
                     riwo::buffer(block.constData()+pos,budget.bytes),asio::as_tuple(use_awaitable));
                 if (error || !written) { e.cancel(); co_return; }
@@ -1307,7 +1071,7 @@ struct Relay::Impl {
         if (lan) head.headers.add("Access-Control-Allow-Origin","*");
         co_await e.respond(std::move(head),http::body_spec::streaming(),use_awaitable);
         asio::steady_timer pulse(io);
-        while (reading.contains(&e)) {
+        while (readers.contains(&e)) {
             // Periodic writes detect an abandoned HTTP/1 connection even when
             // the viewer hasn't requested another page.
             auto [error,written] = co_await e.response_body().write(
@@ -1346,7 +1110,7 @@ struct Relay::Impl {
         }
         transfers[id].insert(&e);
         auto detach = qScopeGuard([&] {
-            endRead(e,id);
+            if (readers.end(&e)) updateReaders();
             auto& active = transfers.at(id);
             active.erase(&e);
             if (active.empty()) transfers.erase(id);
@@ -1557,7 +1321,7 @@ struct Relay::Impl {
         // stable item ID to the private owner so two clients cannot collide.
         const auto publisher = QCryptographicHash::hash(owner.toLatin1(),QCryptographicHash::Sha256).toHex();
         item.source = QString::fromStdString(e.remote_address())+" · "+QString::fromLatin1(publisher.left(6));
-        if (owners.contains(item.id) && !storage.contains(item.id)) {
+        if (web.contains(item.id) && !storage.contains(item.id)) {
             co_await respond(e,Status::conflict,"分享已更改");
             co_return;
         }
@@ -1569,8 +1333,7 @@ struct Relay::Impl {
             // Recheck ownership and the version after the asynchronous upload.
             auto previous = std::ranges::find(state.items,item.id,&Item::id);
             if (!item.textFile || previous==state.items.end() || !previous->textFile ||
-                previous->note.isEmpty()!=item.note.isEmpty() || !owners.contains(item.id) ||
-                owners.at(item.id).owner!=owner) {
+                previous->note.isEmpty()!=item.note.isEmpty() || !web.owns(item.id,owner)) {
                 co_await respond(e,Status::conflict,"分享已更改或已取消");
                 co_return;
             }
@@ -1586,7 +1349,7 @@ struct Relay::Impl {
             *previous = item;
             storage[item.id] = std::move(file);
         } else {
-            owners.emplace(item.id,WebShare{owner,Clock::now()+pollingGrace});
+            web.publish(item.id,owner,false);
             storage.emplace(item.id, std::move(file));
             state.items.prepend(item);
         }
@@ -1656,34 +1419,6 @@ struct Relay::Impl {
         riwo::post(disk,[this,path,note] { prepareFile(path,note); });
     }
 
-    // Hash and identify the source without making a second copy.
-    void scan(Item& item, Stamp& observed, QByteArray& blocks, bool note, const std::shared_ptr<std::atomic_bool>& cancelled = {})
-    {
-        observed = stamp(item.path);
-        QFile input(item.path);
-        if (observed.bytes<0 || !input.open(QIODevice::ReadOnly))
-            throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","无法读取文件"));
-        QByteArray block(webBlock,Qt::Uninitialized);
-        FileProbe probe;
-        riwo::crypto::sha256 hash;
-        while (!closing && !(cancelled && *cancelled)) {
-            const auto n = input.read(block.data(),block.size());
-            if (n<0) throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","读取中断"));
-            if (!n) break;
-            if (n!=std::min<qint64>(webBlock,observed.bytes-item.bytes))
-                throw std::runtime_error("source changed");
-            blocks += QCryptographicHash::hash(QByteArrayView(block.constData(),n),QCryptographicHash::Sha256);
-            probe.append(QByteArrayView(block.constData(),n));
-            hash.append(block.constData(),size_t(n));
-            item.bytes += n;
-        }
-        if (closing || (cancelled && *cancelled)) return;
-        if (item.bytes!=observed.bytes || stamp(item.path)!=observed)
-            throw std::runtime_error(QT_TRANSLATE_NOOP("Relay","源文件已更改"));
-        probe.classify(item,note);
-        item.sha = QString::fromStdString(hash.finalize().hex(false));
-    }
-
     static std::filesystem::path watchPath(const QString& path)
     {
         return QFileInfo(path).filesystemFilePath().lexically_normal();
@@ -1741,7 +1476,7 @@ struct Relay::Impl {
                         next = old;
                         next.missing = true;
                     } else {
-                        scan(next,observed,blocks,!old.note.isEmpty());
+                        scanFile(closing,next,observed,blocks,!old.note.isEmpty());
                         next.imageNote = old.imageNote && next.imageFile;
                     }
                 } catch (const std::exception&) { failed = true; }
@@ -1807,7 +1542,7 @@ struct Relay::Impl {
                 QFileInfo(path).absolutePath()==notes && (item.name.endsWith(".txt") || item.name.endsWith(".png"));
             if (restoredNote) item.name.remove(0,id.size()+1);
             const bool managed = path.isEmpty() || restoredNote;
-            scan(item,observed,blocks,managed && item.name.endsWith(".txt"),cancelled);
+            scanFile(closing,item,observed,blocks,managed && item.name.endsWith(".txt"),cancelled);
             item.imageNote = managed && item.imageFile && item.name.endsWith(".png");
             if (closing || (cancelled && *cancelled)) return;
         } catch (const std::exception& ex) {
@@ -1981,7 +1716,6 @@ struct Relay::Impl {
     {
         invalidateReads(id);
         versionRequired.erase(id);
-        for (auto& [peer,ids] : serving) ids.erase(id);
         if (local.erase(id)) {
             const auto row = std::ranges::find(state.items,id,&Item::id);
             if (row!=state.items.end()) (void)watcher.remove(watchPath(row->path));
@@ -1992,7 +1726,7 @@ struct Relay::Impl {
         }
         state.items.removeIf([&](const Item& item) { return item.id==id; });
         state.localShares.removeIf([&](const LocalShare& file) { return file.id==id; });
-        owners.erase(id);
+        web.remove(id);
         storage.erase(id);
 
     }
@@ -2162,7 +1896,7 @@ void Relay::approve(QString id,QString sha)
 void Relay::remove(QString id)
 {
     riwo::post(impl->io, [p = impl.get(), id] {
-        if (!p->owners.contains(id)) p->remove(id);
+        if (!p->web.contains(id)) p->remove(id);
     });
 }
 } // namespace drop

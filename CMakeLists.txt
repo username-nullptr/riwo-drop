@@ -41,7 +41,7 @@ else()
 endif()
 
 find_package(OpenSSL 3 REQUIRED)
-add_library(drop STATIC src/relay.cpp src/filemetadata.cpp src/tls.cpp src/network.cpp src/qr.cpp vendor/qrcodegen.cpp)
+add_library(drop STATIC src/relay.cpp src/filescan.cpp src/readertracker.cpp src/filemetadata.cpp src/tls.cpp src/network.cpp src/qr.cpp vendor/qrcodegen.cpp)
 target_compile_features(drop PUBLIC cxx_std_20)
 target_include_directories(drop PUBLIC src PRIVATE vendor)
 target_compile_definitions(drop PUBLIC QT_NO_KEYWORDS RIWO_OPENSSL_SUPPORT=1)
@@ -105,7 +105,7 @@ qt_add_translations(drop_ui
         translations/drop_it.ts translations/drop_pt_BR.ts translations/drop_tr.ts
     INCLUDE_DIRECTORIES src
     SOURCES src/downloads.h src/downloads.cpp src/controller.h src/controller.cpp src/nearbycatalog.cpp
-        src/relay.cpp src/preview.cpp src/main.cpp src/traymenu.cpp src/screenshot.cpp src/captureoverlay.cpp ${drop_qml}
+        src/relay.cpp src/filescan.cpp src/preview.cpp src/main.cpp src/traymenu.cpp src/screenshot.cpp src/captureoverlay.cpp ${drop_qml}
     LUPDATE_OPTIONS -source-language zh_CN -locations none -no-obsolete
     RESOURCE_PREFIX "/i18n"
 )
