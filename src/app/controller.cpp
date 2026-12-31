@@ -49,8 +49,9 @@ const nearby::Network* legacyShare(const QSettings& prefs, const QList<nearby::N
     const auto listeners = file.read(64*1024);
     const bool complete = file.atEnd() && file.error()==QFile::NoError;
     if (!file.remove() || !complete) return nullptr;
-    if (prefs.contains("share/address") || prefs.contains("share/adapter") ||
-        prefs.contains("share/lastAdapter") || prefs.contains("share/lastAddress")) return nullptr;
+    // 0.1.x clears the active keys on update but leaves picker history
+    // from earlier runs untouched. History says nothing about this session.
+    if (prefs.contains("share/address") || prefs.contains("share/adapter")) return nullptr;
     const auto port = prefs.value("share/port").toUInt();
     if (port<1024 || port>65535) return nullptr;
     const auto suffix = ":"+QByteArray::number(port);

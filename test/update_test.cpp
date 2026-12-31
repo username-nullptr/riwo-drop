@@ -454,7 +454,13 @@ int legacyClient(const QString& mode)
     prefs.setValue("test/oldLink","http://"+wifi.address()+":"+QString::number(port)+"/s/old");
     prefs.setValue("test/legacy",mode);
     prefs.setValue("share/port",port);
-    if (mode=="stopped") {
+    // Older releases leave the picker history from another run untouched.
+    if (mode=="remembered" || mode=="switched" || mode=="rememberedStopped") {
+        const auto& saved = mode=="switched" ? networks.first() : wifi;
+        prefs.setValue("share/lastAdapter",saved.id);
+        prefs.setValue("share/lastAddress",saved.address());
+    }
+    if (mode=="stopped" || mode=="rememberedStopped") {
         web.close();
         lan.close();
     } else {
@@ -554,7 +560,7 @@ void checkRestoredWeb(bool legacy)
               !prefs.contains("share/lastAdapter"),"no legacy restore without a unique active web listener");
         return;
     }
-    if (prefs.value("test/stopped").toBool()) {
+    if (mode=="rememberedStopped" || prefs.value("test/stopped").toBool()) {
         const auto session = controller.session();
         check(!session["busy"].toBool() && !session["running"].toBool() && session["link"].toString().isEmpty() &&
               session["adapterId"]=="wifi" && session["address"]==old.host(),"remember the adapter without sharing");
@@ -814,7 +820,8 @@ try {
         return drop::Updates::otherInstance()==second.processId();
     },1200),"detect instance in the same installation");
     check(second.waitForFinished() && !drop::Updates::otherInstance(),"retry after instance exits");
-    for (const auto mode : {"wifi","stopped","ambiguous"}) legacyUpgrade(mode);
+    for (const auto mode : {"wifi","remembered","switched","stopped","rememberedStopped","ambiguous"})
+        legacyUpgrade(mode);
     silentInstall();
 #endif
     QStandardPaths::setTestModeEnabled(true);
