@@ -35,29 +35,38 @@
 namespace drop {
 namespace {
 #ifdef Q_OS_WIN
-// A 0.1.x portable update stopped sharing and erased the selected adapter.
-// A unique match can restore the picker, never permission to publish files.
-void restoreLegacySelection(QSettings& prefs, const QList<nearby::Network>& networks)
+// A 0.1.x portable update erased the active share during shutdown. Only
+// resume when the previous process owned the saved web port on one adapter.
+const nearby::Network* legacyShare(const QSettings& prefs, const QList<nearby::Network>& networks)
 {
-    const auto listeners = qgetenv("RIWODROP_PREVIOUS_LISTENERS");
-    if (listeners.isEmpty()) return;
-    qunsetenv("RIWODROP_PREVIOUS_LISTENERS");
+    const auto name = qEnvironmentVariable("RIWODROP_RESUME_FILE");
+    if (name.isEmpty()) return nullptr;
+    qunsetenv("RIWODROP_RESUME_FILE");
+    static const QRegularExpression pattern(R"(^\.riwodrop-resume-[a-zA-Z0-9]{12}\z)");
+    if (!pattern.match(name).hasMatch()) return nullptr;
+    QFile file(QDir(QCoreApplication::applicationDirPath()).filePath(name));
+    if (QFileInfo(file).isSymLink() || !file.open(QIODevice::ReadOnly)) return nullptr;
+    const auto listeners = file.read(64*1024);
+    const bool complete = file.atEnd() && file.error()==QFile::NoError;
+    if (!file.remove() || !complete) return nullptr;
     if (prefs.contains("share/address") || prefs.contains("share/adapter") ||
-        prefs.contains("share/lastAdapter") || prefs.contains("share/lastAddress")) return;
+        prefs.contains("share/lastAdapter") || prefs.contains("share/lastAddress")) return nullptr;
     const auto port = prefs.value("share/port").toUInt();
-    if (port<1024 || port>65535) return;
-    const auto endpoints = listeners.split(',');
+    if (port<1024 || port>65535) return nullptr;
+    const auto suffix = ":"+QByteArray::number(port);
+    QByteArray address;
+    for (const auto& endpoint : listeners.split(',')) {
+        if (!endpoint.endsWith(suffix)) continue;
+        if (!address.isEmpty()) return nullptr;
+        address = endpoint.chopped(suffix.size());
+    }
     const nearby::Network* match = nullptr;
     for (const auto& net : networks) {
-        const auto endpoint = QByteArray::number(net.ip.to_uint())+":"+QByteArray::number(port);
-        if (!endpoints.contains(endpoint)) continue;
-        if (match) return;
+        if (QByteArray::number(net.ip.to_uint())!=address) continue;
+        if (match) return nullptr;
         match = &net;
     }
-    if (!match) return;
-    prefs.setValue("share/lastAdapter",match->id);
-    prefs.setValue("share/lastAddress",match->address());
-    prefs.sync();
+    return match;
 }
 
 // Handle the shell command before Windows hides the surface. A visibility
@@ -261,7 +270,10 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
     catalog.start(hostId);
     clock.start(500);
 #ifdef Q_OS_WIN
-    restoreLegacySelection(prefs,catalog.networks());
+    if (const auto* previous = legacyShare(prefs,catalog.networks())) {
+        listen(previous->address(),previous->id);
+        return;
+    }
 #endif
     // A legacy "all" setting does not identify a network the user chose.
     const auto address = prefs.value("share/address").toString();

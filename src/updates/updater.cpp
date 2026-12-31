@@ -9,6 +9,7 @@
 #ifdef Q_OS_WIN
 #include <QCryptographicHash>
 #include <QScopeGuard>
+#include <QTemporaryFile>
 #include <QtEndian>
 #include <winsock2.h>
 #include <qt_windows.h>
@@ -251,18 +252,29 @@ int main(int argc,char** argv)
     restart.setProgram(program);
     restart.setWorkingDirectory(target.path());
 #ifdef Q_OS_WIN
-    // Pass only a one-launch selection hint, never the old sockets.
+    // Only the restarted app should consume this snapshot. Close the
+    // temporary file's native handle before the app tries to remove it.
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.remove("RIWODROP_RESUME_FILE");
+    QString resumePath;
     if (result==drop::InstallResult::Installed && !listeners.isEmpty()) {
-        auto env = QProcessEnvironment::systemEnvironment();
-        env.insert("RIWODROP_PREVIOUS_LISTENERS",QString::fromLatin1(listeners));
-        restart.setProcessEnvironment(env);
+        QTemporaryFile resume(target.filePath(".riwodrop-resume-XXXXXXXXXXXX"));
+        if (resume.open() && resume.write(listeners)==listeners.size() && resume.flush()) {
+            resumePath = resume.fileName();
+            resume.setAutoRemove(false);
+            env.insert("RIWODROP_RESUME_FILE",QFileInfo(resumePath).fileName());
+        }
     }
+    restart.setProcessEnvironment(env);
     restart.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
         args->inheritHandles = false;
         args->startupInfo->dwFlags &= ~STARTF_USESTDHANDLES;
     });
 #endif
     if (!manual && !restart.startDetached()) {
+#ifdef Q_OS_WIN
+        if (!resumePath.isEmpty()) QFile::remove(resumePath);
+#endif
         if (result==drop::InstallResult::Installed) report("restart");
         return 5;
     }

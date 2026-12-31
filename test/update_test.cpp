@@ -442,20 +442,25 @@ drop::nearby::Config installedNetwork()
 
 // 0.1.3 launches the *new* portable helper with the old listeners still
 // open, then removes both selection keys before the new app can read them.
-int legacyClient(bool ambiguous)
+int legacyClient(const QString& mode)
 {
     const auto networks = installedNetwork().interfaces();
     const auto wifi = networks.last();
     asio::io_context io;
     asio::ip::tcp::acceptor web(io,{wifi.ip,0});
     const auto port = web.local_endpoint().port();
-    asio::ip::tcp::acceptor lan(io,{networks.first().ip,ambiguous ? port : quint16(0)});
+    asio::ip::tcp::acceptor lan(io,{networks.first().ip,mode=="ambiguous" ? port : quint16(0)});
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
     prefs.setValue("test/oldLink","http://"+wifi.address()+":"+QString::number(port)+"/s/old");
-    prefs.setValue("test/ambiguous",ambiguous);
+    prefs.setValue("test/legacy",mode);
     prefs.setValue("share/port",port);
-    prefs.setValue("share/address",wifi.address());
-    prefs.setValue("share/adapter",wifi.id);
+    if (mode=="stopped") {
+        web.close();
+        lan.close();
+    } else {
+        prefs.setValue("share/address",wifi.address());
+        prefs.setValue("share/adapter",wifi.id);
+    }
     prefs.sync();
     QDir target(QCoreApplication::applicationDirPath()), work(target);
     check(work.cdUp(),"legacy update directory");
@@ -476,19 +481,21 @@ void checkRelaunch(const QDir& target)
     if (result.size()) throw std::runtime_error(result.readAll().toStdString());
 }
 
-void legacyUpgrade(bool ambiguous)
+void legacyUpgrade(const QString& mode)
 {
     QTemporaryDir temp;
     check(temp.isValid(),"temporary legacy upgrade directory");
     const QDir work(temp.path()), target(work.filePath("target"));
     QProcess client;
     client.setProcessEnvironment(stagePortable(work));
-    client.start(target.filePath(appName),{"--legacy-client",ambiguous ? "ambiguous" : "wifi"});
+    client.start(target.filePath(appName),{"--legacy-client",mode});
     check(client.waitForFinished(5000) && !client.exitCode(),"run legacy client");
     check(QTest::qWaitFor([&]{ return target.exists("relaunched") && work.exists(".complete"); },7000),
           "legacy update restarted");
     check(target.exists("config/Riwo/RiwoDrop.ini"),"legacy settings survive file replacement");
     checkRelaunch(target);
+    check(target.entryList({".riwodrop-resume-*"},QDir::Files|QDir::Hidden).isEmpty(),
+          "consume the update snapshot exactly once");
 }
 
 int installedClient(const QString& mode)
@@ -540,23 +547,24 @@ void checkRestoredWeb(bool legacy)
     drop::Controller controller(installedNetwork());
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
     const auto old = prefs.value("test/oldLink").toUrl();
-    if (prefs.value("test/ambiguous").toBool()) {
+    const auto mode = prefs.value("test/legacy").toString();
+    if (mode=="ambiguous" || mode=="stopped") {
         check(controller.session()["address"].toString().isEmpty() && !controller.session()["running"].toBool() &&
-              !prefs.contains("share/lastAdapter"),"never guess between two matching adapters");
+              !controller.session()["busy"].toBool() && !prefs.contains("share/address") &&
+              !prefs.contains("share/lastAdapter"),"no legacy restore without a unique active web listener");
         return;
     }
-    if (legacy || prefs.value("test/stopped").toBool()) {
+    if (prefs.value("test/stopped").toBool()) {
         const auto session = controller.session();
         check(!session["busy"].toBool() && !session["running"].toBool() && session["link"].toString().isEmpty() &&
               session["adapterId"]=="wifi" && session["address"]==old.host(),"remember the adapter without sharing");
-        if (!legacy) return;
-        check(prefs.value("share/lastAdapter")=="wifi" && prefs.value("share/lastAddress")==old.host() &&
-              !prefs.contains("share/address"),"persist only the recovered adapter after a legacy upgrade");
-        controller.setSharing(true);
+        return;
     }
     check(QTest::qWaitFor([&]{ return !controller.session()["link"].toString().isEmpty(); },1500),
           "restore sharing on the first launch after updating");
     const auto link = controller.session()["link"].toUrl();
+    check(prefs.value("share/adapter")=="wifi" && prefs.value("share/address")==old.host(),
+          "save the restored active adapter for subsequent restarts");
     check(link.host()=="127.0.0.2" && (legacy || link.port()==old.port()) && link.path()!=old.path() &&
           controller.session()["adapterId"]=="wifi","new session on the saved endpoint");
     QNetworkAccessManager browser;
@@ -565,8 +573,9 @@ void checkRestoredWeb(bool legacy)
     check(QTest::qWaitFor([&]{ return reply->isFinished(); },2000) &&
           reply->attribute(QNetworkRequest::HttpStatusCodeAttribute)==200 &&
           reply->readAll().contains("<title>Riwo Drop"),"open the new web page without a second restart");
-    if (legacy && link.port()!=old.port()) return;
-    auto stale = browser.get(QNetworkRequest(old));
+    auto staleLink = old;
+    staleLink.setPort(link.port());
+    auto stale = browser.get(QNetworkRequest(staleLink));
     check(QTest::qWaitFor([&]{ return stale->isFinished(); },2000) &&
           stale->attribute(QNetworkRequest::HttpStatusCodeAttribute)==404,"pre-update link stays invalid");
 }
@@ -762,7 +771,7 @@ int main(int argc,char** argv)
 try {
     QCoreApplication app(argc,argv);
 #ifdef Q_OS_WIN
-    if (app.arguments().contains("--legacy-client")) return legacyClient(app.arguments().last()=="ambiguous");
+    if (app.arguments().contains("--legacy-client")) return legacyClient(app.arguments().last());
     if (app.arguments().contains("--installed-client")) return installedClient(app.arguments().last());
     if (QFileInfo(app.applicationFilePath()).fileName()==setupName) {
         const QDir target(qEnvironmentVariable("RIWODROP_TEST_TARGET"));
@@ -805,8 +814,7 @@ try {
         return drop::Updates::otherInstance()==second.processId();
     },1200),"detect instance in the same installation");
     check(second.waitForFinished() && !drop::Updates::otherInstance(),"retry after instance exits");
-    legacyUpgrade(false);
-    legacyUpgrade(true);
+    for (const auto mode : {"wifi","stopped","ambiguous"}) legacyUpgrade(mode);
     silentInstall();
 #endif
     QStandardPaths::setTestModeEnabled(true);
