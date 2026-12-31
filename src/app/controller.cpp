@@ -35,6 +35,31 @@
 namespace drop {
 namespace {
 #ifdef Q_OS_WIN
+// A 0.1.x portable update stopped sharing and erased the selected adapter.
+// A unique match can restore the picker, never permission to publish files.
+void restoreLegacySelection(QSettings& prefs, const QList<nearby::Network>& networks)
+{
+    const auto listeners = qgetenv("RIWODROP_PREVIOUS_LISTENERS");
+    if (listeners.isEmpty()) return;
+    qunsetenv("RIWODROP_PREVIOUS_LISTENERS");
+    if (prefs.contains("share/address") || prefs.contains("share/adapter") ||
+        prefs.contains("share/lastAdapter") || prefs.contains("share/lastAddress")) return;
+    const auto port = prefs.value("share/port").toUInt();
+    if (port<1024 || port>65535) return;
+    const auto endpoints = listeners.split(',');
+    const nearby::Network* match = nullptr;
+    for (const auto& net : networks) {
+        const auto endpoint = QByteArray::number(net.ip.to_uint())+":"+QByteArray::number(port);
+        if (!endpoints.contains(endpoint)) continue;
+        if (match) return;
+        match = &net;
+    }
+    if (!match) return;
+    prefs.setValue("share/lastAdapter",match->id);
+    prefs.setValue("share/lastAddress",match->address());
+    prefs.sync();
+}
+
 // Handle the shell command before Windows hides the surface. A visibility
 // notification is too late, and sent commands can bypass Qt's event filters.
 LRESULT CALLBACK taskbarCommand(HWND hwnd, UINT message, WPARAM command, LPARAM param,
@@ -235,6 +260,9 @@ Controller::Controller(nearby::Config network, QSettings* loginItems)
     });
     catalog.start(hostId);
     clock.start(500);
+#ifdef Q_OS_WIN
+    restoreLegacySelection(prefs,catalog.networks());
+#endif
     // A legacy "all" setting does not identify a network the user chose.
     const auto address = prefs.value("share/address").toString();
     const auto adapter = prefs.value("share/adapter").toString();

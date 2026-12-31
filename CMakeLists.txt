@@ -159,7 +159,7 @@ if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_dependencies(RiwoDrop RiwoUpdater)
 endif()
 if(WIN32)
-    target_link_libraries(RiwoUpdater PRIVATE shell32 ole32)
+    target_link_libraries(RiwoUpdater PRIVATE shell32 ole32 iphlpapi)
     target_link_libraries(drop_ui PRIVATE comctl32 dwmapi iphlpapi ole32 crypt32 windowsapp)
     # Qt 6.5.2's EVR scheduler can spin on a paused presentation clock.
     if(MSVC AND Qt6_VERSION VERSION_EQUAL "6.5.2")

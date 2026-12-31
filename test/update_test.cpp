@@ -16,6 +16,9 @@
 #include <QTest>
 #include <openssl/evp.h>
 #include <iostream>
+#ifdef Q_OS_WIN
+#include <asio/ip/tcp.hpp>
+#endif
 #ifdef Q_OS_LINUX
 #include <filesystem>
 #endif
@@ -378,28 +381,34 @@ const QString appName = "RiwoDrop", helperName = "RiwoUpdater";
 #endif
 
 // Use the test executable as an offline stand-in for the installed application.
+QProcessEnvironment stagePortable(const QDir& work)
+{
+    const QDir bin(QCoreApplication::applicationDirPath()), payload(work.filePath("payload/app"));
+    check(work.mkpath("payload/app") && work.mkdir("target"),"stage restart test");
+    for (const auto& root : {QDir(work.filePath("target")),payload}) {
+        check(QFile::copy(bin.filePath(helperName),root.filePath(helperName)) &&
+              QFile::copy(QCoreApplication::applicationFilePath(),root.filePath(appName)) &&
+              QFile(root.filePath("qt.conf")).open(QIODevice::WriteOnly),"stage offline app");
+    }
+    check(QFile(payload.filePath("new-version")).open(QIODevice::WriteOnly),"stage version marker");
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.insert("PATH",bin.path()+QDir::listSeparator()+env.value("PATH"));
+    return env;
+}
+
 void restartModes()
 {
-    const QDir bin(QCoreApplication::applicationDirPath());
     for (bool manual : {true,false}) {
         QTemporaryDir temp;
+        check(temp.isValid(),"temporary restart directory");
         const QDir work(temp.path()), target(work.filePath("target")), payload(work.filePath("payload/app"));
-        check(temp.isValid() && work.mkpath("payload/app") && work.mkdir("target"),"stage restart test");
-        for (const auto& root : {target,payload}) {
-            check(QFile::copy(bin.filePath(helperName),root.filePath(helperName)) &&
-                  QFile::copy(QCoreApplication::applicationFilePath(),root.filePath(appName)) &&
-                  QFile(root.filePath("qt.conf")).open(QIODevice::WriteOnly),"stage offline app");
-        }
-        check(QFile(payload.filePath("new-version")).open(QIODevice::WriteOnly),"stage version marker");
+        QProcess helper;
+        helper.setProcessEnvironment(stagePortable(work));
         QProcess parent;
         parent.start(QCoreApplication::applicationFilePath(),{"--update-parent"});
         check(parent.waitForStarted(),"start simulated app");
         QStringList args{target.path(),QString::number(parent.processId()),"v" DROP_VERSION,work.path()};
         if (manual) args.append("--no-restart");
-        QProcess helper;
-        auto env = QProcessEnvironment::systemEnvironment();
-        env.insert("PATH",bin.path()+QDir::listSeparator()+env.value("PATH"));
-        helper.setProcessEnvironment(env);
         helper.start(payload.filePath(helperName),args);
         check(helper.waitForStarted() && parent.waitForFinished() && helper.waitForFinished() &&
               helper.exitStatus()==QProcess::NormalExit && !helper.exitCode() &&
@@ -425,7 +434,61 @@ drop::nearby::Config installedNetwork()
     wifi.id = "wifi";
     wifi.ip = asio::ip::make_address_v4("127.0.0.2");
     wifi.prefix = 8;
-    return {[wifi] { return QList{wifi}; },0};
+    auto ethernet = wifi;
+    ethernet.id = "ethernet";
+    ethernet.ip = asio::ip::make_address_v4("127.0.0.3");
+    return {[ethernet,wifi] { return QList{ethernet,wifi}; },0};
+}
+
+// 0.1.3 launches the *new* portable helper with the old listeners still
+// open, then removes both selection keys before the new app can read them.
+int legacyClient(bool ambiguous)
+{
+    const auto networks = installedNetwork().interfaces();
+    const auto wifi = networks.last();
+    asio::io_context io;
+    asio::ip::tcp::acceptor web(io,{wifi.ip,0});
+    const auto port = web.local_endpoint().port();
+    asio::ip::tcp::acceptor lan(io,{networks.first().ip,ambiguous ? port : quint16(0)});
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    prefs.setValue("test/oldLink","http://"+wifi.address()+":"+QString::number(port)+"/s/old");
+    prefs.setValue("test/ambiguous",ambiguous);
+    prefs.setValue("share/port",port);
+    prefs.setValue("share/address",wifi.address());
+    prefs.setValue("share/adapter",wifi.id);
+    prefs.sync();
+    QDir target(QCoreApplication::applicationDirPath()), work(target);
+    check(work.cdUp(),"legacy update directory");
+    const QDir payload(work.filePath("payload/app"));
+    check(QProcess::startDetached(payload.filePath(helperName),
+          {target.path(),QString::number(QCoreApplication::applicationPid()),"v" DROP_VERSION,work.path()},
+          payload.path()),"launch portable helper from legacy client");
+    prefs.remove("share/adapter");
+    prefs.remove("share/address");
+    prefs.sync();
+    return 0;
+}
+
+void checkRelaunch(const QDir& target)
+{
+    QFile result(target.filePath("relaunched"));
+    check(result.open(QIODevice::ReadOnly),"read restart result");
+    if (result.size()) throw std::runtime_error(result.readAll().toStdString());
+}
+
+void legacyUpgrade(bool ambiguous)
+{
+    QTemporaryDir temp;
+    check(temp.isValid(),"temporary legacy upgrade directory");
+    const QDir work(temp.path()), target(work.filePath("target"));
+    QProcess client;
+    client.setProcessEnvironment(stagePortable(work));
+    client.start(target.filePath(appName),{"--legacy-client",ambiguous ? "ambiguous" : "wifi"});
+    check(client.waitForFinished(5000) && !client.exitCode(),"run legacy client");
+    check(QTest::qWaitFor([&]{ return target.exists("relaunched") && work.exists(".complete"); },7000),
+          "legacy update restarted");
+    check(target.exists("config/Riwo/RiwoDrop.ini"),"legacy settings survive file replacement");
+    checkRelaunch(target);
 }
 
 int installedClient(const QString& mode)
@@ -472,21 +535,29 @@ int installedClient(const QString& mode)
     return prefs.value("updates/failed").toBool() ? 1 : 0;
 }
 
-void checkRestoredWeb()
+void checkRestoredWeb(bool legacy)
 {
     drop::Controller controller(installedNetwork());
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
     const auto old = prefs.value("test/oldLink").toUrl();
-    if (prefs.value("test/stopped").toBool()) {
+    if (prefs.value("test/ambiguous").toBool()) {
+        check(controller.session()["address"].toString().isEmpty() && !controller.session()["running"].toBool() &&
+              !prefs.contains("share/lastAdapter"),"never guess between two matching adapters");
+        return;
+    }
+    if (legacy || prefs.value("test/stopped").toBool()) {
         const auto session = controller.session();
         check(!session["busy"].toBool() && !session["running"].toBool() && session["link"].toString().isEmpty() &&
               session["adapterId"]=="wifi" && session["address"]==old.host(),"remember the adapter without sharing");
-        return;
+        if (!legacy) return;
+        check(prefs.value("share/lastAdapter")=="wifi" && prefs.value("share/lastAddress")==old.host() &&
+              !prefs.contains("share/address"),"persist only the recovered adapter after a legacy upgrade");
+        controller.setSharing(true);
     }
     check(QTest::qWaitFor([&]{ return !controller.session()["link"].toString().isEmpty(); },1500),
           "restore sharing on the first launch after updating");
     const auto link = controller.session()["link"].toUrl();
-    check(link.host()=="127.0.0.2" && link.port()==old.port() && link.path()!=old.path() &&
+    check(link.host()=="127.0.0.2" && (legacy || link.port()==old.port()) && link.path()!=old.path() &&
           controller.session()["adapterId"]=="wifi","new session on the saved endpoint");
     QNetworkAccessManager browser;
     browser.setProxy(QNetworkProxy::NoProxy);
@@ -494,6 +565,7 @@ void checkRestoredWeb()
     check(QTest::qWaitFor([&]{ return reply->isFinished(); },2000) &&
           reply->attribute(QNetworkRequest::HttpStatusCodeAttribute)==200 &&
           reply->readAll().contains("<title>Riwo Drop"),"open the new web page without a second restart");
+    if (legacy && link.port()!=old.port()) return;
     auto stale = browser.get(QNetworkRequest(old));
     check(QTest::qWaitFor([&]{ return stale->isFinished(); },2000) &&
           stale->attribute(QNetworkRequest::HttpStatusCodeAttribute)==404,"pre-update link stays invalid");
@@ -526,11 +598,7 @@ void silentInstall()
               "install in place silently, then validate the requested version");
         check(QTest::qWaitFor([&]{return target.exists("relaunched");},manual ? 500 : 6000)!=manual,
               "installed app only restarts in automatic mode");
-        if (!manual) {
-            QFile result(target.filePath("relaunched"));
-            check(result.open(QIODevice::ReadOnly),"read restart result");
-            if (result.size()) throw std::runtime_error(result.readAll().toStdString());
-        }
+        if (!manual) checkRelaunch(target);
     }
 }
 #endif
@@ -694,6 +762,7 @@ int main(int argc,char** argv)
 try {
     QCoreApplication app(argc,argv);
 #ifdef Q_OS_WIN
+    if (app.arguments().contains("--legacy-client")) return legacyClient(app.arguments().last()=="ambiguous");
     if (app.arguments().contains("--installed-client")) return installedClient(app.arguments().last());
     if (QFileInfo(app.applicationFilePath()).fileName()==setupName) {
         const QDir target(qEnvironmentVariable("RIWODROP_TEST_TARGET"));
@@ -717,8 +786,8 @@ try {
         QSaveFile result(dir.filePath("relaunched"));
         if (!result.open(QIODevice::WriteOnly)) return 1;
 #ifdef Q_OS_WIN
-        if (dir.exists("Uninstall.exe")) {
-            try { checkRestoredWeb(); }
+        if (dir.exists("config") || dir.exists("Uninstall.exe")) {
+            try { checkRestoredWeb(!dir.exists("Uninstall.exe")); }
             catch (const std::exception& e) { result.write(e.what()); }
         }
 #endif
@@ -736,6 +805,8 @@ try {
         return drop::Updates::otherInstance()==second.processId();
     },1200),"detect instance in the same installation");
     check(second.waitForFinished() && !drop::Updates::otherInstance(),"retry after instance exits");
+    legacyUpgrade(false);
+    legacyUpgrade(true);
     silentInstall();
 #endif
     QStandardPaths::setTestModeEnabled(true);

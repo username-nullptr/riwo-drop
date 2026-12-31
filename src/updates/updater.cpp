@@ -9,7 +9,10 @@
 #ifdef Q_OS_WIN
 #include <QCryptographicHash>
 #include <QScopeGuard>
+#include <QtEndian>
+#include <winsock2.h>
 #include <qt_windows.h>
+#include <iphlpapi.h>
 #include <shellapi.h>
 #else
 #include <signal.h>
@@ -61,6 +64,30 @@ void report(const QString& reason, const QString& detail = {})
 }
 
 #ifdef Q_OS_WIN
+// Portable clients through 0.1.3 start this helper with their listeners
+// inherited, then erase the web address and adapter. The saved port survives.
+QByteArray previousListeners(DWORD pid)
+{
+    if (!pid) return {};
+    DWORD bytes = 4096;
+    for (int i=0;i<3;++i) {
+        QByteArray buffer(bytes,Qt::Uninitialized);
+        const auto status = GetExtendedTcpTable(buffer.data(),&bytes,FALSE,AF_INET,TCP_TABLE_OWNER_PID_LISTENER,0);
+        if (status==ERROR_INSUFFICIENT_BUFFER) continue;
+        if (status!=NO_ERROR) return {};
+        const auto table = reinterpret_cast<const MIB_TCPTABLE_OWNER_PID*>(buffer.constData());
+        QByteArrayList entries;
+        for (DWORD n=0;n<table->dwNumEntries;++n) {
+            const auto& row = table->table[n];
+            if (row.dwOwningPid!=pid || !row.dwLocalAddr) continue;
+            entries.append(QByteArray::number(qFromBigEndian<quint32>(row.dwLocalAddr))+":"+
+                           QByteArray::number(qFromBigEndian<quint16>(row.dwLocalPort)));
+        }
+        return entries.join(',');
+    }
+    return {};
+}
+
 int installWindows(const QStringList& args)
 {
     const bool manual = args.size()==7 && args.last()=="--no-restart";
@@ -194,6 +221,9 @@ int main(int argc,char** argv)
         !target.exists("qt.conf") || !target.exists(QFileInfo(app.applicationFilePath()).fileName()) ||
         !payload.exists(name) || !payload.canonicalPath().startsWith(work.canonicalPath()+"/payload/")) return 2;
     QLockFile lock(target.filePath(".riwodrop-update.lock"));
+#ifdef Q_OS_WIN
+    const auto listeners = manual ? QByteArray{} : previousListeners(args[2].toUInt());
+#endif
     if (!waitForExit(args[2].toLongLong()) || !lock.tryLock()) {
         report("locked");
         return 3;
@@ -217,7 +247,22 @@ int main(int argc,char** argv)
     // Keep backups available for manual recovery if any file could not be restored.
     if (result==drop::InstallResult::RestoreFailed) return 4;
     lock.unlock();
-    if (!manual && !QProcess::startDetached(program,{},target.path())) {
+    QProcess restart;
+    restart.setProgram(program);
+    restart.setWorkingDirectory(target.path());
+#ifdef Q_OS_WIN
+    // Pass only a one-launch selection hint, never the old sockets.
+    if (result==drop::InstallResult::Installed && !listeners.isEmpty()) {
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("RIWODROP_PREVIOUS_LISTENERS",QString::fromLatin1(listeners));
+        restart.setProcessEnvironment(env);
+    }
+    restart.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
+        args->inheritHandles = false;
+        args->startupInfo->dwFlags &= ~STARTF_USESTDHANDLES;
+    });
+#endif
+    if (!manual && !restart.startDetached()) {
         if (result==drop::InstallResult::Installed) report("restart");
         return 5;
     }
