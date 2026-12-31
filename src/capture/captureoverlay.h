@@ -33,6 +33,7 @@ public:
     Q_INVOKABLE void textSelectionChanged();
     Q_INVOKABLE void commitText(bool cancel = false);
     Q_INVOKABLE void copyRecognition();
+    Q_INVOKABLE void shareRecognition();
     Q_INVOKABLE bool saveImage(const QUrl& url);
 Q_SIGNALS:
     void toolsChanged();
@@ -129,7 +130,7 @@ private:
     bool restoringText = false;
     Mark draft{};
     CaptureCanvas* canvas;
-    QQuickItem *bar = nullptr, *editor = nullptr;
+    QQuickItem *bar = nullptr, *options = nullptr, *editor = nullptr;
     QSyntaxHighlighter* highlighter = nullptr;
     QQuickPaintedItem* strokeLayer;
     QString recognized;

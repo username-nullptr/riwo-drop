@@ -32,6 +32,10 @@ try {
             check(!korean.isNull() && drop::recognizeText(korean)=="한국어 12345",
                   "Korean OCR reads Hangul independently of system fonts");
 #ifdef RIWODROP_OCR_PADDLE
+            // Settings shortcut and its adjacent Reset button, at 100% scaling.
+            const QImage shortcut(fixtures.filePath("ocr-shortcut.png"));
+            check(!shortcut.isNull() && drop::recognizeText(shortcut)=="Ctrl+Shift+A Reset",
+                  "OCR keeps the space before Reset but not inside the shortcut");
             QImage bilingual(qMax(mixed.width(),korean.width()),mixed.height()+korean.height(),QImage::Format_RGB32);
             bilingual.fill(Qt::white);
             QPainter page(&bilingual);

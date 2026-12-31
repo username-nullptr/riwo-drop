@@ -2,6 +2,7 @@
 #include "ocrmodel.h"
 #include "textdetector.h"
 #include <QDebug>
+#include <QRegularExpression>
 #include <algorithm>
 #include <array>
 #include <stdexcept>
@@ -184,6 +185,17 @@ void recheckPrefix(const QImage& crop, Reading& word)
         word = std::move(label);
 }
 
+// The reader can insert a space after '+' in a small shortcut label.
+// Match a whole detection box so formulas and gaps between controls survive.
+void compactShortcut(QString& text)
+{
+    if (!text.contains('+') || !text.contains(' ')) return;
+    static const QRegularExpression shortcut(QStringLiteral(
+        R"(^(?:(?:Ctrl|Alt|Shift|Meta) *\+ *)+(?:[A-Z0-9]|F(?:[1-9]|1[0-2]))$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    if (shortcut.match(text).hasMatch()) text.remove(' ');
+}
+
 // In a monospaced font a zero can have a slash or dot. Only disambiguate
 // when both shapes occur together and the visible glyphs align one-to-one
 // with the transcript. Never infer a character from the format of an ID.
@@ -272,6 +284,7 @@ QString recognizeText(const QImage& image)
                 }
                 if (word.confidence>=0.90f && word.has(QChar::Script_Cyrillic)) seenCyrillic = true;
                 compareZeros(crop,word.text);
+                compactShortcut(word.text);
                 if (word.confidence>=0.5f && !word.text.isEmpty()) words.append(word.text);
             }
             if (!words.isEmpty()) lines.append(words.join(' '));

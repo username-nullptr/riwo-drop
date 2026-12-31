@@ -117,7 +117,7 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(pro
 
 `ocr` 在引擎不可用时返回 77，CTest 将它标为跳过。`ocr_bundled` 检查 12 种语言、小字号混排和深色多行文字。系统缺少字形时，动态语言样图只检查数字及模型文件。固定样图 [ocr-mixed.pgm](../test/ocr-mixed.pgm) 和 [ocr-ko.pgm](../test/ocr-ko.pgm) 始终验证中英混排和韩文。
 
-Windows 和 Linux x64 默认使用[多语言 PP-OCRv5 CPU 方案](development.md#离线文字识别)。`ocr_optimized` 检查深浅色主题的图标、单字符、比较符、纯数字编号、列表和并发识别。缺少必要字形时该测试会跳过，发布前请检查测试结果。`RIWODROP_BENCH_REPLAY` 可在不同机器上复测同一组像素。Windows 还保留了[检测与 Tesseract 混合方案](ocr-optimization.md)。
+Windows 和 Linux x64 默认使用[多语言 PP-OCRv5 CPU 方案](development.md#离线文字识别)。该配置下，`ocr_bundled` 逐字比对[快捷键样图](../test/ocr-shortcut.png)的输出 `Ctrl+Shift+A Reset`，检查快捷键内部和按钮之间的空格。`ocr_optimized` 还会检查公式 `A + B = C` 的空格、深浅色主题的图标、单字符、比较符、纯数字编号、列表和并发识别。缺少必要字形时该测试会跳过，发布前请检查测试结果。`RIWODROP_BENCH_REPLAY` 可在不同机器上复测同一组像素。Windows 还保留了[检测与 Tesseract 混合方案](ocr-optimization.md)。
 
 [权重量化和整窗图标测试](ocr-quantization.md)记录了三种模型配置、实际安装包和测试方法。`RIWODROP_BENCH_UI=1` 可从现有界面截图生成 12 张整窗对照。基准与识别会话均只使用 CPU。
 

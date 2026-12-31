@@ -323,6 +323,7 @@ void Controller::load(QQmlApplicationEngine& engine)
         Q_EMIT tabRequested(0);
         relay.imageNote(image,Screenshot::tr("截图"));
     });
+    connect(screenshot,&Screenshot::textShareRequested,this,&Controller::note);
     connect(screenshot,&Screenshot::shortcutChanged,this,[this,screenshot] {
         persist("ui/screenshotShortcut",screenshot->shortcut());
     });

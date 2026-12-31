@@ -32,6 +32,7 @@ Q_SIGNALS:
     void activated();
     void copied();
     void shareRequested(const QImage& image);
+    void textShareRequested(const QString& text);
     void annotated(const QImage& image);
     void failed();
 

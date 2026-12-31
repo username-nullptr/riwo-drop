@@ -313,6 +313,7 @@ Item {
     Popup {
         id: recognition
         objectName: "recognition"
+        property bool hasText: false
         modal: true; focus: true; padding: 12
         enter: MenuEnter {}
         exit: MenuExit {}
@@ -334,14 +335,26 @@ Item {
                 }
             }
             RowLayout {
-                Layout.fillWidth: true
-                Item { Layout.fillWidth: true }
-                AppButton { text: qsTranslate("drop::Screenshot","关闭"); onClicked: recognition.close() }
+                Layout.alignment: Qt.AlignRight
                 AppButton {
-                    id: copyText
+                    id: closeText
+                    text: qsTranslate("drop::Screenshot","关闭")
+                    onClicked: recognition.close()
+                }
+                AppButton {
+                    id: shareText
+                    objectName: "shareText"
+                    kind: "pale"; glyph: "Plus"
+                    text: qsTranslate("drop::Screenshot","分享")
+                    enabled: recognition.hasText
+                    onClicked: root.capture.shareRecognition()
+                }
+                AppButton {
                     objectName: "copyText"
                     kind: "primary"; glyph: "Copy"
                     text: qsTranslate("drop::Screenshot","复制全文")
+                    iconOnly: closeText.fullWidth+shareText.fullWidth+fullWidth+2*parent.spacing>recognition.availableWidth
+                    enabled: recognition.hasText
                     onClicked: root.capture.copyRecognition()
                 }
             }
@@ -353,15 +366,15 @@ Item {
                 recognition.y = area.y
                 recognition.width = area.width
                 recognition.height = area.height
-                copyText.enabled = false
+                recognition.hasText = false
                 result.text = qsTranslate("drop::Screenshot","正在识别文字…")
                 recognition.open()
                 result.forceActiveFocus()
             }
             function onRecognitionFinished(text,success) {
-                copyText.enabled = success && !!text
+                recognition.hasText = success && text.trim().length>0
                 result.text = !success ? qsTranslate("drop::Screenshot","识别失败，请检查 OCR 组件和语言文件。") :
-                              text || qsTranslate("drop::Screenshot","未识别到文字")
+                              recognition.hasText ? text : qsTranslate("drop::Screenshot","未识别到文字")
                 result.cursorPosition = 0
             }
         }

@@ -386,6 +386,8 @@ int main(int argc,char** argv)
         if (!numbered.contains("1 New file") || !numbered.contains("2 Save as") || !numbered.contains("3 Print") ||
             second.get().remove(' ')!="Alt+F4") qFatal("Concurrent OCR lost numbering or shortcut");
 #ifdef RIWODROP_OCR_PADDLE
+        if (drop::recognizeText(label("A + B = C"))!="A + B = C")
+            qFatal("Shortcut cleanup changed spacing in a formula");
         if (drop::recognizeText(label("00100")).remove(' ')!="00100")
             qFatal("Disambiguation changed an all-numeric identifier");
 #endif

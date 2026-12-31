@@ -141,6 +141,38 @@ void screenshot()
         ui.controller.setLanguage("pt_BR");
         ui.controller.setTheme("Light");
         QTest::qWait(animationWait);
+        {
+            // A top-edge crop leaves room for the dimensions only below the image.
+            capture->capture();
+            screen = overlay();
+            const QPoint from(10,0), to(screen->width()-10,150);
+            QTest::mousePress(screen,Qt::LeftButton,Qt::NoModifier,from);
+            QTest::mouseMove(screen,to);
+            const auto dragging = view()->grabWindow();
+            QTest::mouseRelease(screen,Qt::LeftButton,Qt::NoModifier,to);
+            QTest::qWait(animationWait);
+            const auto settled = view()->grabWindow();
+            if (shots) check(settled.save("capture-top.png"),"top-edge screenshot selection");
+            const auto panelColor = drop::findTheme("Light")->panel;
+            check(dragging.pixelColor(from.x()+10,to.y()+11)==panelColor,
+                  "dimensions remain visible below the top-edge crop");
+            const auto crop = screen->property("tools").toMap()["crop"].toRect();
+            const QPoint corner(screen->width()/2,screen->height()-1);
+            drag(crop.bottomRight(),corner);
+            const auto tall = view()->grabWindow();
+            check(tall.pixelColor(corner.x()+12,12)==panelColor,"full-height crop shows dimensions on the free side");
+            if (shots) check(tall.save("capture-tall.png"),"full-height screenshot selection");
+            QTest::keyClick(screen,Qt::Key_A,Qt::ControlModifier);
+            const auto full = view()->grabWindow();
+            QTest::keyClick(screen,Qt::Key_Return);
+            // Compare with the frozen pixels, excluding the frame and resize handles.
+            const auto inside = crop.adjusted(6,6,-6,-6);
+            const auto original = QGuiApplication::clipboard()->image().copy(inside);
+            for (const auto* shot : {&dragging,&settled,&full})
+                check(shot->copy(inside).convertToFormat(original.format())==original,
+                      "dimensions never cover the crop while dragging, after release or on full screen");
+        }
+
         capture->capture();
         screen = overlay();
         drag({310,250},{screen->width()-4,screen->height()-4});
@@ -235,6 +267,9 @@ void screenshot()
         check(!popup.intersects(crop) && QRect(QPoint(),screen->size()).contains(popup),
               "OCR stays next to the selected image and within the screen");
         auto copyText = item("copyText");
+        auto shareText = item("shareText");
+        check(!shareText->isEnabled() && shareText->property("glyph")=="Plus" &&
+              shareText->property("text")=="Compartilhar","localized OCR share waits for text");
         check(QTest::qWaitFor([&] { return copyText->isEnabled(); },10000),"automatic OCR completed");
         if (shots) check(view()->grabWindow().copy(popup).save("capture-ocr.png"),"localized OCR panel");
         const auto extracted = item("recognitionText")->property("text").toString();
@@ -243,12 +278,42 @@ void screenshot()
               (!hasChinese || extracted.contains("截图测试")) &&
               ui.controller.effectiveLanguage()=="pt_BR","mixed-language OCR in Portuguese UI");
         check(!view()->findChild<QObject*>("recognitionLanguage"),"automatic OCR has no language override");
+        panel->setProperty("width",300);
+        check(QTest::qWaitFor([&] {
+            const QRect narrow(popup.topLeft(),QSize(300,popup.height()));
+            return narrow.contains(area(shareText)) && narrow.contains(area(copyText)) &&
+                   area(shareText).right()<area(copyText).left();
+        }),"localized OCR actions fit a narrow result panel");
         tool("copyText");
-        check(QGuiApplication::clipboard()->text().contains("12345"),"copy automatic OCR result");
+        check(QGuiApplication::clipboard()->text()==extracted && ui.controller.shared().isEmpty(),
+              "copy automatic OCR result without sharing");
 #endif
         ui.controller.setLanguage("zh_CN");
         ui.controller.setTheme("Aurora");
         QTest::qWait(animationWait);
+#ifdef RIWODROP_BUNDLE_OCR
+        QGuiApplication::clipboard()->setText("keep");
+        capture->annotate(sample);
+        screen = overlay();
+        tool("ocr");
+        shareText = item("shareText");
+        check(QTest::qWaitFor([&] { return shareText->isEnabled(); },10000) &&
+              shareText->property("text")=="分享","OCR text ready to share");
+        if (shots) {
+            QTest::qWait(animationWait);
+            check(view()->grabWindow().copy(popup).save("capture-ocr-zh.png"),"Chinese OCR share action");
+        }
+        tool("shareText");
+        check((!screen || !screen->isVisible()) && QGuiApplication::clipboard()->text()=="keep",
+              "sharing OCR text closes capture and preserves the clipboard");
+        check(QTest::qWaitFor([&] { return ui.controller.shared().size()==1; }),"share OCR text");
+        const auto note = ui.controller.shared().first().toMap();
+        check(note["textFile"].toBool() && !note["imageNote"].toBool() && note["note"]==extracted &&
+              !ui.controller.session()["running"].toBool(),"share only the recognized text as a local note");
+        ui.controller.remove(note["id"].toString());
+        check(QTest::qWaitFor([&] { return ui.controller.shared().isEmpty(); }),"unshare OCR note");
+        check(QFile::remove(note["path"].toString()),"clean up OCR note test fixture");
+#endif
         capture->capture();
         screen = overlay();
         // Leave room for the bar but not its options below the crop.

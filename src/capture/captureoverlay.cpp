@@ -42,6 +42,36 @@ QImage pixelated(const QImage& image, int weight)
                         Qt::IgnoreAspectRatio,Qt::SmoothTransformation);
 }
 
+QRect resolutionBox(QRect screen, QRect crop, QSize size, QRect magnifier,
+                    const QQuickItem* bar, const QQuickItem* options)
+{
+    constexpr int gap = 7;
+    // Work in possible top-left positions. Expand obstacles up and left
+    // by the hint's extent so the entire label fits in the remaining space.
+    const int dx = size.width()-1, dy = size.height()-1;
+    QRegion available(screen.adjusted(0,0,-dx,-dy));
+    auto panel = [](const QQuickItem* item) {
+        return item->isEnabled() ? QRectF(item->position(),item->size()).toAlignedRect() : QRect{};
+    };
+    for (const auto& obstacle : {crop,magnifier,panel(bar),panel(options)})
+        if (!obstacle.isEmpty()) available -= obstacle.adjusted(-dx-gap,-dy-gap,gap,gap);
+
+    const int above = crop.top()-size.height()-gap;
+    const QPoint preferred(crop.left(),above>=screen.top() ? above : qMax(crop.top(),screen.top()+gap));
+    QRect best;
+    int distance = 0;
+    for (const auto& space : available) {
+        const QPoint pos(qBound(space.left(),preferred.x(),space.right()),
+                         qBound(space.top(),preferred.y(),space.bottom()));
+        const int offset = (pos-preferred).manhattanLength();
+        if (best.isEmpty() || offset<distance) {
+            best = QRect(pos,size);
+            distance = offset;
+        }
+    }
+    return best;
+}
+
 QRect recognitionArea(QRect crop, QRect screen)
 {
     constexpr int gap = 10;
@@ -412,6 +442,7 @@ CaptureOverlay::CaptureOverlay(Screenshot& owner, QScreen* screen, QImage frame,
     setSource(QUrl("qrc:/qml/capture/Capture.qml"));
     if (!rootObject()) return;
     bar = rootObject()->findChild<QQuickItem*>("tools");
+    options = rootObject()->findChild<QQuickItem*>("options");
     editor = rootObject()->findChild<QQuickItem*>("annotation");
     auto doc = editor->property("textDocument").value<QQuickTextDocument*>()->textDocument();
     // Update the styles before the highlighter lays out the changed blocks.
@@ -609,13 +640,22 @@ void CaptureOverlay::paint(QPainter& p)
     p.fillRect(rect(),QColor(0,0,0,112));
     p.restore();
 
-    auto hint = [&](QPoint origin,const QString& text) {
+    const auto sample = pointer*frame.devicePixelRatio();
+    QRect lens, magnifier;
+    if ((aiming || drag==Select || drag==Resize) && rect().contains(pointer) && frame.rect().contains(sample)) {
+        const int x = pointer.x()+152<width() ? pointer.x()+18 : pointer.x()-152;
+        const int y = pointer.y()+132<height() ? pointer.y()+20 : pointer.y()-132;
+        lens = QRect(x,y,133,77);
+        magnifier = lens.adjusted(-1,-1,1,29);
+    }
+    auto hint = [&](const QString& text) {
         auto font = p.font();
         font.setPixelSize(13);
         p.setFont(font);
         const QSize size(p.fontMetrics().horizontalAdvance(text)+20,28);
-        QRect box(origin,size);
-        box.moveLeft(qBound(0,origin.x(),qMax(0,width()-size.width())));
+        const QRect box = area.isEmpty() ? QRect(QPoint(qMax(0,(width()-size.width())/2),32),size)
+                                         : resolutionBox(rect(),area,size,magnifier,bar,options);
+        if (box.isEmpty()) return;
         p.setBrush(theme.panel);
         p.setPen(Qt::NoPen);
         p.drawRoundedRect(box,5,5);
@@ -644,21 +684,13 @@ void CaptureOverlay::paint(QPainter& p)
             p.setBrush(Qt::NoBrush);
         }
         const auto size = aiming ? (area.size()*frame.devicePixelRatio()) : pixels().size();
-        const bool covered = bar->isVisible() && QRectF(bar->position(),bar->size()).intersects(QRect(area.left(),area.top()-35,110,28));
-        hint({area.left(),area.top()>=35 && !covered ? area.top()-35 : area.top()+7},
-             QStringLiteral("%1 × %2").arg(size.width()).arg(size.height()));
+        hint(QStringLiteral("%1 × %2").arg(size.width()).arg(size.height()));
+    } else if (aiming) {
+        hint(Screenshot::tr("拖选区域，按 Esc 或右键取消"));
     }
-    if (aiming && area.isEmpty()) {
-        const auto text = Screenshot::tr("拖选区域，按 Esc 或右键取消");
-        hint({(width()-p.fontMetrics().horizontalAdvance(text)-20)/2,32},text);
-    }
-    if ((aiming || drag==Select || drag==Resize) && rect().contains(pointer)) {
-        const auto sample = (pointer*frame.devicePixelRatio());
-        if (!frame.rect().contains(sample)) return;
-        const int x = pointer.x()+152<width() ? pointer.x()+18 : pointer.x()-152;
-        const int y = pointer.y()+132<height() ? pointer.y()+20 : pointer.y()-132;
-        const QRect lens(x,y,133,77);
-        p.fillRect(lens.adjusted(-1,-1,1,29),theme.panel);
+    if (!lens.isEmpty()) {
+        const int x = lens.x(), y = lens.y();
+        p.fillRect(magnifier,theme.panel);
         p.drawImage(lens,frame,QRect(sample-QPoint(9,5),QSize(19,11)));
         p.setPen(theme.focus);
         p.drawLine(x,lens.center().y(),lens.right(),lens.center().y());
@@ -1173,6 +1205,13 @@ void CaptureOverlay::copyRecognition()
     if (recognized.isEmpty()) return;
     QGuiApplication::clipboard()->setText(recognized);
     owner.finish();
+}
+
+void CaptureOverlay::shareRecognition()
+{
+    if (recognized.trimmed().isEmpty()) return;
+    owner.finish();
+    Q_EMIT owner.textShareRequested(recognized);
 }
 } // namespace drop
 
