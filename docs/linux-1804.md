@@ -2,7 +2,7 @@
 
 [安装](usage.md#安装) · [开发](development.md) · [打包](packaging.md)
 
-0.2.0 的最低兼容目标是 Ubuntu 18.04 amd64 的用户空间，系统 glibc 至少为 2.27。包内提供 libstdc++、libgcc_s、OpenSSL 3、nghttp2 和 FFmpeg 使用的 libbz2。主程序及更新助手从同目录的 `lib/` 查找私有库，OCR 从上一级的 `lib/` 查找。系统提供动态加载器、glibc、根证书、字体、图形和音频等依赖。不要替换系统 libc。
+0.2.0 的最低兼容目标是 Ubuntu 18.04 amd64 的用户空间，系统 glibc 至少为 2.27。包内提供 libstdc++、libgcc_s、OpenSSL 3、nghttp2 和 FFmpeg 使用的 libbz2。主程序及更新助手从同目录的 `lib/` 查找私有库，主程序从 `ocr/` 加载 ONNX Runtime 和 PP-OCRv5 模型。系统提供动态加载器、glibc、根证书、字体、图形和音频等依赖。不要替换系统 libc。
 
 ## 发行版对照
 
@@ -50,7 +50,7 @@ bash tools/prepare-qt-1804.sh /opt/qt/6.5.2 "$root/opt/qt" "build-tools/polyfill
 
 ## 在 18.04 环境构建
 
-准备与 SDK 匹配的 Qt Image Formats 源码，放在 `/work/qtimageformats`。把 [OpenSSL 3.5.10](https://github.com/openssl/openssl/releases/tag/openssl-3.5.10)、[nghttp2 1.72.0](https://github.com/nghttp2/nghttp2/releases/tag/v1.72.0) 和 [libwebp 1.6.0](https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz) 的发行源码包放在 `/work`。可预先把 OCR 缓存放在 `/work/cache`。
+准备与 SDK 匹配的 Qt Image Formats 源码，放在 `/work/qtimageformats`。把 [OpenSSL 3.5.10](https://github.com/openssl/openssl/releases/tag/openssl-3.5.10)、[nghttp2 1.72.0](https://github.com/nghttp2/nghttp2/releases/tag/v1.72.0) 和 [libwebp 1.6.0](https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz) 的发行源码包放在 `/work`。建议提前在开发机生成[混合精度 OCR 缓存](development.md#离线文字识别)，将五个模型和 Linux 运行库压缩包按原目录结构复制到 `/work/cache`，这样 18.04 构建环境无需安装 Python 转换依赖。
 
 ```sh
 set -eu
@@ -91,7 +91,7 @@ export PKG_CONFIG_PATH=/opt/deps/lib/pkgconfig LD_LIBRARY_PATH=/opt/deps/lib
 cmake -S app -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   '-DCMAKE_PREFIX_PATH=/opt/qt;/opt/deps' -DOPENSSL_ROOT_DIR=/opt/deps \
   -DRIWO_OPENSSL_INSTALL_PREFIX=/opt/deps -DRIWO_SOURCE=/work/riwo \
-  -DRIWODROP_WEBP_PLUGIN=/work/webp/libqwebp.so -DRIWODROP_OCR_CACHE=/work/cache \
+  -DRIWODROP_WEBP_PLUGIN=/work/webp/libqwebp.so -DRIWODROP_DETECT_CACHE=/work/cache \
   -DRIWODROP_BUNDLE_OCR=ON -DRIWODROP_TESTS=ON -DRIWODROP_UBUNTU_1804=ON
 cmake --build build --parallel 4
 QT_MEDIA_BACKEND=ffmpeg ctest --test-dir build -C Release -j 2 --output-on-failure --no-tests=error

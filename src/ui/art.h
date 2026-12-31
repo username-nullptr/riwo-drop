@@ -13,6 +13,7 @@ enum class Glyph {
 };
 Q_ENUM_NS(Glyph)
 QIcon icon(Glyph glyph, QColor color = QColor("#615b76"));
+QImage glyphImage(Glyph glyph, QColor color);
 QPixmap logo(int size, const Theme* theme = nullptr);
 // A positive bannerSpace reserves the right end of the drop area for the artwork.
 void drawLandscape(QPainter& painter, const QRectF& bounds, const Theme& theme, int bannerSpace = 0);

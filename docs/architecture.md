@@ -173,7 +173,7 @@ flowchart LR
 
 [Screenshot](../src/capture/screenshot.cpp) 管理快捷键，抓取各屏幕画面并为每块成功抓取的屏幕创建 [CaptureOverlay](../src/capture/captureoverlay.cpp)。[Capture.qml](../src/qml/capture/Capture.qml) 处理工具栏、文字编辑和识别面板，选区计算、标注绘制和导出由 C++ 完成。
 
-- 复制、另存和[钉图](../src/qml/capture/PinnedPicture.qml)只处理本地图片。「提取文字」在工作线程调用 [recognizeText()](../src/capture/ocr.cpp)，由本地 Tesseract 进程识别。
+- 复制、另存和[钉图](../src/qml/capture/PinnedPicture.qml)只处理本地图片。Windows 和 Linux x64 的「提取文字」默认在工作线程调用 [recognizeText()](../src/capture/ocrpaddle.cpp)。[文本检测](../src/capture/textdetector.cpp)定位文字框，[图标过滤](../src/capture/ocricons.cpp)检查控件形状，PP-OCRv5 通过本地 CPU 识别并按行组合文字。构建时也可选择[旧版 Tesseract](../src/capture/ocr.cpp)。
 - 「分享」发出 `shareRequested`，`Controller` 切换到「本机分享」并调用 `Relay::imageNote()`，随后走桌面文件的准备流程。
 - 在图片便签预览中重新标注时，`Preview::annotateRequested` 触发 `Screenshot::annotate()`。完成后 `annotated` 将结果交回 `Preview::applyAnnotation()`，用户保存时才写回原条目。
 

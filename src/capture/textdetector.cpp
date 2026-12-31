@@ -101,7 +101,8 @@ void trimLeadingIcon(const QImage& image, QRect& box, bool dense)
 
 // PP-OCR predicts the interior of text lines. Expand connected regions back
 // to full glyphs. Desktop screenshots normally have horizontal text.
-std::optional<QList<QRect>> regions(float* scores, int width, int height, const QImage& image)
+std::optional<QList<QRect>> regions(float* scores, int width, int height, const QImage& image,
+                                   QSet<QRect>* ambiguous)
 {
     const QSize original = image.size();
     const double sx = double(original.width())/width, sy = double(original.height())/height;
@@ -154,7 +155,10 @@ std::optional<QList<QRect>> regions(float* scores, int width, int height, const 
         })) {
             // Detection padding can turn a narrow list number into a square.
             const auto strokes = Strokes(image,box).bounds(0);
-            if (strokes.width()>=strokes.height()*0.8) continue;
+            if (strokes.width()>=strokes.height()*0.8) {
+                if (!ambiguous || !shortLabel(image,box,boxes)) continue;
+                ambiguous->insert(box);
+            }
         }
         labels.append(box);
     }
@@ -162,7 +166,7 @@ std::optional<QList<QRect>> regions(float* scores, int width, int height, const 
 }
 } // namespace
 
-static std::optional<QList<QRect>> detectAt(const QImage& image, double scale)
+static std::optional<QList<QRect>> detectAt(const QImage& image, double scale, QSet<QRect>* ambiguous)
 {
     try {
         static OcrModel model("ch_PP-OCRv5_det_mobile.onnx");
@@ -186,29 +190,31 @@ static std::optional<QList<QRect>> detectAt(const QImage& image, double scale)
         const auto info = result.GetTensorTypeAndShapeInfo();
         if (info.GetElementType()!=ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
             info.GetShape()!=std::vector<int64_t>{1,1,height,width}) return std::nullopt;
-        return regions(result.GetTensorMutableData<float>(),width,height,image);
+        return regions(result.GetTensorMutableData<float>(),width,height,image,ambiguous);
     } catch (const std::exception& e) {
         qWarning() << "PP-OCR detection failed:" << e.what();
         return std::nullopt;
     }
 }
 
-std::optional<QList<QRect>> detectText(const QImage& image)
+std::optional<QList<QRect>> detectText(const QImage& image, QSet<QRect>* ambiguous)
 {
+    if (ambiguous) ambiguous->clear();
     if (image.isNull()) return std::nullopt;
     const auto limit = 1280./qMax(image.width(),image.height());
-    auto boxes = detectAt(image,qMin(2.,limit));
+    auto boxes = detectAt(image,qMin(2.,limit),ambiguous);
     if (boxes && toolStrip(image,*boxes)) return QList<QRect>{};
     const bool dense = boxes && boxes->size()>=8;
     if (dense) boxes->removeIf([&](QRect r) { return menuIcon(image,r); });
     if (boxes) for (auto& box : *boxes) trimLeadingIcon(image,box,dense);
+    if (dense) filterIcons(image,*boxes,ambiguous);
     if (!boxes || boxes->isEmpty() || image.height()>=100 ||
         image.width()<2.5*image.height() || limit<=1.25) return boxes;
     // A badge next to a label can disappear at a larger scale. Use a
     // second view only for ambiguous toolbar layouts, not ordinary lines.
     auto compact = [](QRect r) { return r.width()<=1.25*r.height() && r.height()<=28; };
     if (boxes->size()<3 && !std::ranges::any_of(*boxes,compact)) return boxes;
-    const auto other = detectAt(image,1.25);
+    const auto other = detectAt(image,1.25,ambiguous);
     if (!other) return boxes;
     auto nearLabel = [&](QRect r) {
         return std::ranges::any_of(*boxes,[&](QRect label) {

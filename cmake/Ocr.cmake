@@ -18,6 +18,7 @@ endif()
 
 # Build the standalone OCR command separately so its compiler options,
 # image codecs and install rules never leak into the desktop application.
+message(STATUS "RiwoDrop OCR: bundled Tesseract")
 include(ExternalProject)
 set_property(SOURCE src/capture/ocr.cpp APPEND PROPERTY COMPILE_DEFINITIONS RIWODROP_BUNDLE_OCR)
 if(POLICY CMP0177)

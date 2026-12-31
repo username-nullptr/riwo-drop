@@ -1,0 +1,68 @@
+{
+  "cases": [
+    {
+      "name": "sharex",
+      "source": "https://getsharex.com/img/screenshots/MainWindowCaptureMenu.png",
+      "app": "ShareX",
+      "group": "validation",
+      "size": [881, 583],
+      "sha256": "d0606f46d4bb6fa74f92082868eef42881c26242876b89f96edc9fa3bbc5d411"
+    },
+    {
+      "name": "konsole",
+      "source": "https://cdn.kde.org/screenshots/konsole/konsole.png",
+      "app": "Konsole",
+      "group": "validation",
+      "size": [1252, 865],
+      "sha256": "9bf201f9aaf67855ea21b50d7d455420395307850238e27c891a3ff66ecc132f"
+    },
+    {
+      "name": "korganizer",
+      "source": "https://cdn.kde.org/screenshots/korganizer/korganizer.png",
+      "app": "KOrganizer",
+      "group": "validation",
+      "size": [1128, 885],
+      "sha256": "13468d9e5aa3436be277fe6ae7d80c9c06a90b770149be95f20a19e7b04993fc"
+    },
+    {
+      "name": "kdenlive",
+      "source": "https://cdn.kde.org/screenshots/kdenlive/k2.png",
+      "app": "Kdenlive",
+      "group": "validation",
+      "size": [1373, 813],
+      "sha256": "3658c3843eb901c94d81e3989569ab3968050413198242fa9bab7b50191a631a"
+    },
+    {
+      "name": "ark",
+      "source": "https://cdn.kde.org/screenshots/ark/ark.png",
+      "app": "Ark",
+      "group": "holdout",
+      "size": [1341, 851],
+      "sha256": "d259fbf4c6530d7de40f7f5e5fd80ee3f853bbc650461679f892f4d5940572fc"
+    },
+    {
+      "name": "kwrite",
+      "source": "https://cdn.kde.org/screenshots/kwrite/kwrite.png",
+      "app": "KWrite",
+      "group": "holdout",
+      "size": [1024, 842],
+      "sha256": "699d2b5297655c9fb0121bc83155c677cf9c1cd66cb6b82cecb6fe219d1f28ef"
+    },
+    {
+      "name": "kdf",
+      "source": "https://cdn.kde.org/screenshots/kdf/kdf.png",
+      "app": "KDiskFree",
+      "group": "holdout",
+      "size": [1067, 638],
+      "sha256": "37d7f2b273d4245df0b032ba99e4adbc9c3ce7469ace04a5b881fa93f79cd8c7"
+    },
+    {
+      "name": "ksystemlog",
+      "source": "https://cdn.kde.org/screenshots/ksystemlog/ksystemlog.png",
+      "app": "KSystemLog",
+      "group": "holdout",
+      "size": [782, 708],
+      "sha256": "3426ad85834c246c729efea205c78705a8b3ea735339d22a65bf096f184cf74d"
+    }
+  ]
+}

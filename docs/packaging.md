@@ -50,7 +50,9 @@ Linux x86-64 发布包默认启用 `RIWODROP_UBUNTU_1804`。按[Ubuntu 18.04 构
 
 ### 离线 OCR
 
-Windows 和 Linux 保持 `RIWODROP_BUNDLE_OCR=ON`。主程序旁的 `ocr/` 包含独立引擎和 `tessdata/`，其中有 12 个语言模型和一个精简的拉丁字母模型。保留整个目录及 `licenses/` 中的许可文件。CPack 封包前会启动引擎并校验所有模型的 SHA-256。可在打包前用 `ctest --test-dir build -C Release -R "^ocr_bundled$" --output-on-failure --no-tests=error` 验证自动识别。
+Windows 和 Linux x64 保持[默认 OCR 配置](development.md#离线文字识别)，配置日志应显示 `RiwoDrop OCR: PP-OCRv5 CPU (compact)`。主程序旁的 `ocr/` 包含 ONNX Runtime、一个检测模型和四个识别模型。保留整个目录、`licenses/PP-OCR-notices.txt`、`licenses/Tesseract.txt` 中的 Apache 许可文本和 `licenses/onnxruntime/`。CPack 封包前校验运行库和五个模型的 SHA-256。
+
+打包前运行 `ctest --test-dir build -C Release -R "^(screenshot|ocr|ocr_bundled|ocr_optimized)$" --output-on-failure --no-tests=error`，确认四项都已执行并通过。
 
 ### Windows 原生视频插件
 

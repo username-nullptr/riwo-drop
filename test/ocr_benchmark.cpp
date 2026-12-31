@@ -1,5 +1,6 @@
 #include "capture/ocr.h"
 #include "capture/textdetector.h"
+#include "ui/art.h"
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -18,6 +19,137 @@ struct Sample {
     QImage image;
     QString expected;
 };
+
+void checkIconFilter()
+{
+    // Exercise the filter directly so real C/O/0/X cannot be lost silently
+    // due to a change in template thresholds or the definition of a dot.
+    QImage panel(352,80,QImage::Format_RGB32);
+    for (bool dark : {false,true}) {
+        panel.fill(dark ? Qt::black : Qt::white);
+        const QColor ink = dark ? Qt::white : Qt::black;
+        QPainter p(&panel);
+        p.setPen(ink);
+        QFont font("Arial");
+        font.setPixelSize(19);
+        p.setFont(font);
+        QList<QRect> text;
+        for (const auto& word : QStringList{"C","O","0","X","1","123","ABC","日","口","II"}) {
+            text.append(QRect(int(text.size())*35,0,35,32));
+            p.drawText(text.last(),Qt::AlignCenter,word);
+        }
+        auto all = text;
+        int x = 0;
+        for (auto type : {drop::Glyph::Clock,drop::Glyph::Rotate,drop::Glyph::People,drop::Glyph::Copy}) {
+            all.append(QRect(x,40,32,32));
+            p.drawImage(all.last().adjusted(4,4,-4,-4),drop::glyphImage(type,ink));
+            x += 40;
+        }
+        p.end();
+        drop::filterIcons(panel,all);
+        if (all!=text) qFatal("Icon filtering lost a real label or kept a toolbar symbol");
+    }
+}
+
+void checkToolSymbols()
+{
+    for (bool dark : {false,true}) {
+        const QColor background = dark ? Qt::black : Qt::white;
+        const QColor ink = dark ? Qt::white : Qt::black;
+        QImage panel(240,128,QImage::Format_RGB32);
+        panel.fill(background);
+        const QRect close(216,0,24,24), menu(0,32,84,24), next(96,32,24,24);
+        const QRect fold(128,32,24,24), picture(160,32,24,24);
+        QPainter p(&panel);
+        p.setPen(ink);
+        p.drawLine(222,6,233,17);
+        p.drawLine(222,17,233,6);
+        QFont font("Arial");
+        font.setPixelSize(16);
+        p.setFont(font);
+        p.drawText(5,50,"Edit");
+        for (int i=0; i<5; ++i) p.drawLine(63+i,42+i,71-i,42+i);
+        p.drawLine(103,37,110,44);
+        p.drawLine(110,44,103,51);
+        p.drawLine(134,36,140,42);
+        p.drawLine(140,42,146,36);
+        p.drawLine(134,51,140,45);
+        p.drawLine(140,45,146,51);
+        p.fillRect(164,36,16,16,QColor("#db7615"));
+        p.fillRect(167,39,10,10,QColor("#ffcc36"));
+        const QStringList labels{"X","V",">","<","0","O","C","+"};
+        for (int i=0; i<labels.size(); ++i) {
+            const QRect box(i*30,72,25,24);
+            p.fillRect(box,QColor("#2383cd"));
+            p.drawText(box,Qt::AlignCenter,labels[i]);
+        }
+        p.end();
+        auto check = [&](QRect rect, QString text, const QString& expected, float confidence) {
+            drop::filterToolSymbols(panel.copy(rect),rect,panel.size(),text,confidence);
+            if (text!=expected)
+                qFatal("Toolbar filter expected '%s', got '%s'",qPrintable(expected),qPrintable(text));
+        };
+        check(close,"×","",0.99f);
+        check(close,"X","X",0.98f);
+        check(next,">","",0.95f);
+        check(fold,"×","",0.95f);
+        check(picture,"L","",0.65f);
+        check(picture,"L","L",0.99f);
+        check(picture,"0","0",0.65f);
+        check(picture,"道","道",0.65f);
+        check(picture,"OK","OK",0.65f);
+        check(menu,"Edit ▼","Edit",0.98f);
+        check(menu,"Edit V","Edit V",0.98f);
+        for (int i=0; i<labels.size(); ++i)
+            check(QRect(i*30,72,25,24),labels[i],labels[i],0.65f);
+        auto result = QStringLiteral("×");
+        drop::filterToolSymbols(panel.copy(close),QRect(72,72,24,24),panel.size(),result,0.8f);
+        if (result!="×") qFatal("Toolbar filter lost a multiplication sign");
+    }
+}
+
+void checkCompactLabels()
+{
+    // Mimic a ruled cell, a keypad and a toolbar with counters on both
+    // sides of a copy button. Geometry alone must not discard the counters.
+    for (bool dark : {false,true}) {
+        QImage panel(240,120,QImage::Format_RGB32);
+        const QColor background = dark ? Qt::black : Qt::white;
+        const QColor ink = dark ? Qt::white : Qt::black;
+        panel.fill(background);
+        const QRect cell(0,0,32,32), key(54,0,32,32);
+        const QRect left(10,80,28,28), copy(50,80,28,28), right(90,80,28,28);
+        QPainter p(&panel);
+        p.setPen(ink);
+        QFont font("Arial");
+        font.setPixelSize(14);
+        p.setFont(font);
+        p.drawText(cell,Qt::AlignCenter,"C9");
+        p.drawLine(0,2,31,2);
+        p.drawLine(0,29,31,29);
+        p.drawText(key,Qt::AlignCenter,"%");
+        p.drawText(left,Qt::AlignCenter,"0");
+        p.drawText(right,Qt::AlignCenter,"17");
+        p.fillRect(55,85,13,14,ink);
+        p.fillRect(57,87,11,12,background);
+        p.fillRect(59,89,13,14,ink);
+        p.fillRect(61,91,9,10,background);
+        p.fillRect(13,49,16,16,ink);
+        p.drawText(40,62,"Settings");
+        p.end();
+        if (!drop::shortLabel(panel,cell,{cell}) ||
+            !drop::shortLabel(panel,key,{key,key.translated(48,0),key.translated(0,48)}))
+            qFatal("Lost a table address or calculator key");
+        QList<QRect> boxes{left,copy,right};
+        QSet<QRect> ambiguous;
+        drop::filterIcons(panel,boxes,&ambiguous);
+        if (boxes!=QList<QRect>{left,right} || ambiguous!=QSet<QRect>{left,right})
+            qFatal("Copy toolbar lost a counter or failed to identify the copy button");
+        const int cut = drop::leadingIconEnd(panel.copy(4,41,120,32));
+        if (cut<=24 || cut>=36 || drop::leadingIconEnd(panel.copy(cell))!=0)
+            qFatal("Icon prefix cut did not respect the label boundary");
+    }
+}
 
 QImage menu(bool labels, bool dark)
 {
@@ -161,6 +293,13 @@ QList<Sample> replay(const QDir& dir)
 
 QList<Sample> samples(const QDir& test, const QDir& screens)
 {
+    if (qEnvironmentVariableIsSet("RIWODROP_BENCH_UI")) {
+        QList<Sample> ui;
+        for (const auto& name : QStringList{"home-zh_CN","home-en","home-ru","home-ko","home-ja","home-zh_TW",
+                                            "home-Light","home-Dusk","general","general-english","capture-settings","batch-menu"})
+            ui.append({"qml-"+name,QImage(screens.filePath("qml-"+name+".png")),{}});
+        return ui;
+    }
     if (qEnvironmentVariableIsSet("RIWODROP_BENCH_EXTRA")) return additionalSamples(screens);
     if (qEnvironmentVariableIsSet("RIWODROP_BENCH_LANGUAGES")) return languageSamples(test,screens);
     if (qEnvironmentVariableIsSet("RIWODROP_BENCH_GUARDS")) {
@@ -235,6 +374,9 @@ int main(int argc,char** argv)
         const auto strip = drop::detectText(menu(false,false));
         if (!strip || !strip->isEmpty()) qFatal("Expected icon strip to have no labels");
         if (!QFontMetrics(QFont("Microsoft YaHei")).inFont(QChar(u'中'))) return 77;
+        checkIconFilter();
+        checkToolSymbols();
+        checkCompactLabels();
         auto read = [](QImage image) {
             return std::async(std::launch::async,[image] { return drop::recognizeText(image).simplified(); });
         };
@@ -298,7 +440,12 @@ int main(int argc,char** argv)
                 entry[mode] = text;
             }
         }
+#ifdef RIWODROP_OCR_PADDLE
+        QSet<QRect> ambiguous;
+        auto boxes = drop::detectText(item.image,&ambiguous);
+#else
         auto boxes = drop::detectText(item.image);
+#endif
         if (!boxes) qFatal("Detection unavailable");
         QJsonArray coords;
         for (auto r : *boxes) coords.append(QJsonArray{r.x(),r.y(),r.width(),r.height()});

@@ -1,7 +1,9 @@
 PP-OCRv5 mobile detector and optional recognition models (ch, latin, korean, eslav)
 PaddleOCR (PaddlePaddle Authors)
 https://github.com/PaddlePaddle/PaddleOCR
-Unmodified ONNX export from RapidAI/RapidOCR v3.10.0
+Source ONNX exports from RapidAI/RapidOCR v3.10.0
+Compact and INT8 builds contain modified models. Riwo Drop converts selected
+weights to FP16 and/or per-channel INT8 with ONNX Cast and Mul nodes.
 https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx
 https://www.modelscope.cn/models/RapidAI/RapidOCR/files?Revision=v3.10.0&FilePath=onnx%2FPP-OCRv5%2Frec
 Apache License 2.0, see Tesseract.txt for the license text.

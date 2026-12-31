@@ -59,6 +59,7 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(ins
 | `windows_seek` | [windows_seek_test.cpp](../test/windows_seek_test.cpp) | 重建 Qt 6.5.2 原生插件时注册，在接近换帧的时刻暂停，跳转后检查蓝帧和暂停状态 |
 | `screenshot`、`hotkey_windows` | [capture.cpp](../test/window/capture.cpp) | 前者使用离屏画布，后者检查 Windows 热键冲突、注册、消息和释放 |
 | `ocr`、`ocr_bundled` | [window_test.cpp](../test/window_test.cpp) | 异步识别、语言模型和混排样图，见[截图与识别](#截图与识别) |
+| `ocr_optimized` | [ocr_benchmark.cpp](../test/ocr_benchmark.cpp) | 工具栏图标、短文本保护、编号和并发识别 |
 
 ### 网页测试
 
@@ -116,7 +117,13 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error -R "^(pro
 
 `ocr` 在引擎不可用时返回 77，CTest 将它标为跳过。`ocr_bundled` 检查 12 种语言、小字号混排和深色多行文字。系统缺少字形时，动态语言样图只检查数字及模型文件。固定样图 [ocr-mixed.pgm](../test/ocr-mixed.pgm) 和 [ocr-ko.pgm](../test/ocr-ko.pgm) 始终验证中英混排和韩文。
 
-Windows 与 Linux x64 可选用[多语言 PP-OCRv5 CPU 原型](ocr-multilingual.md)。Windows 还保留了[检测与 Tesseract 混合方案](ocr-optimization.md)。启用实验版后，`ocr_optimized` 会检查图标列、编号列表和并发识别。多语言版还验证纯数字编号，以及同一张截图中的中英混排和韩文。可用 `RIWODROP_BENCH_REPLAY` 在不同机器上复测同一组像素。
+Windows 和 Linux x64 默认使用[多语言 PP-OCRv5 CPU 方案](development.md#离线文字识别)。`ocr_optimized` 检查深浅色主题的图标、单字符、比较符、纯数字编号、列表和并发识别。缺少必要字形时该测试会跳过，发布前请检查测试结果。`RIWODROP_BENCH_REPLAY` 可在不同机器上复测同一组像素。Windows 还保留了[检测与 Tesseract 混合方案](ocr-optimization.md)。
+
+[权重量化和整窗图标测试](ocr-quantization.md)记录了三种模型配置、实际安装包和测试方法。`RIWODROP_BENCH_UI=1` 可从现有界面截图生成 12 张整窗对照。基准与识别会话均只使用 CPU。
+
+[第三方软件截图测试](ocr-real-screens.md)使用固定的混合精度模型，分别检查独立图标误报、图标混入标签和短文本误删。可通过[截图清单](../test/ocr-real-screens.json)核验原图并回放。[第六轮过滤优化](ocr-icon-filter.md)记录了同图对照和[追加的 8 张截图](../test/ocr-real-extra.json)。
+
+[第七轮工具栏优化](ocr-toolbar.md)沿用这 24 张截图，逐框核对变化，分别统计局部复核与整窗识别耗时。
 
 ### 界面截图
 

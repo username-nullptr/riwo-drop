@@ -12,6 +12,7 @@ namespace {
 struct Reading {
     QString text;
     float confidence = 0;
+    float firstConfidence = 0;
     bool partial = false;
     bool has(QChar::Script script) const
     {
@@ -27,12 +28,12 @@ public:
     explicit Reader(const QString& name)
         : model(name+"_PP-OCRv5_rec_mobile.onnx"), alphabet(model.alphabet()) {}
 
-    Reading read(const QImage& image)
+    Reading read(const QImage& image, int minWidth = 320)
     {
         if (image.isNull()) return {};
         constexpr int height = 48;
         const int content = qBound(1,qRound(double(image.width())*height/image.height()),1536);
-        const int width = qMax(320,(content+31)/32*32), area = width*height;
+        const int width = qMax(minWidth,(content+31)/32*32), area = width*height;
         auto bgr = image.scaled(content,height,Qt::IgnoreAspectRatio,Qt::SmoothTransformation)
                         .convertToFormat(QImage::Format_BGR888);
         if (bgr.isNull()) throw std::runtime_error("Cannot resize OCR crop");
@@ -64,7 +65,10 @@ public:
             if (id && id!=previous) {
                 line.text += alphabet[id];
                 if (alphabet[id]!=" ") {
-                    if (first<0) first = i;
+                    if (first<0) {
+                        first = i;
+                        line.firstConfidence = p[id];
+                    }
                     last = i;
                     line.confidence += p[id];
                     ++count;
@@ -80,25 +84,51 @@ public:
     }
 };
 
-Reading recognizeLine(const QImage& image)
+Reader& generalReader()
 {
     static Reader general("ch");
-    auto best = general.read(image);
+    return general;
+}
+
+Reader& latinReader()
+{
+    static Reader latin("latin");
+    return latin;
+}
+
+Reader& slavicReader()
+{
+    static Reader slavic("eslav");
+    return slavic;
+}
+
+Reading readKorean(const QImage& image)
+{
+    static Reader korean("korean");
+    const int margin = qMin(image.width(),image.height())/8;
+    return korean.read(image.copy(image.rect().adjusted(margin,margin,-margin,-margin)));
+}
+
+Reading recognizeLine(const QImage& image, bool seenCyrillic)
+{
+    auto best = generalReader().read(image);
     const bool ideographs = best.has(QChar::Script_Han) || best.has(QChar::Script_Katakana) ||
                             best.has(QChar::Script_Hiragana);
     const bool incomplete = best.partial || best.confidence<0.8f;
     if (incomplete) {
-        static Reader korean("korean");
-        const int margin = qMin(image.width(),image.height())/8;
-        auto ko = korean.read(image.copy(image.rect().adjusted(margin,margin,-margin,-margin)));
+        auto ko = readKorean(image);
         if (ko.has(QChar::Script_Hangul) && ko.confidence>=0.8f &&
             (ko.confidence>best.confidence || (best.partial && ko.text.size()>best.text.size())))
             return ko;
     }
     if (ideographs && best.confidence>=0.75f) return best;
-    if (best.confidence<0.96f || best.partial || best.has(QChar::Script_Cyrillic)) {
-        static Reader slavic("eslav");
-        auto ru = slavic.read(image);
+    // A small quantization change can turn Cyrillic into high-confidence
+    // Latin lookalikes. Use prior evidence only within this screenshot.
+    const bool recheck = seenCyrillic && best.has(QChar::Script_Latin) && best.text.size()>=3;
+    if (recheck || best.confidence<0.96f || best.partial || best.has(QChar::Script_Cyrillic)) {
+        auto ru = slavicReader().read(image);
+        if (recheck && ru.confidence>=0.90f && !ru.partial && ru.text.size()*4>=best.text.size()*3 &&
+            std::ranges::count_if(ru.text,[](QChar c) { return c.script()==QChar::Script_Cyrillic; })>=3) return ru;
         if (ru.has(QChar::Script_Cyrillic) && ru.text.size()>=2 && ru.confidence>=0.85f &&
             (ru.confidence>best.confidence || (best.partial && ru.text.size()>best.text.size())))
             return ru;
@@ -106,15 +136,52 @@ Reading recognizeLine(const QImage& image)
     // Ask the Latin model about accents, uncertain words and ambiguous glyphs.
     // Compare complete readings, never rewrite O or 0 by position in a string.
     if (best.confidence<0.96f || best.partial || best.has(QChar::Script_Latin) || best.text.contains('0')) {
-        static Reader latin("latin");
         const int margin = best.text.size()>=2 && best.text.size()<=4 && best.has(QChar::Script_Latin)
             ? qMin(image.width(),image.height())/5 : 0;
-        auto alt = latin.read(margin ? image.copy(image.rect().adjusted(margin,margin,-margin,-margin)) : image);
+        auto alt = latinReader().read(margin ? image.copy(image.rect().adjusted(margin,margin,-margin,-margin)) : image);
         if (!alt.partial && alt.text.size()*4>=best.text.size()*3 &&
             (alt.confidence>best.confidence || (alt.text=="O" && best.text=="0" && alt.confidence>0.75f)))
             return alt;
     }
     return best;
+}
+
+// The first pass already identified the script. A confirmation needs
+// only one reader, even if the first pass tried several languages.
+Reading confirmLabel(const QImage& image, const Reading& word, const QString& tail)
+{
+    if (word.has(QChar::Script_Hangul)) return readKorean(image);
+    QChar::Script script = QChar::Script_Common;
+    for (QChar c : tail) {
+        if (!c.isLetter()) continue;
+        if (script!=QChar::Script_Common && script!=c.script()) return generalReader().read(image);
+        script = c.script();
+    }
+    if (script==QChar::Script_Cyrillic) return slavicReader().read(image);
+    // The Latin reader can confirm short labels with less right padding.
+    // Keep the usual context for mixed scripts and ambiguous punctuation.
+    if (script==QChar::Script_Latin && !word.has(QChar::Script_Cyrillic))
+        return latinReader().read(image,160);
+    return generalReader().read(image);
+}
+
+void recheckPrefix(const QImage& crop, Reading& word)
+{
+    if (word.text.size()<3 || word.firstConfidence>=0.90f ||
+        word.firstConfidence>=word.confidence-0.05f) return;
+    const int offset = leadingIconEnd(crop);
+    if (!offset) return;
+    const auto tail = word.text.mid(1).trimmed();
+    if (tail.size()<2 || std::ranges::none_of(tail,[](QChar c) { return c.isLetterOrNumber(); })) return;
+    const auto suffix = crop.copy(offset,0,crop.width()-offset,crop.height());
+    auto label = confirmLabel(suffix,word,tail);
+    if (label.confidence<0.92f || label.confidence<=word.confidence || label.text.size()<2) return;
+    // Keep the original if the proposed crop would change the rest of the
+    // label. The icon may have been decoded as one or two characters.
+    if (label.text.compare(tail,Qt::CaseInsensitive)==0 ||
+        (word.firstConfidence<0.5f && !word.text[1].isSpace() &&
+         label.text.compare(tail.mid(1).trimmed(),Qt::CaseInsensitive)==0))
+        word = std::move(label);
 }
 
 // In a monospaced font a zero can have a slash or dot. Only disambiguate
@@ -166,10 +233,12 @@ void compareZeros(const QImage& image, QString& text)
 
 QString recognizeText(const QImage& image)
 {
-    auto boxes = detectText(image);
+    QSet<QRect> ambiguous;
+    auto boxes = detectText(image,&ambiguous);
     if (!boxes) return {};
     std::ranges::sort(*boxes,{},[](const QRect& r) { return r.center().y(); });
     QStringList lines;
+    bool seenCyrillic = false;
     try {
         auto start = boxes->begin();
         while (start!=boxes->end()) {
@@ -181,14 +250,27 @@ QString recognizeText(const QImage& image)
                 auto box = *it;
                 // Split horizontal padding shared by adjacent words. Otherwise
                 // the last letter of one word can appear again in the next.
-                if (it!=start && (it-1)->right()>=box.left())
+                // A tentative icon must not shrink a previously valid crop.
+                const bool tentative = ambiguous.contains(box);
+                if (it!=start && (it-1)->right()>=box.left() && (tentative || !ambiguous.contains(*(it-1))))
                     box.setLeft((box.left()+(it-1)->right())/2+1);
-                if (it+1!=end && (it+1)->left()<=box.right())
+                if (it+1!=end && (it+1)->left()<=box.right() && (tentative || !ambiguous.contains(*(it+1))))
                     box.setRight((box.right()+(it+1)->left())/2);
                 if (box.isEmpty()) continue;
                 const auto crop = image.copy(box);
                 if (crop.isNull()) return {};
-                auto word = recognizeLine(crop);
+                auto word = recognizeLine(crop,seenCyrillic);
+                // For ambiguous controls a lone symbol has no supporting
+                // context. Keep the lower bar for counters and line numbers.
+                if (tentative) {
+                    const bool single = word.text.size()==1 && !word.text.front().isDigit();
+                    if (word.confidence<(single ? 0.98f : 0.90f)) word = {};
+                }
+                if (boxes->size()>=8) {
+                    filterToolSymbols(crop,box,image.size(),word.text,word.confidence);
+                    recheckPrefix(crop,word);
+                }
+                if (word.confidence>=0.90f && word.has(QChar::Script_Cyrillic)) seenCyrillic = true;
                 compareZeros(crop,word.text);
                 if (word.confidence>=0.5f && !word.text.isEmpty()) words.append(word.text);
             }

@@ -1,0 +1,116 @@
+{
+  "cases": [
+    {
+      "name": "calc",
+      "source": "https://www.libreoffice.org/media/screenshot_calc.png",
+      "app": "LibreOffice Calc",
+      "size": [1024, 768],
+      "sha256": "11a49b9003fd7188b4e960e63bf86299a30ff9e6d8a38c19fc387f0c1a807447"
+    },
+    {
+      "name": "dark",
+      "source": "https://winscp-static-746341.c.cdn77.org/data/media/screenshots/dark.png?v=152",
+      "app": "WinSCP Dark",
+      "size": [761, 557],
+      "sha256": "54dea09d1c1d38a2d763e970cef6dd1d71207e9162794bd7188f8d7646a9727c"
+    },
+    {
+      "name": "dolphin",
+      "source": "https://cdn.kde.org/screenshots/dolphin/dolphin.png",
+      "app": "Dolphin",
+      "size": [1502, 978],
+      "sha256": "94710b2f5526179704ee2155e4270622292853db0576fab3b8d004efb063778e"
+    },
+    {
+      "name": "gwenview",
+      "source": "https://cdn.kde.org/screenshots/gwenview/gwenview-image.png",
+      "app": "Gwenview",
+      "size": [1208, 843],
+      "sha256": "033fad3015cb34278a3efe4f2ec80e9eaed0b5d96984f83a9a0acb6dac019e81"
+    },
+    {
+      "name": "kate",
+      "source": "https://cdn.kde.org/screenshots/kate/kate-windows-dark.png",
+      "app": "Kate",
+      "size": [1916, 1120],
+      "sha256": "6bd7ad1801ea8deb24e8392b08325f8301c3d50a6ac59cdc855c22e533273b09"
+    },
+    {
+      "name": "kcalc",
+      "source": "https://cdn.kde.org/screenshots/kcalc/kcalc-standard.png",
+      "app": "KCalc Standard",
+      "size": [487, 575],
+      "sha256": "bd29e49310ad32b5f5f43be8884280f0e06f8cca25b65d775a8aa67b6c2c656b"
+    },
+    {
+      "name": "keepass",
+      "source": "https://keepassxc.org/assets/img/screenshots/database_view.png",
+      "app": "KeePassXC",
+      "size": [1553, 1181],
+      "sha256": "c457a514f446022cc93fa960980dff2c6ca1c9d53d3c0ae1507c3a2b73654f4a"
+    },
+    {
+      "name": "lx",
+      "source": "https://raw.githubusercontent.com/lyswhut/lx-music-desktop/master/doc/images/app.png",
+      "app": "LX Music",
+      "size": [1114, 718],
+      "sha256": "f5b67d2287ecfabe18b4a07a7f96479bc267fa2a56fd408d8fc174a32489ace3"
+    },
+    {
+      "name": "numeral",
+      "source": "https://cdn.kde.org/screenshots/kcalc/kcalc-numeral.png",
+      "app": "KCalc Numeral",
+      "size": [814, 748],
+      "sha256": "936e1ff9d2d234b26347021ddfe80dd39491af48cc9004a74254087b9da1990b"
+    },
+    {
+      "name": "okular",
+      "source": "https://cdn.kde.org/screenshots/okular/okular-annotation.png",
+      "app": "Okular",
+      "size": [1115, 788],
+      "sha256": "99d1a48b715c851a8d7abb94398f7316c556d8eeb4ad6336a0b0920944bb975c"
+    },
+    {
+      "name": "pot",
+      "source": "https://raw.githubusercontent.com/pot-app/pot-desktop/master/asset/1.png",
+      "app": "Pot Dark",
+      "size": [498, 740],
+      "sha256": "8f83774418a4113d71c8376e0a1cf80e008f0922a042b5a256855e41f64cc4a1"
+    },
+    {
+      "name": "pot3",
+      "source": "https://raw.githubusercontent.com/pot-app/pot-desktop/master/asset/3.png",
+      "app": "Pot Light",
+      "size": [498, 740],
+      "sha256": "1709588af112f008c7a03e5e3a8b806cfa527c2675cecc142425adf8f8a7db8e"
+    },
+    {
+      "name": "skin",
+      "source": "https://raw.githubusercontent.com/zhongyang219/TrafficMonitor/master/Screenshots/selecte_skin.png",
+      "app": "TrafficMonitor Skin",
+      "size": [376, 419],
+      "sha256": "0846b4628c9432e0884e507dd10e2d89c60ef811c31656e910fce6b8754ff0ba"
+    },
+    {
+      "name": "traffic",
+      "source": "https://raw.githubusercontent.com/zhongyang219/TrafficMonitor/master/Screenshots/taskbar_item_settings.png",
+      "app": "TrafficMonitor Menu",
+      "size": [697, 335],
+      "sha256": "4610dcda0b9fec9d7d9e0b0631d8b1fbbe68e15eee8e0aebc5c6aff7f7bdc3ff"
+    },
+    {
+      "name": "winscp",
+      "source": "https://winscp-static-746341.c.cdn77.org/data/media/screenshots/commander.png?v=152",
+      "app": "WinSCP Light",
+      "size": [761, 617],
+      "sha256": "377dabef4f7b0ae32a73dcdb9d338476eda53692421e4459694935a33915ac81"
+    },
+    {
+      "name": "writer",
+      "source": "https://www.libreoffice.org/media/screenshot_writer.png",
+      "app": "LibreOffice Writer",
+      "size": [1024, 768],
+      "sha256": "d037db0723d51d580c9aabd03ec4f67f5a5add7fd45eb18652994c428e2de030"
+    }
+  ]
+}

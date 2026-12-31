@@ -22,11 +22,24 @@
 
 ### 离线文字识别
 
-Windows 和 Linux 默认构建独立的 Tesseract 和 Leptonica，首次构建会从 GitHub 获取固定版本的源代码和 12 个语言模型，并校验 SHA-256。后续构建复用 `build/ocr-cache`。离线构建可预先复制此目录，用 `-DRIWODROP_OCR_CACHE=<缓存目录>` 指定路径。所需文件名和校验值见 [Ocr.cmake](../cmake/Ocr.cmake) 和 [OcrData.cmake](../cmake/OcrData.cmake)。
+Windows 和 Linux x64 的独立构建默认使用 PP-OCRv5、混合精度权重和 ONNX Runtime CPU。运行时无需 Python、显卡或网络。识别和过滤的回归结果见[工具栏测试](ocr-toolbar.md)。
+
+首次配置前，在构建机的 Python 3.9 至 3.12 虚拟环境中安装[权重转换依赖](../tools/ocr-requirements.txt)。可用 `-DPython3_EXECUTABLE=<解释器路径>` 指定该环境。
+
+```sh
+python -m pip install -r tools/ocr-requirements.txt
+```
+
+CMake 在配置阶段获取[运行库](../cmake/OcrDetection.cmake)和[模型](../cmake/OcrModels.cmake)，校验 SHA-256 并在本地转换识别权重。后续配置复用 `build/detect-cache`。离线构建可用 `-DRIWODROP_DETECT_CACHE=<缓存目录>` 指向已有缓存。准备好下列文件后无需再装 Python 或下载原始识别模型。
+
+- 根目录放目标平台的 `onnxruntime-win-x64-1.22.0.zip` 或 `onnxruntime-linux-x64-1.22.0.tgz`，以及 `ch_PP-OCRv5_det_mobile.onnx`。
+- `mixed/` 放 `ch_PP-OCRv5_rec_mobile.onnx`。在 `packed/` 中保留文件名前缀为 `latin_`、`korean_` 和 `eslav_` 的三个识别模型。
+
+配置日志应显示 `RiwoDrop OCR: PP-OCRv5 CPU (compact)`。旧构建目录会保留原来的引擎和精度选项。要切换到正式默认值，在原配置命令中追加 `-U RIWODROP_BUNDLE_OCR -U RIWODROP_OCR_PADDLE -U RIWODROP_OCR_DETECTION -U RIWODROP_OCR_WEIGHTS`，或使用新构建目录。
 
 开发时可以用 `-DRIWODROP_BUNDLE_OCR=OFF` 跳过内置引擎构建。此时「提取文字」使用 PATH 中的 Tesseract，识别范围取决于本机安装的语言数据。
 
-应用支持的语言与模型代码在 [languages.h](../src/ui/languages.h) 中维护。新增语言时，同步更新模型校验表、许可说明和 `ocr_bundled` 样图。仓库中的 `vendor/LatinLight.traineddata` 源自 [tessdata_fast 4.1.0 的拉丁字母模型](https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/script/Latin.traineddata)，保留重音字符识别能力。复现时在空目录用 `combine_tessdata -u Latin.traineddata LatinLight.` 解包，移出 `LatinLight.lstm-word-dawg`，再用 `combine_tessdata LatinLight.` 重组。
+在 Windows 或 Linux 上用 `-DRIWODROP_OCR_PADDLE=OFF` 可构建旧版内置 Tesseract，使用 `RIWODROP_OCR_CACHE` 指定旧版缓存。Windows 的[混合方案](ocr-optimization.md)另加 `-DRIWODROP_OCR_DETECTION=ON`。旧版所用的语言代码见 [languages.h](../src/ui/languages.h)。仓库中的 `vendor/LatinLight.traineddata` 源自 [tessdata_fast 4.1.0 的拉丁字母模型](https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/script/Latin.traineddata)，保留重音字符识别能力。复现时在空目录用 `combine_tessdata -u Latin.traineddata LatinLight.` 解包，移出 `LatinLight.lstm-word-dawg`，再用 `combine_tessdata LatinLight.` 重组。
 
 ## 选择 Riwo 依赖
 

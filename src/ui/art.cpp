@@ -43,7 +43,15 @@ void star(QPainter& p, int x, int y, int size, QColor color)
 
 QIcon icon(Glyph glyph, QColor color)
 {
-    auto pix = surface(24, 24);
+    return QIcon(QPixmap::fromImage(glyphImage(glyph,color)));
+}
+
+// A QImage can also be rendered in an OCR worker without using the GUI pixmap cache.
+QImage glyphImage(Glyph glyph, QColor color)
+{
+    QImage pix(48,48,QImage::Format_ARGB32_Premultiplied);
+    pix.setDevicePixelRatio(2);
+    pix.fill(Qt::transparent);
     QPainter p(&pix);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(QPen(color, 1.9, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
@@ -251,7 +259,7 @@ QIcon icon(Glyph glyph, QColor color)
         break;
     }
     p.end();
-    return QIcon(pix);
+    return pix;
 }
 
 QPixmap logo(int size, const Theme* theme)

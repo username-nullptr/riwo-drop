@@ -1,6 +1,8 @@
 # 截图 OCR 第三轮多语言 CPU 实验
 
-**建议先试用，不切换默认引擎。** Windows 和 Linux x64 现在能用同一套 PP-OCRv5 模型离线识别，无需手选语言。保留原版 Tesseract 构建和 Windows 混合构建。移除了 DirectML 分支及其下载和打包逻辑。本轮未训练或量化模型。
+后续的模型体积、识别回归和图标过滤对照见[第四轮量化实验](ocr-quantization.md)。
+
+本轮记录 Windows 和 Linux x64 的 PP-OCRv5 原精度实验。后续正式构建采用[混合精度 CPU 方案](development.md#离线文字识别)，保留原版 Tesseract 构建和 Windows 混合构建。本轮移除了 DirectML 分支及其下载和打包逻辑，未训练或量化模型。
 
 ## 结果
 
@@ -57,7 +59,7 @@ i7-13700KF，Qt 6.5.2，MSVC Release。将基准工具放入各自解压的 ZIP�
 按[开发指南](development.md)先配置 Qt、Riwo 等依赖，建议每个引擎使用独立构建目录。在 Linux 新系统本地调试时可追加 `-DRIWODROP_UBUNTU_1804=OFF`，正式发布仍需遵循[兼容性指南](linux-1804.md)。
 
 ```sh
-cmake -S . -B build -DRIWODROP_BUNDLE_OCR=ON -DRIWODROP_OCR_PADDLE=ON -DRIWODROP_TESTS=ON
+cmake -S . -B build -DRIWODROP_BUNDLE_OCR=ON -DRIWODROP_OCR_PADDLE=ON -DRIWODROP_TESTS=ON -DRIWODROP_OCR_WEIGHTS=fp32
 cmake --build build --target RiwoDrop RiwoUpdater window_test ocr_benchmark --parallel 8
 ctest --test-dir build -C Release -R "^(screenshot|ocr|ocr_bundled|ocr_optimized)$" --output-on-failure
 cpack --config build/CPackConfig.cmake -C Release

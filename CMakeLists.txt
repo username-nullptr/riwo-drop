@@ -70,7 +70,19 @@ add_library(drop_ui STATIC
     src/preview/preview.cpp src/preview/previewrender.cpp src/preview/videoplayback.cpp
     src/ui/art.cpp src/ui/scenery.cpp
     src/capture/screenshot.cpp src/capture/captureoverlay.cpp)
-option(RIWODROP_OCR_PADDLE "Experimental multilingual PP-OCRv5 CPU engine instead of Tesseract" OFF)
+# Only the standalone desktop build stages the bundled OCR runtime.
+set(drop_ppocr_supported OFF)
+if(PROJECT_IS_TOP_LEVEL AND (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+    option(RIWODROP_BUNDLE_OCR "Include offline OCR and its language models" ON)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$"
+            AND NOT CMAKE_GENERATOR_PLATFORM MATCHES "^(ARM|arm)"
+            AND NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "^(ARM|arm)")
+        set(drop_ppocr_supported ON)
+    endif()
+endif()
+include(CMakeDependentOption)
+cmake_dependent_option(RIWODROP_OCR_PADDLE "Use multilingual PP-OCRv5 on CPU" ON
+    "drop_ppocr_supported;RIWODROP_BUNDLE_OCR;NOT RIWODROP_OCR_DETECTION" OFF)
 if(RIWODROP_OCR_PADDLE)
     target_sources(drop_ui PRIVATE src/capture/ocrpaddle.cpp)
 else()
@@ -305,7 +317,4 @@ endif()
 
 if(PROJECT_IS_TOP_LEVEL)
     include(cmake/Packaging.cmake)
-endif()
-if(RIWODROP_OCR_PADDLE AND NOT TARGET ocr_runtime)
-    message(FATAL_ERROR "RIWODROP_OCR_PADDLE requires a Windows or Linux build with RIWODROP_BUNDLE_OCR=ON")
 endif()
