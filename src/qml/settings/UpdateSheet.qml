@@ -69,7 +69,7 @@ Sheet {
         case "preparing": return qsTr("正在解压…")
         case "ready":
             if (blocked) return qsTr("请先暂停下载再安装。")
-            return [bridge.session.running ? qsTr("安装时将自动停止分享。") : "",
+            return [bridge.session.running ? qsTr("安装期间分享会暂停，下次启动时自动恢复。请重新扫码。") : "",
                     info.portable ? "" : Qt.platform.os==="windows" ?
                         qsTr("将自动覆盖安装。如系统请求权限，请确认。") :
                         qsTr("请按系统提示完成安装。")].filter(Boolean).join(" ")

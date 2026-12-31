@@ -1,3 +1,4 @@
+#include "app/controller.h"
 #include "updates/updates.h"
 #include "updates/updatefiles.h"
 #include <QCoreApplication>
@@ -6,6 +7,10 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLibraryInfo>
+#include <QNetworkAccessManager>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QSaveFile>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -410,12 +415,34 @@ void restartModes()
 // records the NSIS arguments instead of modifying the machine's installation.
 const QString setupName = "RiwoDrop-Windows-x64.exe";
 
-int installedClient(bool manual)
+drop::nearby::Config installedNetwork()
 {
     QStandardPaths::setTestModeEnabled(true);
     const QDir dir(QCoreApplication::applicationDirPath());
     QCoreApplication::setApplicationName(QFileInfo(dir.absoluteFilePath("..")).canonicalFilePath().section('/',-1));
-    QSettings prefs(dir.filePath("prefs.ini"),QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,dir.filePath("config"));
+    drop::nearby::Network wifi;
+    wifi.id = "wifi";
+    wifi.ip = asio::ip::make_address_v4("127.0.0.2");
+    wifi.prefix = 8;
+    return {[wifi] { return QList{wifi}; },0};
+}
+
+int installedClient(const QString& mode)
+{
+    const QDir dir(QCoreApplication::applicationDirPath());
+    drop::Controller controller(installedNetwork());
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    controller.start("127.0.0.2","wifi");
+    check(QTest::qWaitFor([&]{ return !controller.session()["link"].toString().isEmpty(); }),"share before update");
+    prefs.setValue("test/oldLink",controller.session()["link"]);
+    const bool stopped = mode=="stopped";
+    prefs.setValue("test/stopped",stopped);
+    prefs.sync();
+    if (stopped) {
+        controller.setSharing(false);
+        check(QTest::qWaitFor([&]{ return !controller.session()["running"].toBool(); }),"stop before update");
+    }
     const drop::NetworkOptions opts{"direct"};
     Network net;
     QFile self(QCoreApplication::applicationFilePath());
@@ -430,19 +457,53 @@ int installedClient(bool manual)
     waitFor(client,"available");
     client.download();
     waitFor(client,"ready");
-    client.installOnExit();
-    if (!manual) check(client.launch(),"switch deferred installation to automatic");
-    QTest::qWait(250);
+    controller.installUpdate(client,false);
+    QTimer::singleShot(0,&controller,[&] {
+        if (mode=="manual") QCoreApplication::quit();
+        else controller.installUpdate(client,true);
+    });
+    QTimer::singleShot(3000,&controller,[] { QCoreApplication::exit(1); });
+    check(!QCoreApplication::exec(),"switch deferred installation to automatic");
+    QTest::qSleep(250);
     check(!dir.exists("new-version"),"do not overwrite an app that is still running");
-    QTimer::singleShot(0,QCoreApplication::instance(),&QCoreApplication::quit);
-    QCoreApplication::exec();
+    if (!stopped)
+        check(prefs.value("share/adapter")=="wifi" && prefs.value("share/address")=="127.0.0.2",
+              "updating preserves the selected adapter");
     return prefs.value("updates/failed").toBool() ? 1 : 0;
+}
+
+void checkRestoredWeb()
+{
+    drop::Controller controller(installedNetwork());
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
+    const auto old = prefs.value("test/oldLink").toUrl();
+    if (prefs.value("test/stopped").toBool()) {
+        const auto session = controller.session();
+        check(!session["busy"].toBool() && !session["running"].toBool() && session["link"].toString().isEmpty() &&
+              session["adapterId"]=="wifi" && session["address"]==old.host(),"remember the adapter without sharing");
+        return;
+    }
+    check(QTest::qWaitFor([&]{ return !controller.session()["link"].toString().isEmpty(); },1500),
+          "restore sharing on the first launch after updating");
+    const auto link = controller.session()["link"].toUrl();
+    check(link.host()=="127.0.0.2" && link.port()==old.port() && link.path()!=old.path() &&
+          controller.session()["adapterId"]=="wifi","new session on the saved endpoint");
+    QNetworkAccessManager browser;
+    browser.setProxy(QNetworkProxy::NoProxy);
+    auto reply = browser.get(QNetworkRequest(link));
+    check(QTest::qWaitFor([&]{ return reply->isFinished(); },2000) &&
+          reply->attribute(QNetworkRequest::HttpStatusCodeAttribute)==200 &&
+          reply->readAll().contains("<title>Riwo Drop"),"open the new web page without a second restart");
+    auto stale = browser.get(QNetworkRequest(old));
+    check(QTest::qWaitFor([&]{ return stale->isFinished(); },2000) &&
+          stale->attribute(QNetworkRequest::HttpStatusCodeAttribute)==404,"pre-update link stays invalid");
 }
 
 void silentInstall()
 {
     const QDir bin(QCoreApplication::applicationDirPath());
-    for (bool manual : {true,false}) {
+    for (const QString mode : {"manual","auto","stopped"}) {
+        const bool manual = mode=="manual";
         QTemporaryDir temp;
         const QDir target(temp.filePath("自定义 Riwo Drop"));
         const QDir qt(QLibraryInfo::path(QLibraryInfo::BinariesPath));
@@ -457,12 +518,19 @@ void silentInstall()
         env.insert("PATH",bin.path()+QDir::listSeparator()+env.value("PATH"));
         env.insert("RIWODROP_TEST_TARGET",target.path());
         client.setProcessEnvironment(env);
-        client.start(target.filePath(appName),{"--installed-client",manual ? "manual" : "auto"});
-        check(client.waitForFinished(10000) && !client.exitCode(),"start silent installation");
+        client.start(target.filePath(appName),{"--installed-client",mode});
+        check(client.waitForFinished(10000),"finish update client");
+        if (client.exitCode()) std::cerr << client.readAllStandardError().toStdString();
+        check(!client.exitCode(),"start silent installation");
         check(QTest::qWaitFor([&]{return target.exists("checked");},7000),
               "install in place silently, then validate the requested version");
-        check(QTest::qWaitFor([&]{return target.exists("relaunched");},manual ? 500 : 3000)!=manual,
+        check(QTest::qWaitFor([&]{return target.exists("relaunched");},manual ? 500 : 6000)!=manual,
               "installed app only restarts in automatic mode");
+        if (!manual) {
+            QFile result(target.filePath("relaunched"));
+            check(result.open(QIODevice::ReadOnly),"read restart result");
+            if (result.size()) throw std::runtime_error(result.readAll().toStdString());
+        }
     }
 }
 #endif
@@ -626,7 +694,7 @@ int main(int argc,char** argv)
 try {
     QCoreApplication app(argc,argv);
 #ifdef Q_OS_WIN
-    if (app.arguments().contains("--installed-client")) return installedClient(app.arguments().last()=="manual");
+    if (app.arguments().contains("--installed-client")) return installedClient(app.arguments().last());
     if (QFileInfo(app.applicationFilePath()).fileName()==setupName) {
         const QDir target(qEnvironmentVariable("RIWODROP_TEST_TARGET"));
         if (target.isRoot() || !target.exists("Uninstall.exe") ||
@@ -646,7 +714,15 @@ try {
                             !QFile(dir.filePath("checked")).open(QIODevice::WriteOnly))) return 9;
             return dir.exists("new-version") ? 0 : 1;
         }
-        return QFile(dir.filePath("relaunched")).open(QIODevice::WriteOnly) ? 0 : 1;
+        QSaveFile result(dir.filePath("relaunched"));
+        if (!result.open(QIODevice::WriteOnly)) return 1;
+#ifdef Q_OS_WIN
+        if (dir.exists("Uninstall.exe")) {
+            try { checkRestoredWeb(); }
+            catch (const std::exception& e) { result.write(e.what()); }
+        }
+#endif
+        return result.commit() ? 0 : 1;
     }
 #endif
 #ifdef Q_OS_WIN

@@ -365,7 +365,8 @@ void about()
     render();
     check(document->toPlainText()=="更新测试","plain release notes");
     check(ui.item("updateAction")->isEnabled() &&
-          ui.item("updateStatus")->property("text").toString().contains("自动停止分享"),"explain share shutdown");
+          ui.item("updateStatus")->property("text").toString().contains("自动恢复。请重新扫码"),
+          "explain that sharing resumes with a new QR code");
     update["problems"] = QVariantList{QVariantMap{{"reason","busy"},{"detail","12345"}}};
     render();
     check(ui.item("updateStatus")->property("text").toString().contains("12345") &&
@@ -420,9 +421,13 @@ void about()
     c.setSharing(false);
     check(!busy() && !c.session()["running"].toBool(),"replaying stop after acknowledgement stays stopped");
     drop::Controller restarted(simulatedLan());
-    check(!restarted.session()["running"].toBool(),"stopped share stays stopped on restart");
+    check(!restarted.session()["running"].toBool() && restarted.session()["address"]=="127.0.0.2" &&
+          restarted.session()["adapterId"]=="ethernet","restart remembers the selection without sharing");
     QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"Riwo","RiwoDrop");
     check(!prefs.contains("share/address") && !prefs.contains("share/adapter"),"clear share restore settings");
+    restarted.setSharing(true);
+    check(QTest::qWaitFor([&] { return restarted.session()["link"].toUrl().host()=="127.0.0.2"; }),
+          "start sharing again without picking the same adapter");
 }
 
 void titleMenu()

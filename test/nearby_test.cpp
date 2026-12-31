@@ -15,6 +15,7 @@
 #include <QSslConfiguration>
 #include <QTcpSocket>
 #include <QTest>
+#include <asio/ip/tcp.hpp>
 #include <iostream>
 #include <optional>
 
@@ -338,12 +339,25 @@ void hotplug(net::Network nic)
     }
     adapters.clear();
     {
+        // An older updater can still own the saved port when the new app starts.
+        asio::io_context io;
+        const auto port = quint16(settings.value("share/port").toUInt());
+        asio::ip::tcp::acceptor occupied(io,{nic.ip,port},true);
         drop::Controller client(config);
         check(QTest::qWaitFor([&]{ return client.session()["running"].toBool(); }) &&
               client.session()["link"].toString().isEmpty(),"wait for saved adapter after restart");
         adapters.append(nic);
         check(QTest::qWaitFor([&]{ return client.session()["link"].toUrl().host()=="127.0.0.2"; }),
               "restore by identity after address change");
+        const auto link = client.session()["link"].toUrl();
+        check(link.port()!=port && settings.value("share/port").toInt()==link.port(),
+              "restore on a free port when the old listener is still open");
+        QNetworkAccessManager browser;
+        browser.setProxy(QNetworkProxy::NoProxy);
+        auto page = browser.get(QNetworkRequest(link));
+        drop::verifyPeer(page,client.session()["fingerprint"].toByteArray());
+        check(QTest::qWaitFor([&]{ return page->isFinished(); }) && !page->error() &&
+              page->readAll().contains("wss://"),"restored HTTPS share serves the new page");
         adapters.clear();
         check(QTest::qWaitFor([&]{ return client.session()["link"].toString().isEmpty(); }),"remove USB");
         client.power();

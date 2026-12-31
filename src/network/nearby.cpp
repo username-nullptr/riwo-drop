@@ -1,4 +1,5 @@
 #include "nearby.h"
+#include "network.h"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <riwo/core/execution.h>
@@ -135,7 +136,7 @@ struct DatagramSocket {
     {
         riwo::error_code error;
         socket.open(udp::v4(),error);
-        if (error) return false;
+        if (error || !preventSocketInheritance(qintptr(socket.native_handle()))) return false;
         if (shared) {
             socket.set_option(udp::socket::reuse_address(true),error);
             if (error) return false;

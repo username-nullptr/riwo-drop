@@ -1290,8 +1290,8 @@
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>安裝時將自動停止分享。</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>安裝期間分享會暫停，下次啟動時自動恢復。請重新掃描 QR 碼。</translation>
     </message>
     <message>
         <source>预览版</source>

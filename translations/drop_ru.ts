@@ -1289,8 +1289,8 @@
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>При установке общий доступ автоматически отключится.</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>Во время установки общий доступ будет приостановлен и возобновится при следующем запуске. Отсканируйте новый QR-код.</translation>
     </message>
     <message>
         <source>预览版</source>

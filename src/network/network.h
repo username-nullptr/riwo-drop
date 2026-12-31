@@ -15,6 +15,7 @@ constexpr int transferLimitForCores(int cores)
 }
 int maxTransferLimit();
 QString formatSize(qint64 bytes);
+bool preventSocketInheritance(qintptr socket);
 
 // All readers in the same direction share one clock. Reserve at most 50 ms
 // per read, so changing a limit or cancelling a transfer stays responsive.

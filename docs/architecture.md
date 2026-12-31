@@ -193,7 +193,7 @@ flowchart LR
 | 内容 | 保存位置和保留方式 |
 | --- | --- |
 | 设置、分享路径、下载记录 | Qt 用户级 INI。Windows 通常在 `%APPDATA%\Riwo\RiwoDrop.ini`，Linux 在 `$XDG_CONFIG_HOME/Riwo/RiwoDrop.ini`，未设置时使用 `~/.config/Riwo/RiwoDrop.ini` |
-| 分享恢复 | `share/files` 保存条目 ID、路径和已确认的摘要。`share/address` 与 `share/adapter` 用于恢复会话，手动停止分享时清除这两项 |
+| 分享恢复 | `share/files` 保存条目 ID、路径和已确认的摘要。正常退出或更新时保留 `share/address` 与 `share/adapter`，供启动时恢复分享。停止或到期时将选择移到 `share/lastAddress` 与 `share/lastAdapter`，仅用于预选网卡 |
 | 文字和图片便签 | `QStandardPaths::AppLocalDataLocation` 下的 `notes/`，取消分享后保留 |
 | 下载副本 | `download/records` 记录已保存的副本。运行中的任务队列不写入 INI |
 | 断点文件 | 目标目录中的 `.riwo-<SHA256>.part`，按内容区分 |

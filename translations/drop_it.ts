@@ -1290,8 +1290,8 @@ Sul computer scegli i file e riprendi i download. Sul telefono scansiona il codi
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>La condivisione si interromperà automaticamente durante l’installazione.</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>La condivisione sarà sospesa durante l’installazione e riprenderà al prossimo avvio. Scansiona il nuovo codice QR.</translation>
     </message>
     <message>
         <source>预览版</source>

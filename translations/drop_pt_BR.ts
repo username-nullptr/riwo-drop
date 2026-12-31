@@ -1290,8 +1290,8 @@ No computador, escolha arquivos e retome downloads. No celular, leia o código Q
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>O compartilhamento será interrompido automaticamente na instalação.</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>O compartilhamento será pausado durante a instalação e retomado ao abrir o aplicativo novamente. Escaneie o novo código QR.</translation>
     </message>
     <message>
         <source>预览版</source>

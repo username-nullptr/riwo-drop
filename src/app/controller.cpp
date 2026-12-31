@@ -371,18 +371,16 @@ void Controller::startUpdates()
     }
 }
 
-void Controller::installUpdate(bool restart)
+void Controller::installUpdate(Updates& installer,bool restart)
 {
     if (!restart) {
-        updates.installOnExit();
+        installer.installOnExit();
         return;
     }
     const auto progress = downloads.progress();
     if (progress["busy"].toBool() || progress["waiting"].toBool()) return;
-    // Leave the share intact if the updater cannot start.
-    if (!updates.launch()) return;
-    stopSharing();
-    QCoreApplication::exit(0);
+    // Normal shutdown closes the listeners without cancelling share restoration.
+    if (installer.launch()) QCoreApplication::exit(0);
 }
 
 // Choose the input mode before Qt Quick delivers the press to a Flickable.
@@ -598,13 +596,13 @@ QVariantMap Controller::session() const
 {
     QStringList addresses, adapters;
     QString selectedIcon = "Network", statusIcon = "Network";
-    const auto selected = bindings(state.address,state.adapterId);
+    const auto selected = selectedBindings();
     for (const auto& net : catalog.networks()) {
         const auto ip = net.address();
         const auto icon = net.type==nearby::InterfaceType::Cellular ? "Cellular" :
                           net.type==nearby::InterfaceType::Wifi ? "Wifi" :
                           net.type==nearby::InterfaceType::Ethernet ? "Ethernet" : "Network";
-        if (net.id==state.adapterId && ip==selected.web) selectedIcon = icon;
+        if (net.id==selected.adapterId && ip==selected.web) selectedIcon = icon;
         if (addresses.contains(ip) || (state.running() && !state.lan.contains(ip))) continue;
         if (addresses.isEmpty()) statusIcon = icon;
         else if (statusIcon!=icon) statusIcon = "Network";
@@ -624,7 +622,7 @@ QVariantMap Controller::session() const
     return {{"link",online ? state.link : QString{}},{"appCount",catalog.advertisedCount()},
             {"busy",shareBusy()},
             {"fingerprint",QString::fromLatin1(state.fingerprint)},{"running",state.running() || waiting},{"clients",state.clients},
-            {"address",address},{"networkIcon",selectedIcon},{"adapterId",waiting ? restoreAdapter : state.adapterId},
+            {"address",address},{"networkIcon",selectedIcon},{"adapterId",waiting ? restoreAdapter : selected.adapterId},
             {"statusIcon",statusIcon},{"addresses",addresses},{"adapters",adapters},
             {"protocol",endpoint.scheme().toUpper()},{"port",endpoint.port()},
             {"uploads",state.uploads},{"minutes",minutes},{"discoverable",catalog.advertisedCount()>0},
@@ -678,6 +676,8 @@ void Controller::update(State next,const QString& message,bool error)
     const bool changedSession = changedLink || changedLan || state.shareCommand!=next.shareCommand ||
         state.uploads!=next.uploads || state.clients!=next.clients || state.preparing!=next.preparing ||
         state.receiving!=next.receiving;
+    // Expiry also stops sharing. Ignore old snapshots during a new start.
+    if (state.running() && !next.running() && next.shareCommand==shareCommand) clearShareRestore();
     state = std::move(next);
     if (changedLink) {
         downloads.setReceiverTls(state.link.isEmpty() ? nullptr : state.receiverTls);
@@ -733,6 +733,12 @@ void Controller::start(const QString& address,const QString& adapterId)
     }
 }
 
+Bindings Controller::selectedBindings() const
+{
+    if (!state.adapterId.isEmpty()) return bindings(state.address,state.adapterId);
+    return bindings(prefs.value("share/lastAddress").toString(),prefs.value("share/lastAdapter").toString());
+}
+
 Bindings Controller::bindings(const QString& address,const QString& adapterId) const
 {
     Bindings result{{},adapterId,{}};
@@ -772,13 +778,22 @@ void Controller::restart()
     else if (state.running()) listen(state.address,state.adapterId);
 }
 
+void Controller::clearShareRestore()
+{
+    // Keep the picker selection separate from the legacy auto-start keys.
+    if (!prefs.contains("share/address")) return;
+    prefs.setValue("share/lastAddress",prefs.value("share/address"));
+    prefs.setValue("share/lastAdapter",prefs.value("share/adapter"));
+    prefs.remove("share/adapter");
+    prefs.remove("share/address");
+    prefs.sync();
+}
+
 void Controller::stopSharing()
 {
     restoreAddress.clear();
     restoreAdapter.clear();
-    prefs.remove("share/adapter");
-    prefs.remove("share/address");
-    prefs.sync();
+    clearShareRestore();
     relay.stop(++shareCommand);
     Q_EMIT sessionChanged();
 }
@@ -789,7 +804,8 @@ void Controller::setSharing(bool enabled)
     if (!enabled) {
         stopSharing();
     } else {
-        start(bindings(state.address,state.adapterId).web,state.adapterId);
+        const auto selected = selectedBindings();
+        start(selected.web,selected.adapterId);
     }
 }
 

@@ -515,13 +515,24 @@ struct Relay::Impl {
                                              const http::server_tls_context_ptr& context)
     {
         if (port<1024) port = 0;
+        const auto ip = asio::ip::make_address_v4(address.toStdString());
         for (;;) {
-            http::acceptor_wrap acceptor{http::acceptor_wrap::acceptor_t(io)};
-            if (context) acceptor = http::make_tls_acceptor(std::move(acceptor),context);
-            auto candidate = std::make_unique<http::server>(std::move(acceptor),config);
+            http::acceptor_wrap::acceptor_t listener(io);
+            listener.open(asio::ip::tcp::v4());
+            if (!preventSocketInheritance(qintptr(listener.native_handle())))
+                throw std::runtime_error("Cannot disable socket inheritance");
+            // Riwo's bind enables SO_REUSEADDR. On Windows that can silently
+            // share a live port with a listener inherited from an older updater.
+#ifndef Q_OS_WIN
+            listener.set_option(asio::socket_base::reuse_address(true));
+#endif
             riwo::error_code error;
-            candidate->bind({address.toStdString(),port},error);
-            if (!error) return candidate;
+            listener.bind({ip,port},error);
+            if (!error) {
+                http::acceptor_wrap acceptor{std::move(listener)};
+                if (context) acceptor = http::make_tls_acceptor(std::move(acceptor),context);
+                return std::make_unique<http::server>(std::move(acceptor),config);
+            }
             if (!port) throw std::system_error(error);
             port = 0;
         }

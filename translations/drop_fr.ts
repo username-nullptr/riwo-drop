@@ -1290,8 +1290,8 @@ Sur ordinateur, choisissez les fichiers et reprenez les téléchargements. Sur m
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>Le partage sera automatiquement arrêté lors de l’installation.</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>Le partage sera suspendu pendant l’installation et reprendra au prochain lancement. Scannez le nouveau code QR.</translation>
     </message>
     <message>
         <source>预览版</source>

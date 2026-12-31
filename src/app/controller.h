@@ -45,7 +45,8 @@ public:
     static void loadStartup(QQmlApplicationEngine&);
     void load(QQmlApplicationEngine&);
     void startUpdates();
-    Q_INVOKABLE void installUpdate(bool restart = true);
+    Q_INVOKABLE void installUpdate(bool restart = true) { installUpdate(updates,restart); }
+    void installUpdate(Updates& installer, bool restart);
     Remote previewSource(const QString& key, const QString& savedPath) const;
     Downloads downloads;
     int speedLimit() const { return limit; }
@@ -137,6 +138,8 @@ private:
     bool listen(const QString& address,const QString& adapterId);
     void restart();
     void stopSharing();
+    void clearShareRestore();
+    Bindings selectedBindings() const;
     Bindings bindings(const QString& address,const QString& adapterId) const;
     void merge(CatalogChange change = CatalogChange::Manifest);
     void restoreShares();

@@ -1289,8 +1289,8 @@
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>Sharing will stop automatically during installation.</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>Sharing will pause during installation and resume the next time you open the app. Scan the new QR code.</translation>
     </message>
     <message>
         <source>预览版</source>

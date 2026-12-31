@@ -1289,8 +1289,8 @@
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>インストール時に共有を自動的に停止します。</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>インストール中は共有が一時停止し、次回起動時に自動で再開します。新しい QR コードを読み取ってください。</translation>
     </message>
     <message>
         <source>预览版</source>

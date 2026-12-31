@@ -1290,8 +1290,8 @@ Elige archivos y reanuda descargas en el ordenador o escanea el código QR con e
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>El uso compartido se detendrá automáticamente durante la instalación.</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>El uso compartido se pausará durante la instalación y se reanudará al volver a abrir la aplicación. Escanea el nuevo código QR.</translation>
     </message>
     <message>
         <source>预览版</source>

@@ -1290,8 +1290,8 @@ Bilgisayarda dosya seçip indirmelere devam edin. Telefonda yüklemek veya indir
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>Yükleme sırasında paylaşım otomatik olarak durdurulacak.</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>Paylaşım yükleme sırasında duraklatılacak ve uygulama tekrar açıldığında devam edecek. Yeni QR kodunu tarayın.</translation>
     </message>
     <message>
         <source>预览版</source>

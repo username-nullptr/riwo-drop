@@ -1290,8 +1290,8 @@ Am PC Dateien wählen und Downloads fortsetzen, am Handy den QR-Code zum Hoch- u
 <context>
     <name>UpdateSheet</name>
     <message>
-        <source>安装时将自动停止分享。</source>
-        <translation>Die Freigabe wird bei der Installation automatisch beendet.</translation>
+        <source>安装期间分享会暂停，下次启动时自动恢复。请重新扫码。</source>
+        <translation>Die Freigabe pausiert während der Installation und wird beim nächsten Start fortgesetzt. Scannen Sie den neuen QR-Code.</translation>
     </message>
     <message>
         <source>预览版</source>
